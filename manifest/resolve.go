@@ -10,6 +10,8 @@ type FormField struct {
 	Source string `json:"source"`
 	Name   string `json:"name"`
 	Field  Field  `json:"field"`
+	// ContentHTML is safe server-rendered presentation, never manifest input.
+	ContentHTML string `json:"content_html,omitempty"`
 }
 type MethodAvailability struct {
 	Availability *AuthAvailability `json:"availability,omitempty"`
@@ -112,7 +114,7 @@ func (m *Manifest) fieldOrder(source string) ([]string, error) {
 }
 func checkInputs(fields map[string]Field, input map[string]any) error {
 	for k, v := range input {
-		if _, ok := fields[k]; !ok {
+		if f, ok := fields[k]; !ok || f.Type == "markdown" {
 			return fmt.Errorf("undeclared input %s", k)
 		}
 		if v == nil {
@@ -161,6 +163,9 @@ func (m *Manifest) resolveFields(source string, fields map[string]Field, input m
 			continue
 		}
 		result = append(result, FormField{Source: source, Name: k, Field: f})
+		if f.Type == "markdown" {
+			continue
+		}
 		v, present := input[k]
 		if !present && f.Default != nil {
 			v = f.Default
@@ -561,7 +566,7 @@ func (r *Resolved) ValidateSubmission(source string, submitted map[string]any) e
 	active := map[string]bool{}
 	for _, list := range [][]FormField{r.PublisherFields, r.ConfigFields, r.AuthFields} {
 		for _, f := range list {
-			if f.Source == source {
+			if f.Source == source && f.Field.Type != "markdown" {
 				active[f.Name] = true
 			}
 		}

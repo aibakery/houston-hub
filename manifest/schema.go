@@ -59,8 +59,8 @@ func Schema() ([]byte, error) {
 	def := func(n string) map[string]any { return defs[n].(map[string]any) }
 	props := func(n string) map[string]any { return def(n)["properties"].(map[string]any) }
 	enum := func(n, k string, values ...string) { p := props(n)[k].(map[string]any); p["enum"] = values }
-	enum("Field", "type", "string", "boolean", "integer", "number", "secret")
-	enum("Field", "display", "plain", "masked")
+	enum("Field", "type", "string", "boolean", "integer", "number", "secret", "markdown")
+	enum("Field", "display", "plain", "masked", "segmented")
 	enum("Field", "format", formats...)
 	enum("AuthMethod", "type", "manual", "oauth2", "composio")
 	enum("AuthAvailability", "status", "available", "preview", "disabled")
@@ -176,9 +176,11 @@ func Schema() ([]byte, error) {
 	def("ConnectionLabelRequest")["allOf"] = []any{map[string]any{"if": map[string]any{"required": []string{"body"}}, "then": map[string]any{"required": []string{"method"}, "properties": map[string]any{"method": map[string]any{"const": "POST"}}}}}
 	def("ResponseCheck")["allOf"] = []any{map[string]any{"if": condition("op", "equals"), "then": map[string]any{"required": []string{"value"}}, "else": forbid("value")}}
 	def("Field")["allOf"] = []any{
+		map[string]any{"if": condition("type", "markdown"), "then": map[string]any{"required": []string{"content"}, "properties": map[string]any{"content": map[string]any{"type": "string", "minLength": 1}, "label": false, "description": false, "placeholder": false, "required": false, "default": false, "options": false, "minimum": false, "maximum": false, "min_length": false, "max_length": false, "display": false, "multiline": false, "format": false, "reauthorize_on_change": false}}, "else": map[string]any{"required": []string{"label"}, "properties": map[string]any{"content": false}}},
+		map[string]any{"if": condition("display", "segmented"), "then": map[string]any{"required": []string{"required", "options"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "required": map[string]any{"const": true}, "options": map[string]any{"minItems": 2, "maxItems": 4}}}},
 		map[string]any{"if": condition("type", "secret"), "then": forbid("default", "display", "options")},
 		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}}}, "then": forbid("minimum", "maximum"), "else": forbid("placeholder", "min_length", "max_length", "options", "display")},
-		map[string]any{"if": map[string]any{"required": []string{"options"}}, "then": forbid("display")},
+		map[string]any{"if": map[string]any{"required": []string{"options"}}, "then": map[string]any{"properties": map[string]any{"display": map[string]any{"const": "segmented"}}}},
 		map[string]any{"if": map[string]any{"required": []string{"multiline"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "string"}, "options": false, "display": map[string]any{"const": "plain"}}}},
 		map[string]any{"if": map[string]any{"required": []string{"format"}}, "then": map[string]any{"required": []string{"multiline"}, "properties": map[string]any{"multiline": map[string]any{"const": true}}}},
 	}

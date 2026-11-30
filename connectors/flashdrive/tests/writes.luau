@@ -1,6 +1,5 @@
 return {
-	scenario = {config = {drive_id = "drive-1"}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
-	access = {files = "write"},
+	scenario = {config = {drive_id = "drive-1", access_mode = "write", path_access = '{"/Reports":"read-only"}'}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
 	configure = function()
 		requests, mutations = {}, {}
 		houston = table.clone(houston)
@@ -47,6 +46,9 @@ return {
 		end}
 	end,
 	run = function(c)
+		for _, name in {"upload", "createFolder", "moveFile", "moveFolder", "deleteFile", "deleteFolder", "editFile"} do
+			assert(type(c[name]) == "function", "Write mode hides " .. name)
+		end
 		local receipt = c.editFile({document_id = "doc-1", expected_revision = "7", edits = {{old = "30 days", new = "45 days"}, {old = "obsolete", new = ""}}, idempotency_key = "edit-1"})
 		assert(receipt.operation_id == "operation-1" and receipt.replacements == 2 and type(receipt.upload_token) == "string")
 		assert(#mutations == 1 and #requests == 2, "exact edits must run server-side without downloading source bytes")

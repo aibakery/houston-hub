@@ -1,6 +1,5 @@
 return {
-	scenario = {config = {drive_id = "drive-1"}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
-	access = {files = "write"},
+	scenario = {config = {drive_id = "drive-1", access_mode = "write"}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
 	configure = function()
 		requests, responses = {}, {}
 		fs = fixture.files()

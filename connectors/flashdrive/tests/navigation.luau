@@ -1,5 +1,5 @@
 return {
-	scenario = {config = {drive_id = "drive-1", path_access = '{"/Team/Reports":"read-only"}'}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
+	scenario = {config = {drive_id = "drive-1", access_mode = "custom", path_access = '{"/Team/Reports":"read-only"}'}, auth_method = "api_key", auth_config = {api_key = "fixture-key"}},
 	configure = function()
 		requests = {}
 		http = {request = function(req)

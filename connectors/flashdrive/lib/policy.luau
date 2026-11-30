@@ -30,7 +30,7 @@ return function(raw: string, folder: (string) -> Object): any
 	end
 	assert(#grants <= 64, "At most 64 path rules are supported")
 	table.sort(grants, function(a: Grant, b: Grant): boolean return a.path < b.path end)
-	local descriptions = {"Rules use case-sensitive current folder paths and filenames, not external IDs. The longest matching rule wins; unlisted paths are denied. Reads and writes intersect the connection's Files access. Concurrent location changes by other clients cannot be atomically locked by Flashdrive's file revision preconditions."}
+	local descriptions = {"Rules use case-sensitive current folder paths and filenames, not external IDs. The longest matching rule wins; unlisted paths are denied. The API key's permissions also apply. Concurrent location changes by other clients cannot be atomically locked by Flashdrive's file revision preconditions."}
 	for _, grant in grants do table.insert(descriptions, grant.path .. ": " .. grant.access) end
 	local unrestricted = #grants == 1 and grants[1].path == "/"
 	local function permits(value: string, write: boolean?): boolean

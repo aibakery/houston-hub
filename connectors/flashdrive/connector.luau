@@ -67,10 +67,13 @@ local function folder(id: string): Object
 	end
 	return folders[id]
 end
-local policy = require("lib/policy.luau")(config.path_access or '{"/":"read-write"}', folder)
+local mode = if config.access_mode == nil then "read" else config.access_mode
+assert(mode == "read" or mode == "write" or mode == "custom", "Access mode must be read, write or custom")
+local grants = if mode == "custom" then text(config.path_access, "path_access") else (if mode == "write" then '{"/":"read-write"}' else '{"/":"read-only"}')
+local policy = require("lib/policy.luau")(grants, folder)
 help.sections.access = policy.description
-help.sections.pagination = "Every list/search call returns one provider page. Keep all parameters unchanged with next_cursor, even after an empty page. Houston seals cursors to this connection and query. complete=false or index.state=building means coverage is incomplete. Restricted access filters unauthorized results and can produce empty pages."
-help.sections.transfers = "download and upload stream bytes through Houston session files without putting contents in JSON, up to 256 MiB per transfer. Use getDownloadLink for larger originals. readFile reads at most 32,768 bytes / 2,000 lines; editFile applies exact edits on the server. Upload completion can acknowledge only a durable draft: follow getUpload until accepted and inspect finalization.outcome before claiming the original changed. Writes require an idempotency_key where documented; reuse it only with the exact same inputs. Do not blindly replay failed or interrupted writes."
+help.sections.pagination = "Every list/search call returns one provider page. Keep all parameters unchanged with next_cursor, even after an empty page. Cursors are protected and tied to this connection and query. complete=false or index.state=building means coverage is incomplete. Restricted access filters unauthorized results and can produce empty pages."
+help.sections.transfers = "download and upload stream bytes through session files without putting contents in JSON, up to 256 MiB per transfer. Use getDownloadLink for larger originals. readFile reads at most 32,768 bytes / 2,000 lines; editFile applies exact edits on the server. Upload completion can acknowledge only a durable draft: follow getUpload until accepted and inspect finalization.outcome before claiming the original changed. Writes require an idempotency_key where documented; reuse it only with the exact same inputs. Do not blindly replay failed or interrupted writes."
 local function document(id: any, write: boolean?): Object
 	local info = request("getFile", "GET", "/documents/" .. identifier(id, "document_id"))
 	assert(info.id == id and type(info.latest_revision) == "string", "Flashdrive returned inconsistent file metadata")
@@ -149,7 +152,6 @@ end
 local function record(description: string, properties: Object, required: {string}?, write: boolean?): Object
 	return {description = description, inputSchema = schema(properties, required), annotations = {readOnlyHint = not write, openWorldHint = true}}
 end
-if not houston.allows("files:read") then return exports end
 
 help.functions.listFolders = record("List one page of immediate child folders. Omit parent_folder_id for the drive root. Restricted rules filter folders; ancestors of granted paths expose only id/name/path/restricted so you can navigate to an allowed subtree.", {parent_folder_id = STRING, limit = NUMBER, cursor = STRING})
 help.functions.listFolders.inputSchema.examples = {{limit = 25}}
@@ -213,7 +215,7 @@ function exports.search(input: Object): Object
 	return pageResult("search", request("search", "POST", "/full-text-search", prepared), signature, "results")
 end
 
-help.functions.download = record("Stream original bytes into session_path atomically. Optional revision pins the file; range accepts one HTTP bytes range. Returns session_path, signed Houston url, size and etag. A failed download preserves any previous destination file.", {document_id = STRING, session_path = STRING, revision = STRING, range = STRING}, {"document_id", "session_path"})
+help.functions.download = record("Stream original bytes into session_path atomically. Optional revision pins the file; range accepts one HTTP bytes range. Returns session_path, signed session-file url, size and etag. A failed download preserves any previous destination file.", {document_id = STRING, session_path = STRING, revision = STRING, range = STRING}, {"document_id", "session_path"})
 help.functions.download.inputSchema.examples = {{document_id = "document-id", session_path = "files/report.pdf", revision = "7"}}
 function exports.download(input: Object): Object
 	local args = options(input, "document_id session_path revision range")
@@ -243,7 +245,7 @@ function exports.download(input: Object): Object
 	return result
 end
 
-help.functions.getDownloadLink = record("Create an explicit delegated download URL for this file revision, including files too large for a Houston session transfer. Anyone holding the URL can read that revision until expiry; keep it private. ttl_seconds defaults to 60 (maximum 3600). Returns url, method, expires_at, size_bytes and etag. A file revision change invalidates the link.", {document_id = STRING, revision = STRING, ttl_seconds = NUMBER}, {"document_id"})
+help.functions.getDownloadLink = record("Create an explicit delegated download URL for this file revision, including files too large for a session transfer. Anyone holding the URL can read that revision until expiry; keep it private. ttl_seconds defaults to 60 (maximum 3600). Returns url, method, expires_at, size_bytes and etag. A file revision change invalidates the link.", {document_id = STRING, revision = STRING, ttl_seconds = NUMBER}, {"document_id"})
 help.functions.getDownloadLink.inputSchema.examples = {{document_id = "document-id", revision = "7", ttl_seconds = 60}}
 function exports.getDownloadLink(input: Object): Object
 	local args = options(input, "document_id revision ttl_seconds")
@@ -300,7 +302,7 @@ function exports.getUpload(upload_token: string): Object
 	return checkedReceipt(result)
 end
 
-if houston.allows("files:write") and policy.writable then
+if policy.writable then
 	help.functions.editFile = record("Atomically apply 1..100 exact {old,new} replacements on the server, against expected_revision. Each old must occur exactly once; changes are all-or-none. UTF-8 TXT/Markdown/file, maximum file size 8 MiB. Returns upload_token and provider receipt; follow getUpload before claiming saved.", {document_id = STRING, expected_revision = STRING, edits = {type = "array", minItems = 1, maxItems = 100, items = schema({old = STRING, new = {type = "string"}}, {"old", "new"})}, idempotency_key = STRING}, {"document_id", "expected_revision", "edits", "idempotency_key"}, true)
 	help.functions.editFile.inputSchema.examples = {{document_id = "document-id", expected_revision = "7", edits = {{old = "30 days", new = "45 days"}}, idempotency_key = "refund-edit-1"}}
 	function exports.editFile(input: Object): Object
@@ -392,7 +394,7 @@ if houston.allows("files:write") and policy.writable then
 		if response.statusCode < 200 or response.statusCode >= 300 then fail("uploadTransfer", response) end
 		response.body:close()
 	end
-	help.functions.upload = record("Stream a Houston session file of at most 256 MiB, hashing natively, then return upload_token and the completion receipt. external_id is a stable unique key; filename and folder_id determine current location. To replace, pass document_id and its expected_revision together. format is pdf/docx/txt/md/file. Uses the provider's direct/proxy transfer path. Follow getUpload: server-owned completion acknowledges a draft, and only accepted finalization confirms its outcome. Reuse idempotency_key only for exactly the same bytes and arguments. If a retry needs a fresh signed destination, change only transfer_key to obtain new transfer instructions; keep idempotency_key unchanged.", {session_path = STRING, external_id = STRING, filename = STRING, format = STRING, folder_id = STRING, document_id = STRING, expected_revision = STRING, idempotency_key = STRING, transfer_key = STRING}, {"session_path", "external_id", "filename", "format", "idempotency_key"}, true)
+	help.functions.upload = record("Stream a session file of at most 256 MiB, hashing natively, then return upload_token and the completion receipt. external_id is a stable unique key; filename and folder_id determine current location. To replace, pass document_id and its expected_revision together. format is pdf/docx/txt/md/file. Uses the provider's direct/proxy transfer path. Follow getUpload: server-owned completion acknowledges a draft, and only accepted finalization confirms its outcome. Reuse idempotency_key only for exactly the same bytes and arguments. If a retry needs a fresh signed destination, change only transfer_key to obtain new transfer instructions; keep idempotency_key unchanged.", {session_path = STRING, external_id = STRING, filename = STRING, format = STRING, folder_id = STRING, document_id = STRING, expected_revision = STRING, idempotency_key = STRING, transfer_key = STRING}, {"session_path", "external_id", "filename", "format", "idempotency_key"}, true)
 	help.functions.upload.inputSchema.examples = {{session_path = "files/report.md", external_id = "reports/report.md", filename = "report.md", format = "md", idempotency_key = "upload-report-1"}}
 	function exports.upload(input: Object): Object
 		local args = options(input, "session_path external_id filename format folder_id document_id expected_revision idempotency_key transfer_key")

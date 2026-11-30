@@ -540,6 +540,81 @@
       "additionalProperties": false,
       "allOf": [
         {
+          "else": {
+            "properties": {
+              "content": false
+            },
+            "required": [
+              "label"
+            ]
+          },
+          "if": {
+            "properties": {
+              "type": {
+                "const": "markdown"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "content": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "default": false,
+              "description": false,
+              "display": false,
+              "format": false,
+              "label": false,
+              "max_length": false,
+              "maximum": false,
+              "min_length": false,
+              "minimum": false,
+              "multiline": false,
+              "options": false,
+              "placeholder": false,
+              "reauthorize_on_change": false,
+              "required": false
+            },
+            "required": [
+              "content"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "display": {
+                "const": "segmented"
+              }
+            },
+            "required": [
+              "display"
+            ]
+          },
+          "then": {
+            "properties": {
+              "options": {
+                "maxItems": 4,
+                "minItems": 2
+              },
+              "required": {
+                "const": true
+              },
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "required",
+              "options"
+            ]
+          }
+        },
+        {
           "if": {
             "properties": {
               "type": {
@@ -593,7 +668,9 @@
           },
           "then": {
             "properties": {
-              "display": false
+              "display": {
+                "const": "segmented"
+              }
             }
           }
         },
@@ -634,6 +711,9 @@
         }
       ],
       "properties": {
+        "content": {
+          "type": "string"
+        },
         "default": {
           "type": [
             "string",
@@ -647,7 +727,8 @@
         "display": {
           "enum": [
             "plain",
-            "masked"
+            "masked",
+            "segmented"
           ],
           "type": "string"
         },
@@ -714,14 +795,14 @@
             "boolean",
             "integer",
             "number",
-            "secret"
+            "secret",
+            "markdown"
           ],
           "type": "string"
         }
       },
       "required": [
-        "type",
-        "label"
+        "type"
       ],
       "type": "object"
     },

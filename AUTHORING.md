@@ -427,10 +427,21 @@ header values remain valid. Do not grant connector code access to Composio's API
 
 `publisher`, root `config`, and manual `auth.<key>.config` share the same Field
 schema. Types are `string`, `boolean`, `integer`, `number`, and `secret`. A string
-with `options` renders a choice. Optional `default`, numeric bounds, string length
+with `options` renders a choice. Add `display: "segmented"` to a required string
+with two to four options for a compact, nonhierarchical choice; use access rows
+only for levels ordered from less to more permission. Optional `default`, numeric bounds, string length
 bounds, `required`, and `order` drive validation and forms. The public JSON schema
 is generated from the shared `manifest` package. Unknown fields,
 duplicate keys, explicit null, and malformed references are errors.
+
+Presentation blocks use `{"type":"markdown","content":"Static **Markdown**",
+"if":"{{ is config.mode \"custom\" }}","order":2}` in the same field maps.
+Only `type`, `content`, `if` and `order` are accepted; content must be nonempty.
+They follow dependency and presentation order but have no input or runtime value.
+Do not submit, reset, template-reference or persist them. Content is never
+interpolated. Houston renders it with the shared safe documentation renderer;
+raw HTML, unsafe links and unbundled images cannot execute. Conditions use the
+same safe predicates as input fields and cannot inspect secrets.
 
 Publisher settings belong to a Hub publication. Root settings belong to a connection.
 Manual inputs belong to that connection and selected method. Secrets in any of
@@ -1101,6 +1112,11 @@ asking to raise one.
 
 Combine requirements with `and`:
 `{{ and (allows access.code "write") (allows access.conversations "write") }}`.
+Use `or` for alternatives, for example
+`{{ or (is config.mode "write") (is config.mode "custom") }}`. Both require at
+least two parenthesized operands, may nest, and check every referenced dependency
+before evaluation; an invalid dependency fails closed even if another branch
+would make the result true.
 
 In Luau, the read-only `access` table holds each row's level (`access.code ==
 "write"`), and `houston.allows("code:write")` checks requirements written as

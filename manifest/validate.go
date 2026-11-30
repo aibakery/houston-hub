@@ -24,6 +24,9 @@ var Brands = []string{"google", "microsoft", "dropbox", "slack", "notion", "gith
 var formats = []string{"json", "pem"}
 
 func ValidateValue(f Field, v any) error {
+	if f.Type == "markdown" {
+		return fmt.Errorf("markdown is not an input")
+	}
 	if v == nil {
 		if f.Required {
 			return fmt.Errorf("required value missing")
@@ -89,6 +92,21 @@ func ValidateValue(f Field, v any) error {
 	return nil
 }
 func validateField(f Field) error {
+	if f.Order < -MaxInteger || f.Order > MaxInteger {
+		return fmt.Errorf("order outside safe integer range")
+	}
+	if f.Type == "markdown" {
+		if strings.TrimSpace(f.Content) == "" {
+			return fmt.Errorf("markdown content required")
+		}
+		if f.Label != "" || f.Description != "" || f.Placeholder != "" || f.Required || f.Default != nil || f.Options != nil || f.Minimum != nil || f.Maximum != nil || f.MinLength != nil || f.MaxLength != nil || f.Display != "" || f.Multiline || f.Format != "" || f.ReauthorizeOnChange != nil {
+			return fmt.Errorf("markdown accepts only content, if and order")
+		}
+		return nil
+	}
+	if f.Content != "" {
+		return fmt.Errorf("content requires markdown")
+	}
 	if f.Label == "" {
 		return fmt.Errorf("label required")
 	}
@@ -97,13 +115,14 @@ func validateField(f Field) error {
 	default:
 		return fmt.Errorf("unknown field type")
 	}
-	if f.Order < -MaxInteger || f.Order > MaxInteger {
-		return fmt.Errorf("order outside safe integer range")
-	}
 	if f.Placeholder != "" && f.Type != "string" && f.Type != "secret" {
 		return fmt.Errorf("placeholder requires string or secret")
 	}
-	if f.Display != "" && (f.Type != "string" || len(f.Options) > 0 || (f.Display != "plain" && f.Display != "masked")) {
+	if f.Display == "segmented" {
+		if f.Type != "string" || !f.Required || len(f.Options) < 2 || len(f.Options) > 4 {
+			return fmt.Errorf("segmented display requires a required string with two to four options")
+		}
+	} else if f.Display != "" && (f.Type != "string" || len(f.Options) > 0 || (f.Display != "plain" && f.Display != "masked")) {
 		return fmt.Errorf("display requires string without options")
 	}
 	if f.Multiline && (f.Type != "string" || f.Display == "masked" || len(f.Options) > 0) {
@@ -279,8 +298,8 @@ func (m *Manifest) Validate() error {
 	if err := m.validateConnectionLabels(labelUsed); err != nil {
 		return err
 	}
-	for n := range m.Publisher {
-		if !used["publisher."+n] && !labelUsed["publisher."+n] {
+	for n, f := range m.Publisher {
+		if f.Type != "markdown" && !used["publisher."+n] && !labelUsed["publisher."+n] {
 			return fmt.Errorf("unused publisher field %s", n)
 		}
 	}
@@ -293,8 +312,8 @@ func (m *Manifest) Validate() error {
 		}
 	}
 	for k, a := range m.Auth {
-		for n := range a.Config {
-			if !used["auth."+k+"."+n] && !labelUsed["auth."+k+"."+n] {
+		for n, f := range a.Config {
+			if f.Type != "markdown" && !used["auth."+k+"."+n] && !labelUsed["auth."+k+"."+n] {
 				return fmt.Errorf("unused auth field %s.%s", k, n)
 			}
 		}
@@ -891,6 +910,15 @@ func checkPresence(data []byte) error {
 				continue
 			}
 			t, _ := f["type"].(string)
+			if t == "markdown" {
+				for key := range f {
+					if key != "type" && key != "content" && key != "if" && key != "order" {
+						return fmt.Errorf("markdown does not accept %s", key)
+					}
+				}
+			} else if _, ok := f["content"]; ok {
+				return fmt.Errorf("content requires markdown")
+			}
 			if _, ok := f["multiline"]; ok {
 				if t != "string" || f["display"] == "masked" {
 					return fmt.Errorf("multiline requires an unmasked string without options")
@@ -911,7 +939,7 @@ func checkPresence(data []byte) error {
 				if t != "string" || f["display"] == "" {
 					return fmt.Errorf("invalid display")
 				}
-				if _, ok := f["options"]; ok {
+				if _, ok := f["options"]; ok && f["display"] != "segmented" {
 					return fmt.Errorf("display forbidden with options")
 				}
 			}
