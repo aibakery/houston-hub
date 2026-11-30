@@ -59,6 +59,16 @@
       "order": 6,
       "required": true,
       "type": "secret"
+    },
+    "ca_certificate": {
+      "description": "The PEM certificate of the authority that signed your server's certificate, or the server's own self-signed certificate. Houston checks the host name and trusts only this authority when supplied.",
+      "format": "pem",
+      "label": "CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 7,
+      "placeholder": "-----BEGIN CERTIFICATE-----",
+      "type": "string"
     }
   },
   "proxy": [
@@ -74,7 +84,8 @@
           "user": "{{config.username}}",
           "password": "{{config.password}}",
           "tls": {
-            "mode": "verify-full"
+            "mode": "verify-full",
+            "ca": "{{config.ca_certificate}}"
           }
         }
       }
