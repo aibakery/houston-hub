@@ -916,6 +916,7 @@ Do not repeat those instructions in SETUP. A short hint after Name can explain
 that it is a freely chosen label, with an example that helps people recognize
 what they are connecting. Labels name the input in a few words; guidance explains
 what to enter, how to find it, or what a choice changes.
+Omit hints that only repeat the label or a format already clear from the example.
 The shared UI styles labels, spacing and Markdown; never add HTML, manual spacing
 or styling to a manifest to create visual hierarchy.
 

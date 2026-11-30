@@ -35,7 +35,7 @@
     "custom_help": {
       "type": "markdown",
       "if": "{{ is config.access_mode \"custom\" }}",
-      "content": "Choose which folders your AI can access. Give each path `read-only` or `read-write`. Unlisted paths are denied; the most specific rule wins.",
+      "content": "Set each folder path to `read-only` or `read-write`. Rules include subfolders; a subfolder’s own rule overrides its parent’s. Folders outside these paths are blocked.",
       "order": 2
     },
     "key_help": {

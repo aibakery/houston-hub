@@ -15,9 +15,10 @@ operations.
 
 ### Folder permissions
 
-Custom rules use current folder paths and filenames. Paths are case-sensitive;
-unlisted paths are denied and the most specific rule wins. Moving a folder cannot
-carry a read-only subtree with it. Folder deletion is limited to empty folders.
+Custom rules use case-sensitive current folder paths and filenames. Each rule
+covers that path and its contents; a more specific matching path overrides it.
+Paths outside those rules are denied. Moving a folder cannot carry a read-only
+subtree with it. Folder deletion is limited to empty folders.
 
 These rules apply through this connection, without changing access in other
 FlashDrive clients. Avoid concurrent external folder moves when relying on a
