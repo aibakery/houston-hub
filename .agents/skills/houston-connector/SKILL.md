@@ -33,6 +33,9 @@ demonstrates this presentation. README explains capabilities and access; reserve
 SETUP for prerequisites needed before starting, and omit it when all guidance
 belongs with inputs. Put background under Advanced. Keep essential guidance for
 the selected state visible. Use headings, quotes and setup code blocks where useful.
+Declare real authentication alternatives in `auth`; a single eligible method
+needs no extra `config` selector. Use `default` for a JSON document people should
+edit, with visible, narrow permissions; `placeholder` is only an empty-input hint.
 Agents learn signatures and examples through `help()`, never these user documents. Keep credentials in
 manifest injection rules and initialization and help free of network calls.
 Expose only operations available under the configured access and permissions.

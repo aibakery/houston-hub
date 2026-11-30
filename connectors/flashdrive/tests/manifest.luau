@@ -4,6 +4,7 @@ return {
 			{config = {drive_id = "drive-1"}, writable = false},
 			{config = {drive_id = "drive-1", access_mode = "read"}, writable = false},
 			{config = {drive_id = "drive-1", access_mode = "write"}, writable = true},
+			{config = {drive_id = "drive-1", access_mode = "custom"}, writable = true},
 			{config = {drive_id = "drive-1", access_mode = "custom", path_access = '{"/Reports":"read-write"}'}, writable = true},
 			{config = {drive_id = "drive-1", access_mode = "custom", path_access = '{"/Reports":"read-only"}'}, writable = true},
 		}
@@ -31,7 +32,6 @@ return {
 		end
 		for _, config in {
 			{drive_id = "drive-1", access_mode = "unknown"},
-			{drive_id = "drive-1", access_mode = "custom"},
 			{drive_id = "drive-1", access_mode = "custom", path_access = ""},
 		} do
 			local _, err = m.resolve(nil, config, {api_key = "fixture-key"}, "api_key")
