@@ -71,7 +71,8 @@ func (p ConnectionPolicy) Allows(personal bool) bool {
 type Field struct {
 	If          string   `json:"if,omitempty"`
 	Type        string   `json:"type"`
-	Label       string   `json:"label"`
+	Label       string   `json:"label,omitempty"`
+	Content     string   `json:"content,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Placeholder string   `json:"placeholder,omitempty"`
 	Required    bool     `json:"required,omitempty"`

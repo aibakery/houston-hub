@@ -131,7 +131,7 @@ func TestTemplatesAndPredicates(t *testing.T) {
 			t.Fatalf("render %s: %#v %v", input, v, e)
 		}
 	}
-	for _, s := range []string{`{{ isDefined config.false }}`, `{{ isDefined config.zero }}`, `{{ isDefined config.empty }}`, `{{ isDefined auth.key }}`, `{{ and (is config.false false) (is config.zero 0) }}`} {
+	for _, s := range []string{`{{ isDefined config.false }}`, `{{ isDefined config.zero }}`, `{{ isDefined config.empty }}`, `{{ isDefined auth.key }}`, `{{ and (is config.false false) (is config.zero 0) }}`, `{{ or (isDefined config.false) (isDefined config.zero) }}`} {
 		yes, e := EvaluatePredicate(s, c)
 		if e != nil || !yes {
 			t.Fatalf("predicate %s: %v", s, e)
@@ -143,7 +143,7 @@ func TestTemplatesAndPredicates(t *testing.T) {
 			t.Fatalf("predicate %s: %v", s, e)
 		}
 	}
-	for _, s := range []string{`true`, `{{ config.false }}`, `{{ or (isDefined config.false) (isDefined config.zero) }}`, `{{ and (isDefined config.false) }}`, `{{ is auth.key "key" }}`, `{{ is config.zero '0' }}`, `{{ isDefined config.false || config.zero }}`, `x {{ isDefined config.false }}`} {
+	for _, s := range []string{`true`, `{{ config.false }}`, `{{ and (isDefined config.false) }}`, `{{ is auth.key "key" }}`, `{{ is config.zero '0' }}`, `{{ isDefined config.false || config.zero }}`, `x {{ isDefined config.false }}`} {
 		if _, e := EvaluatePredicate(s, c); e == nil {
 			t.Errorf("invalid predicate accepted %s", s)
 		}

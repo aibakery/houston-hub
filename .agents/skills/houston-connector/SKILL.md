@@ -24,9 +24,15 @@ provider or transport behavior, checking assumptions against the provider docs.
 Keep changes scoped to the requested connector and behavior.
 
 Create or update the bundle's `houston.json`, Luau entrypoints, provider icon,
-short user-facing README and SETUP, and Luau behavioral fixtures. README explains
-capabilities and access; SETUP contains only account connection steps, with rare
-options under Advanced. Use headings, quotes and setup code blocks where useful.
+short user-facing README, SETUP when needed, and Luau behavioral fixtures. Follow
+AUTHORING.md's “Documentation and recommended manifest layout”: use “your AI”,
+a one-sentence benefit summary and minimal setup. Put field explanations directly
+after their inputs, including credential links and naming hints, with conditional
+Markdown that follows the current mode, toggles and public values. FlashDrive
+demonstrates this presentation. README explains capabilities and access; reserve
+SETUP for prerequisites needed before starting, and omit it when all guidance
+belongs with inputs. Put background under Advanced. Keep essential guidance for
+the selected state visible. Use headings, quotes and setup code blocks where useful.
 Agents learn signatures and examples through `help()`, never these user documents. Keep credentials in
 manifest injection rules and initialization and help free of network calls.
 Expose only operations available under the configured access and permissions.

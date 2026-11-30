@@ -287,7 +287,7 @@ func (p *predParser) parse() (predicate, error) {
 		if _, e := scalarString(n.literal); e != nil {
 			return n, e
 		}
-	case "and":
+	case "and", "or":
 		for {
 			p.space()
 			if p.pos == len(p.s) || p.s[p.pos] != '(' {
@@ -300,13 +300,13 @@ func (p *predParser) parse() (predicate, error) {
 			}
 			p.space()
 			if p.pos == len(p.s) || p.s[p.pos] != ')' {
-				return n, fmt.Errorf("and requires parenthesized predicates")
+				return n, fmt.Errorf("%s requires parenthesized predicates", n.op)
 			}
 			p.pos++
 			n.children = append(n.children, child)
 		}
 		if len(n.children) < 2 {
-			return n, fmt.Errorf("and requires at least two operands")
+			return n, fmt.Errorf("%s requires at least two operands", n.op)
 		}
 	default:
 		return n, fmt.Errorf("unknown predicate operation %q", n.op)
@@ -347,16 +347,20 @@ func PredicateReferences(s string) ([]string, error) {
 	return p.refs(), e
 }
 func (p predicate) eval(c Context) (bool, error) {
-	if p.op == "and" {
-		all := true
+	if p.op == "and" || p.op == "or" {
+		result := p.op == "and"
 		for _, child := range p.children {
 			v, e := child.eval(c)
 			if e != nil {
 				return false, e
 			}
-			all = all && v
+			if p.op == "and" {
+				result = result && v
+			} else {
+				result = result || v
+			}
 		}
-		return all, nil
+		return result, nil
 	}
 	v, ok, e := c.Lookup(p.ref)
 	if e != nil {
@@ -387,6 +391,13 @@ func EvaluatePredicate(s string, c Context) (bool, error) {
 	return p.eval(c)
 }
 func (m *Manifest) reference(ref string) (Field, error) {
+	f, err := m.valueReference(ref)
+	if err == nil && f.Type == "markdown" {
+		return Field{}, fmt.Errorf("markdown has no value: %s", ref)
+	}
+	return f, err
+}
+func (m *Manifest) valueReference(ref string) (Field, error) {
 	p := strings.Split(ref, ".")
 	if len(p) == 2 {
 		if p[0] == "access" {

@@ -141,7 +141,7 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules map[
 func configType(fields map[string]manifest.Field) string {
 	keys := make([]string, 0, len(fields))
 	for key, field := range fields {
-		if field.Type != "secret" {
+		if field.Type != "secret" && field.Type != "markdown" {
 			keys = append(keys, key)
 		}
 	}
