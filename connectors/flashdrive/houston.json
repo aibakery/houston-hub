@@ -6,6 +6,11 @@
   "icon": "icon.svg",
   "connection_label": [{"value": "{{config.drive_id}}"}],
   "config": {
+    "name_help": {
+      "type": "markdown",
+      "content": "Use any name that helps you recognize this drive, such as “Team documents”.",
+      "order": 0
+    },
     "access_mode": {
       "type": "string",
       "label": "Access",
@@ -33,17 +38,22 @@
       "content": "Choose which folders your AI can access. Give each path `read-only` or `read-write`. Unlisted paths are denied; the most specific rule wins.",
       "order": 2
     },
+    "key_help": {
+      "type": "markdown",
+      "content": "Create a workspace [API key](https://docs.flashdrive.space/platform/api-keys) in the [FlashDrive Console](https://app.flashdrive.space).",
+      "order": 5
+    },
     "key_write_help": {
       "type": "markdown",
       "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
       "content": "To change files, the API key must have **Read-write** access.",
-      "order": 4
+      "order": 6
     },
     "drive_id": {
       "type": "string",
       "label": "Drive ID",
       "required": true,
-      "order": 6
+      "order": 7
     },
     "path_access": {
       "type": "string",
@@ -58,7 +68,7 @@
     "drive_help": {
       "type": "markdown",
       "content": "Copy the drive ID from the [FlashDrive Console](https://app.flashdrive.space). Each connection uses one drive.",
-      "order": 7
+      "order": 8
     }
   },
   "auth": {
@@ -66,7 +76,7 @@
       "type": "manual",
       "label": "API key",
       "config": {
-        "api_key": {"type": "secret", "label": "FlashDrive API key", "required": true, "order": 5}
+        "api_key": {"type": "secret", "label": "FlashDrive API key", "required": true, "order": 4}
       }
     }
   },

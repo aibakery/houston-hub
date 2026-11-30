@@ -906,11 +906,16 @@ fine-grained access control.” Avoid feature inventories, protocol names and
 implementation details in this summary. The README body should use one title and
 a short overview; add capability bullets only when they help someone decide.
 
-Keep README and SETUP before the config form. SETUP should lead with the common
-prerequisites and a direct link to the provider's credential instructions.
-Put explanations of individual settings next to those settings in config instead
-of making people remember a long introduction. Labels name the input in a few
-words; guidance explains what to enter, how to find it, or what a choice changes.
+README and SETUP, when present, appear before the config form. Reserve SETUP for
+prerequisites people must understand before starting; omit it when all guidance
+belongs with individual inputs. Favor explanations immediately **after the input**
+they describe, so people can start filling in the form without reading and
+remembering a long introduction. Put the link for creating an API key below the
+API-key input, and the instructions for finding an ID below that ID's input.
+Do not repeat those instructions in SETUP. A short hint after Name can explain
+that it is a freely chosen label, with an example that helps people recognize
+what they are connecting. Labels name the input in a few words; guidance explains
+what to enter, how to find it, or what a choice changes.
 The shared UI styles labels, spacing and Markdown; never add HTML, manual spacing
 or styling to a manifest to create visual hierarchy.
 
@@ -926,11 +931,11 @@ necessary to connect safely; brevity is not a line-count quota.
 
 Prefer conditional Markdown blocks over paragraphs explaining every possible
 configuration at once. Use `type: "markdown"` with `content`, `order` and optional
-`if` alongside input fields. Place a note immediately before a consequential
-choice or beside the field it explains. Give each note one purpose and remove
-it when it no longer applies. For example, a write-access choice should reveal
-the required provider permission; a custom-folder choice should reveal its JSON
-editor and explanation together. Examples and placeholders must agree with the
+`if` alongside input fields. Put field guidance directly after its input; place
+a warning before a choice only when it must be understood first. Give each note
+one purpose and remove it when it no longer applies. For example, a write-access
+choice should reveal the required provider permission; a custom-folder choice
+should reveal its JSON editor and explanation together. Examples and placeholders must agree with the
 active mode and must not silently grant access as defaults.
 
 This config excerpt keeps credential guidance relevant to a boolean choice:
@@ -996,9 +1001,10 @@ account setup. Agents discover usage through MCP initialization, system
 instructions and the connector's Luau `help()`; preserve programming examples
 and caveats there.
 
-Put account setup instructions in `SETUP.md`: choosing an available authentication method,
-obtaining an account token when needed, granting provider permissions, and adding
-the account in Houston. State prerequisites explicitly, including whether a
+Use `SETUP.md` for account preparation that spans the form or must happen first,
+such as choosing an authentication approach or registering a provider application.
+Keep credential links and field-specific permission instructions with their inputs.
+State prerequisites explicitly, including whether a
 provider developer app is required and whether users can select an existing app
 or must create one. Verify credential labels against the provider's current
 console and link its official instructions; do not assume an old tab name still
