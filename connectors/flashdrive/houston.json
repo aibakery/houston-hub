@@ -40,7 +40,7 @@
     },
     "key_help": {
       "type": "markdown",
-      "content": "Create a workspace [API key](https://docs.flashdrive.space/platform/api-keys) in the [FlashDrive Console](https://app.flashdrive.space).",
+      "content": "Use an [API key](https://docs.flashdrive.space/platform/api-keys) for your workspace from the [FlashDrive Console](https://app.flashdrive.space).",
       "order": 5
     },
     "key_write_help": {
@@ -62,7 +62,7 @@
       "format": "json",
       "multiline": true,
       "required": true,
-      "placeholder": "{\n  \"/Handbooks\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "default": "{\n  \"/Handbooks\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
       "order": 3
     },
     "drive_help": {

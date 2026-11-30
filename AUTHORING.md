@@ -495,6 +495,12 @@ Luau `help()` function, exposed as `instance.help()`. Teach callers to read help
 to learn signatures by issuing live send/delete probes.
 
 Authentication methods are a map with stable keys, ordered by `order`, then key.
+Declare only real alternatives in `auth`. When just one method is eligible,
+the connection form shows its inputs or availability notice without an
+authentication-method choice and selects it automatically when usable.
+Do not add a redundant `config` field with
+`options` to make people select the only authentication method. Use multiple
+`auth` entries only when people have a meaningful choice of how to connect.
 Manual methods declare their own inputs. OAuth methods declare endpoints and
 reference a string `client_id` and secret `client_secret` field with one owner.
 Connection-owned clients use `config.client_id` and `config.client_secret`: the
@@ -540,6 +546,12 @@ value is accepted, including arrays and scalars; an optional field may be omitte
 but an explicitly empty string is invalid. Connector code must still validate the
 structure and meaning before using it. Multiline fields cannot be secret, masked, or choices.
 The same metadata works for publisher, connection, and manual-auth settings.
+When a JSON editor should start with an example people can change, put that JSON
+string in `default`. It appears as an editable value and passes syntax validation
+when the field becomes active. `placeholder` is only a hint for an empty input;
+it is never a value and cannot satisfy a required field. A default is a real
+setting that can be saved unchanged: choose a valid, useful starting document
+with narrow permissions, and explain any access it grants beside the editor.
 Conditional required fields are required only while active, for example:
 
 ```json
@@ -549,7 +561,8 @@ Conditional required fields are required only while active, for example:
   "if": "{{ is config.mode \"custom\" }}",
   "required": true,
   "multiline": true,
-  "format": "json"
+  "format": "json",
+  "default": "{\n  \"/Handbooks\": \"read-only\"\n}"
 }
 ```
 
@@ -936,8 +949,11 @@ configuration at once. Use `type: "markdown"` with `content`, `order` and option
 a warning before a choice only when it must be understood first. Give each note
 one purpose and remove it when it no longer applies. For example, a write-access
 choice should reveal the required provider permission; a custom-folder choice
-should reveal its JSON editor and explanation together. Examples and placeholders must agree with the
-active mode and must not silently grant access as defaults.
+should reveal its JSON editor and explanation together. Examples and initial
+values must agree with the active mode. Use `default` for an editable starting
+document, keeping it visible with its consequences and limited to the intended
+scope. Conditional defaults take effect only while their field is active; never
+use a broad access grant merely to illustrate the JSON format.
 
 This config excerpt keeps credential guidance relevant to a boolean choice:
 
