@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "name": "FlashDrive",
+  "description": "Find, read, edit and transfer FlashDrive files with per-path access controls.",
+  "files": ["connector.luau"],
+  "icon": "icon.svg",
+  "connection_label": [{"value": "{{config.drive_id}}"}],
+  "access": [{
+    "name": "files",
+    "label": "Files",
+    "description": "Read files and folders, or allow changes within writable paths.",
+    "levels": [{"value": "none", "label": "None"}, {"value": "read", "label": "Read"}, {"value": "write", "label": "Write"}],
+    "default": "read"
+  }],
+  "config": {
+    "drive_id": {
+      "type": "string",
+      "label": "Drive ID",
+      "description": "The FlashDrive drive this connection can access.",
+      "required": true,
+      "order": 1
+    },
+    "path_access": {
+      "type": "string",
+      "label": "Path access JSON",
+      "description": "Map paths to read-only or read-write. Unlisted paths are denied; the most specific rule wins. Writes also require Write for Files and a read-write API key.",
+      "format": "json",
+      "multiline": true,
+      "required": true,
+      "default": "{\n  \"/\": \"read-write\"\n}",
+      "order": 2
+    }
+  },
+  "auth": {
+    "api_key": {
+      "type": "manual",
+      "label": "API key",
+      "config": {
+        "api_key": {"type": "secret", "label": "FlashDrive API key", "required": true}
+      }
+    }
+  },
+  "proxy": [
+    {
+      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["GET"], "path": ["/v1/drives/{drive_id}/files", "/v1/drives/{drive_id}/folders", "/v1/drives/{drive_id}/folders/{folder_id}", "/v1/drives/{drive_id}/documents/{document_id}", "/v1/drives/{drive_id}/documents/{document_id}/text", "/v1/drives/{drive_id}/documents/{document_id}/source", "/v1/drives/{drive_id}/uploads/{upload_id}", "/v1/drives/{drive_id}/uploads/capabilities"]},
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
+    },
+    {
+      "if": "{{ allows access.files \"read\" }}",
+      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["POST"], "path": ["/v1/drives/{drive_id}/full-text-search", "/v1/drives/{drive_id}/documents/{document_id}/source/link"]},
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
+    },
+    {
+      "if": "{{ allows access.files \"write\" }}",
+      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["POST"], "path": ["/v1/drives/{drive_id}/documents/{document_id}/edits", "/v1/drives/{drive_id}/uploads", "/v1/drives/{drive_id}/uploads/{upload_id}/transfer", "/v1/drives/{drive_id}/uploads/{upload_id}/complete", "/v1/drives/{drive_id}/folders"]},
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
+    },
+    {
+      "if": "{{ allows access.files \"write\" }}",
+      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["PUT"], "path": ["/v1/drives/{drive_id}/uploads/{upload_id}/content"]},
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
+    },
+    {
+      "if": "{{ allows access.files \"write\" }}",
+      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["PATCH", "DELETE"], "path": ["/v1/drives/{drive_id}/documents/{document_id}", "/v1/drives/{drive_id}/folders/{folder_id}"]},
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
+    },
+    {
+      "if": "{{ allows access.files \"write\" }}",
+      "match": {"protocol": "http", "host": ["storage.flashdrive.space"], "method": ["PUT"]},
+      "action": {"headers": {"remove": ["Authorization", "Cookie"]}}
+    }
+  ]
+}
