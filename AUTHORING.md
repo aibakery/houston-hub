@@ -526,8 +526,8 @@ again (see the [Notion manifest](connectors/notion/houston.json)). A failed
 request never blocks the connection.
 
 An omitted `auth` map permits root-secret injection without a synthetic method.
-Fields activate through the bounded `if` operations `is`, `isDefined`, `allows`
-and `and`; [Access](#access) describes `allows` and access references.
+Fields activate through the bounded `if` operations `is`, `isDefined`, `allows`,
+`and` and `or`; [Access](#access) describes `allows` and access references.
 Dependencies precede presentation order. Missing required selectors are errors;
 inactive saved values cannot satisfy references. Templates use explicit owners:
 `publisher.name`, `config.name`, `auth.token.token`, or an OAuth method's
@@ -881,19 +881,98 @@ plain name, and never reuse a provider name for something else.
 
 ## Documentation and recommended manifest layout
 
-Write the shortest useful README and SETUP. README answers “What can my agents do,
+Treat the overview, setup instructions and config form as one guided experience.
+Make each step short, easy to scan and useful for the person's current choices.
+Use [FlashDrive](connectors/flashdrive/houston.json) as the presentation example:
+a concise summary, minimal setup, clear access choices and Markdown guidance
+beside the fields it explains. Follow this style for new and reworked connectors;
+existing connectors can adopt it incrementally.
+
+Write the shortest useful README and SETUP. README answers “What can my AI do,
 and what access am I granting?” SETUP answers “How do I connect my account?”
 Callable signatures, examples, response shapes and agent workflows belong in
 `help()`, even when that reference is long. Do not repeat them in user docs.
 
-Use one title, a short overview, and a few bullets for capabilities. Setup should
-lead with the common connection steps and link the provider's official credential
-instructions. Use **bold** for form labels, a blockquote for an essential access or
-plan limitation, and fenced code only for something the person must copy during
-setup (for example SQL grants or a JSON access policy). Put uncommon auth methods
-and troubleshooting under `## Advanced`; Houston folds it automatically. Avoid
-repeating credential-security boilerplate, feature catalogs and generic error lists.
-Preserve every fact necessary to connect safely; brevity is not a line-count quota.
+Prefer **your AI** in descriptions and explanatory form copy. It includes both
+assistants and agents without requiring people to know the distinction. Avoid
+“your AIs” and “AI tools” as umbrella terms. Keep **agent** where its precise
+meaning matters, such as technical documentation or an authorized client's
+permissions. Houston is already the context: mention it only when needed to
+explain a distinction, destination or action.
+
+Use README frontmatter `description` for a single short, concrete sentence about
+the benefit. For example: “Give your AI access to your FlashDrive folders, with
+fine-grained access control.” Avoid feature inventories, protocol names and
+implementation details in this summary. The README body should use one title and
+a short overview; add capability bullets only when they help someone decide.
+
+Keep README and SETUP before the config form. SETUP should lead with the common
+prerequisites and a direct link to the provider's credential instructions.
+Put explanations of individual settings next to those settings in config instead
+of making people remember a long introduction. Labels name the input in a few
+words; guidance explains what to enter, how to find it, or what a choice changes.
+The shared UI styles labels, spacing and Markdown; never add HTML, manual spacing
+or styling to a manifest to create visual hierarchy.
+
+Use **bold** sparingly for important terms, short lists for parallel choices,
+and fenced code only for something the person must copy during setup (for example
+SQL grants or a JSON access policy). Put uncommon background and troubleshooting
+under `## Advanced`; Houston folds it automatically. Keep prerequisites and
+consequences essential to the selected setup visible. Avoid repeated
+credential-security boilerplate and generic error lists. Preserve every fact
+necessary to connect safely; brevity is not a line-count quota.
+
+### Guidance that follows the current settings
+
+Prefer conditional Markdown blocks over paragraphs explaining every possible
+configuration at once. Use `type: "markdown"` with `content`, `order` and optional
+`if` alongside input fields. Place a note immediately before a consequential
+choice or beside the field it explains. Give each note one purpose and remove
+it when it no longer applies. For example, a write-access choice should reveal
+the required provider permission; a custom-folder choice should reveal its JSON
+editor and explanation together. Examples and placeholders must agree with the
+active mode and must not silently grant access as defaults.
+
+This config excerpt keeps credential guidance relevant to a boolean choice:
+
+```json
+"config": {
+  "allow_changes": {
+    "type": "boolean",
+    "label": "Allow file changes",
+    "default": false,
+    "order": 1
+  },
+  "read_help": {
+    "type": "markdown",
+    "if": "{{ is config.allow_changes false }}",
+    "content": "Your AI can read files. A read-only API key is sufficient.",
+    "order": 2
+  },
+  "write_help": {
+    "type": "markdown",
+    "if": "{{ is config.allow_changes true }}",
+    "content": "Your AI can also change files. Create an API key with **Read-write** access.",
+    "order": 2
+  }
+}
+```
+
+Use `is` for a selected value or toggle, `isDefined` for the presence of a public
+value, and `and` / `or` to combine conditions. Keep provider permission names
+accurate. A selected write mode does not prove the supplied key can write.
+Markdown is static text selected by conditions, not a template interpolating
+entered values. It is presentation only, never a submitted or runtime setting;
+conditions cannot inspect secrets. Use short `description` text for simple
+unconditional hints, and Markdown when formatting or state-specific guidance helps.
+
+Review the initial state and every meaningful mode, toggle and value-dependent
+branch, including switching back. Check that the right fields and notes appear
+together, important prerequisites stay visible, and hidden settings do not
+contradict the active explanation. Use behavioral fixtures for conditional
+visibility and access; do not freeze editorial wording in tests.
+
+### Rendering and documentation boundaries
 
 Preview both the Hub description and connection setup at desktop and mobile widths.
 Check headings, lists, quotes, links, code blocks and folded sections using Houston's

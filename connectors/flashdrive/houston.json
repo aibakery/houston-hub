@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "FlashDrive",
-  "description": "Connect agents to your FlashDrive folders, with fine-grained access control.",
+  "description": "Give your AI access to your FlashDrive folders, with fine-grained access control.",
   "files": ["connector.luau"],
   "icon": "icon.svg",
   "connection_label": [{"value": "{{config.drive_id}}"}],
@@ -18,19 +18,19 @@
     "read_help": {
       "type": "markdown",
       "if": "{{ is config.access_mode \"read\" }}",
-      "content": "Agents can search, read and download files throughout this drive. Changes to files are unavailable.",
+      "content": "Your AI can search, read and download files throughout this drive. Changes to files are unavailable.",
       "order": 2
     },
     "write_help": {
       "type": "markdown",
       "if": "{{ is config.access_mode \"write\" }}",
-      "content": "Agents can read and change files throughout this drive, including uploading, editing, moving and deleting.",
+      "content": "Your AI can read and change files throughout this drive, including uploading, editing, moving and deleting.",
       "order": 2
     },
     "custom_help": {
       "type": "markdown",
       "if": "{{ is config.access_mode \"custom\" }}",
-      "content": "Choose which folders agents can access. Give each path `read-only` or `read-write`. Unlisted paths are denied; the most specific rule wins.",
+      "content": "Choose which folders your AI can access. Give each path `read-only` or `read-write`. Unlisted paths are denied; the most specific rule wins.",
       "order": 2
     },
     "key_write_help": {

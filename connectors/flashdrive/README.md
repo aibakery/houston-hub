@@ -1,9 +1,9 @@
 ---
-description: Connect agents to your FlashDrive folders, with fine-grained access control.
+description: Give your AI access to your FlashDrive folders, with fine-grained access control.
 ---
 # FlashDrive
 
-Connect agents to your FlashDrive folders, with fine-grained access control.
+Give your AI access to your FlashDrive folders, with fine-grained access control.
 Search and read files, apply text edits, and transfer originals between your
 connected services.
 
