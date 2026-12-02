@@ -1,4 +1,4 @@
--- Read access exposes query alone, and it always asks for a read-only statement.
+-- Read access never exposes execute, and query always asks for a read-only statement.
 return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "db.example.com", database = "app", username = "reader", password = "fixture-password"}},
 	access = {data = "read"},
