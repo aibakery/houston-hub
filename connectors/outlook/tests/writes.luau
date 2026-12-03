@@ -37,49 +37,61 @@ return {
 		body = json.decode(last().body)
 		assert(last().url == API .. "/messages/M1/forward" and body.toRecipients[1].emailAddress.address == "bo@example.com" and body.id == nil)
 
-		-- Organize with Manage changes any message without a draft check.
+		-- Marks reach any message at Organize, without a draft check.
 		responses = {{body = '{"id":"M1","isRead":true}'}, {status = 201, body = '{"id":"M1-moved"}'}}
 		assert(c.messages.update({id = "M1", isRead = true, flag = {flagStatus = "flagged"}}).isRead)
 		assert(last().method == "PATCH" and last().url == API .. "/messages/M1" and json.decode(last().body).flag.flagStatus == "flagged")
 		assert(c.messages.move({id = "M2", destinationId = "archive"}).id == "M1-moved")
 		assert(last().url == API .. "/messages/M2/move" and json.decode(last().body).destinationId == "archive")
 
-		-- Only drafts are deleted, whatever the Messages level.
-		responses = {{body = '{"isDraft":true}'}, {status = 204}}
+		-- Content changes and deletes reach only drafts, whatever the Messages level. A draft is
+		-- checked once per run.
+		responses = {{body = '{"isDraft":true}'}, {body = '{"id":"D1","subject":"Q3 v2"}'}, {status = 204}}
+		assert(c.messages.update({id = "D1", subject = "Q3 v2", isRead = true}).subject == "Q3 v2")
+		assert(requests[#requests - 1].url == API .. "/messages/D1?$select=isDraft" and last().method == "PATCH", last().url)
 		assert(c.messages.delete({id = "D1"}).success and last().method == "DELETE" and last().url == API .. "/messages/D1")
-		responses = {{body = '{"isDraft":false}'}}
-		local sent = #requests
-		local deleted, refusal = pcall(c.messages.delete, {id = "M1"})
-		assert(not deleted and string.find(tostring(refusal), "applies only to drafts", 1, true), tostring(refusal))
-		assert(#requests == sent + 1 and last().method == "GET", "a message that is not a draft was deleted")
+		for _, call in {
+			function() return c.messages.update({id = "M1", subject = "Rewritten"}) end,
+			function() return c.messages.delete({id = "M1"}) end,
+		} do
+			responses = {{body = '{"isDraft":false}'}}
+			local sent = #requests
+			local ok, refusal = pcall(call)
+			assert(not ok and string.find(tostring(refusal), "applies only to drafts", 1, true), tostring(refusal))
+			assert(#requests == sent + 1 and last().method == "GET", "a message that is not a draft was changed")
+		end
 
-		-- No move reaches Deleted Items, Junk Email, Recoverable Items or the Outbox. Their names are
-		-- refused before any request.
-		sent = #requests
+		-- A move stays in the mailbox's folder tree, outside Deleted Items, Junk Email and the Outbox.
+		-- Their names, and Recoverable Items', are refused before any request.
+		local sent = #requests
 		for _, name in {"deleteditems", "JunkEmail", "recoverableitemsdeletions", "Outbox"} do
 			local moved, err = pcall(c.messages.move, {id = "M2", destinationId = name})
 			assert(not moved and string.find(tostring(err), "nothing deletes mail", 1, true), tostring(err))
 		end
 		assert(#requests == sent, "a refused folder name reached Graph")
-		-- A raw folder ID is compared, with the folders above it, to the refused folders' IDs. This
-		-- mailbox has no Recoverable Items folder.
+		-- A raw folder ID is followed up to the tree's root. This mailbox has no Outbox.
 		local FIELDS = "?$select=id,parentFolderId"
 		responses = {
-			{body = '{"id":"DEL","parentFolderId":"TOP"}'}, {body = '{"id":"JUNK","parentFolderId":"TOP"}'}, {status = 404}, {body = '{"id":"OUT","parentFolderId":"TOP"}'},
-			{body = '{"id":"F7","parentFolderId":"INBOX"}'}, {body = '{"id":"INBOX","parentFolderId":"TOP"}'}, {status = 404},
+			{body = '{"id":"TOP"}'}, {body = '{"id":"DEL","parentFolderId":"TOP"}'}, {body = '{"id":"JUNK","parentFolderId":"TOP"}'}, {status = 404},
+			{body = '{"id":"F7","parentFolderId":"INBOX"}'}, {body = '{"id":"INBOX","parentFolderId":"TOP"}'},
 			{status = 201, body = '{"id":"M2-moved"}'},
 		}
 		assert(c.messages.move({id = "M2", destinationId = "F7"}).id == "M2-moved")
-		for i, name in {"deleteditems", "junkemail", "recoverableitemsdeletions", "outbox", "F7", "INBOX", "TOP"} do
+		for i, name in {"msgfolderroot", "deleteditems", "junkemail", "outbox", "F7", "INBOX"} do
 			assert(requests[sent + i].method == "GET" and requests[sent + i].url == API .. "/mailFolders/" .. name .. FIELDS, requests[sent + i].url)
 		end
 		assert(last().method == "POST" and json.decode(last().body).destinationId == "F7")
-		-- A cleared destination is not looked up again in the same run.
-		responses = {{status = 201, body = '{"id":"M3-moved"}'}}
+		-- A cleared folder is not looked up again in the same run, as a destination or as a parent.
+		responses = {{status = 201, body = '{"id":"M3-moved"}'}, {body = '{"id":"F9","parentFolderId":"INBOX"}'}, {status = 201, body = '{"id":"M4-moved"}'}}
 		assert(c.messages.move({id = "M3", destinationId = "F7"}).id == "M3-moved")
+		assert(c.messages.move({id = "M4", destinationId = "F9"}).id == "M4-moved" and requests[#requests - 1].url == API .. "/mailFolders/F9" .. FIELDS)
 		for _, case in {
 			{to = "DEL", lookups = {{body = '{"id":"DEL","parentFolderId":"TOP"}'}}},
-			{to = "F8", lookups = {{body = '{"id":"F8","parentFolderId":"F9"}'}, {body = '{"id":"F9","parentFolderId":"JUNK"}'}, {body = '{"id":"JUNK","parentFolderId":"TOP"}'}}},
+			{to = "F8", lookups = {{body = '{"id":"F8","parentFolderId":"JUNK"}'}}},
+			{to = "G2", lookups = {{body = '{"id":"G2","parentFolderId":"G1"}'}, {body = '{"id":"G1","parentFolderId":"DEL"}'}}},
+			-- Recoverable Items and its folders hang outside the tree.
+			{to = "REC", lookups = {{body = '{"id":"REC","parentFolderId":"MAILBOX"}'}, {status = 404}}},
+			{to = "PURGES", lookups = {{body = '{"id":"PURGES","parentFolderId":"PURGES"}'}}},
 			{to = "GONE", lookups = {{status = 404}}, message = "found no folder GONE"},
 		} do
 			responses = table.clone(case.lookups)

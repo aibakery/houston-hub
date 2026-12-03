@@ -305,10 +305,14 @@ local function messagePath(id: any, field: string): string
 end
 
 -- The message routes serve drafts and other mail alike, so where only Drafts access allows a
--- call, Houston checks that the message is a draft first.
+-- call, Houston checks that the message is a draft first, once per run: a sent draft gets a new id.
+local drafts: {[string]: boolean} = {}
 local function requireDraft(operation: string, id: any, field: string)
-	local message = call(operation, "GET", messagePath(id, field) .. "?$select=isDraft")
+	local href = messagePath(id, field)
+	if drafts[id] then return end
+	local message = call(operation, "GET", href .. "?$select=isDraft")
 	assert(message.isDraft == true, operation .. " applies only to drafts with this connection's access")
+	drafts[id] = true
 end
 
 -- Extended MAPI properties could make a draft look sent or received, so nothing sets them.
@@ -493,7 +497,16 @@ filter="conversationId eq '<id>'".]]
 				href = GRAPH .. "/me/mailFolders/" .. url.segment(text(args.folderId, "folderId"), "folderId") .. "/messages"
 				args.folderId = nil
 			end
-			if args.select == nil then args.select = LIST end
+			if args.select == nil then
+				args.select = LIST
+			elseif not READS then
+				-- isDraft tells drafts from other mail kept in the Drafts folder.
+				local fields: {any} = if type(args.select) == "table" then table.clone(args.select) else {args.select}
+				local named = false
+				for _, field in fields do named = named or (type(field) == "string" and string.find("," .. field .. ",", ",isDraft,", 1, true) ~= nil) end
+				if not named then table.insert(fields, "isDraft") end
+				args.select = fields
+			end
 			-- $search takes a quoted string; \ and " inside it are escaped.
 			if args.search ~= nil then args.search = "\"" .. (string.gsub(text(args.search, "search"), "[\\\"]", "\\%0")) .. "\"" end
 			href ..= query(args, {"$select", "$filter", "$search", "$orderby", "$top", "$skip"})
@@ -501,6 +514,16 @@ filter="conversationId eq '<id>'".]]
 		end
 		local page = call("messages.list", "GET", link or href, nil, headers)
 		if page.value == nil then page.value = json.decode("[]") end
+		if not READS then
+			local found: {any} = json.decode("[]")
+			for _, message in page.value do
+				if type(message) == "table" and message.isDraft == true and type(message.id) == "string" then
+					drafts[message.id] = true
+					table.insert(found, message)
+				end
+			end
+			page.value = found
+		end
 		for _, message in page.value do limitBody(message, limit) end
 		return page
 	end
@@ -533,19 +556,21 @@ uniqueBody?, isRead, isDraft, hasAttachments, conversationId, internetMessageId,
 		return message
 	end
 
-	local attachmentsInput: Options = {messageId = ID, select = SELECT}
-	if READS then attachmentsInput.nextLink = NEXT end
 	attachments.help.functions.list = {
 		description = "A " .. (if READS then "message" else "draft") .. "'s attachments as metadata, {value={{id, name, contentType, size, isInline}}}; save one with attachments.get.",
-		inputSchema = {type = "object", properties = attachmentsInput, additionalProperties = false, examples = {{messageId = MESSAGE_ID}}},
+		inputSchema = {type = "object", properties = {messageId = ID, select = SELECT, nextLink = NEXT}, additionalProperties = false, examples = {{messageId = MESSAGE_ID}}},
 		annotations = READ,
 	}
 	function attachments.list(input: any): Options
 		local args = options(input)
 		if not READS then
-			-- A page link names its own message, so drafts-only reads take the message directly.
-			assert(args.nextLink == nil, "attachments.list takes no nextLink with this connection's access")
-			requireDraft("attachments.list", args.messageId, "messageId")
+			local id = args.messageId
+			if args.nextLink ~= nil then
+				-- A page link names its own message, and that is the one checked.
+				local path = string.sub(pageLink(text(args.nextLink, "nextLink"), "/attachments$"), #GRAPH + 1)
+				id = unescape(string.match(path, "^/me/messages/([^/?]+)/attachments") or "")
+			end
+			requireDraft("attachments.list", id, "messageId")
 		end
 		local page = request("attachments.list", "GET", "/me/messages/{messageId}/attachments", args,
 			{list = "/attachments$", defaults = {select = "id,name,contentType,size,isInline,lastModifiedDateTime"}, query = {"$select"}})
@@ -658,14 +683,16 @@ if ORGANIZES or MANAGES then
 		local id = text(args.id, "id")
 		args.id = nil
 		assert(next(args) ~= nil, "messages.update requires fields to change")
-		if not MANAGES then
-			for key in args do assert(MARKS[key], "messages.update changes only isRead, categories, flag and importance: editing a draft needs Drafts access set to Manage") end
-		else
+		local marks = true
+		for key in args do marks = marks and MARKS[key] ~= nil end
+		assert(marks or MANAGES, "messages.update changes only isRead, categories, flag and importance: editing a draft needs Drafts access set to Manage")
+		if MANAGES then
 			assert(args.attachments == nil, "add attachments with attachments.add")
 			plain(args)
 		end
 		local href = messagePath(id, "id")
-		if not ORGANIZES then requireDraft("messages.update", id, "id") end
+		-- Marks reach any message at Organize; every other change is to a draft.
+		if not (marks and ORGANIZES) then requireDraft("messages.update", id, "id") end
 		return call("messages.update", "PATCH", href, args)
 	end
 end
@@ -708,14 +735,16 @@ if MANAGES then
 end
 
 if ORGANIZES then
-	-- Nothing deletes mail, so no move reaches these folders or a folder inside them. The Outbox is
-	-- refused as well, until a live mailbox shows that a draft moved there is not sent.
-	local REFUSED = {"deleteditems", "junkemail", "recoverableitemsdeletions", "outbox"}
-	-- Well-known folders outside them need no lookup.
+	-- Nothing deletes mail, so a move stays in the mailbox's folder tree, outside these folders and
+	-- the folders inside them. Recoverable Items lies outside the tree. The Outbox is refused as
+	-- well, until a live mailbox shows that a draft moved there is not sent.
+	local REFUSED = {"deleteditems", "junkemail", "outbox"}
+	-- Well-known folders that are in the tree and outside them need no lookup.
 	local OPEN = {inbox = true, archive = true, drafts = true, sentitems = true, msgfolderroot = true}
-	local REFUSAL = ": nothing deletes mail or moves it to Deleted Items, Junk Email, Recoverable Items or the Outbox"
-	-- The refused folders' IDs in this mailbox, read once per run, and the destinations already cleared.
-	local refusedIds: {[string]: boolean}? = nil
+	local REFUSAL = " moves mail only to the mailbox's own folders, outside Deleted Items, Junk Email and the Outbox: nothing deletes mail"
+	-- Read once per run: the tree's root and the refused folders' IDs. Then every folder cleared so far.
+	local rootId: string? = nil
+	local refusedIds: {[string]: boolean} = {}
 	local cleared: {[string]: boolean} = {}
 
 	local function lookup(folderId: string): any
@@ -731,40 +760,43 @@ if ORGANIZES then
 		return decode(operation, response)
 	end
 
-	-- A destination may be a raw folder ID, so its own ID and those of the folders above it are
-	-- compared with the refused folders'.
+	-- A destination may be a raw folder ID. It is cleared only when the folders above it lead to the
+	-- tree's root without meeting a refused folder; anything else is refused.
 	local function clear(operation: string, destinationId: string)
 		local name = string.lower(destinationId)
-		assert(not table.find(REFUSED, name), operation .. " cannot move mail to " .. destinationId .. REFUSAL)
+		assert(not table.find(REFUSED, name) and name ~= "recoverableitemsdeletions", operation .. REFUSAL)
 		if OPEN[name] or cleared[destinationId] then return end
-		if not refusedIds then
-			local pending = {}
+		if not rootId then
+			local pending = {lookup("msgfolderroot")}
 			for _, wellKnown in REFUSED do table.insert(pending, lookup(wellKnown)) end
 			local responses = awaitAll(pending)
-			local ids: {[string]: boolean} = {}
-			for i = 1, responses.n do
+			for i = 2, responses.n do
 				local folder = folderOf(operation, responses[i])
-				if folder then ids[text(folder.id, "folder id")] = true end
+				if folder then refusedIds[text(folder.id, "folder id")] = true end
 			end
-			refusedIds = ids
+			rootId = text(decode(operation, responses[1]).id, "folder id")
 		end
-		local refused = refusedIds :: {[string]: boolean}
+		local visited: {string} = {destinationId}
 		local current = destinationId
-		for depth = 1, 32 do
+		for _ = 1, 32 do
 			local folder = folderOf(operation, await(lookup(current)))
-			assert(folder or depth > 1, operation .. " found no folder " .. destinationId)
+			assert(folder or current ~= destinationId, operation .. " found no folder " .. destinationId)
 			if not folder then break end
-			assert(not refused[folder.id], operation .. " cannot move mail to that folder" .. REFUSAL)
 			local parent = folder.parentFolderId
-			if type(parent) ~= "string" or parent == "" or parent == folder.id then break end
-			assert(depth < 32, operation .. " cannot check a folder nested this deeply")
+			if refusedIds[folder.id] or refusedIds[parent] then break end
+			table.insert(visited, folder.id)
+			if folder.id == rootId or parent == rootId or cleared[parent] then
+				for _, id in visited do cleared[id] = true end
+				return
+			end
+			if type(parent) ~= "string" or parent == folder.id then break end
 			current = parent
 		end
-		cleared[destinationId] = true
+		error(operation .. REFUSAL, 0)
 	end
 
 	messages.help.functions.move = {
-		description = "Moves a message and returns it with its new id. destinationId is a folder ID or a well-known name; 'archive' archives. Deleted Items, Junk Email, Recoverable Items, the Outbox and the folders inside them are refused.",
+		description = "Moves a message and returns it with its new id. destinationId is a folder ID or a well-known name; 'archive' archives. Only the mailbox's own folders are destinations: Deleted Items, Junk Email, the Outbox, the folders inside them and Recoverable Items are refused.",
 		inputSchema = {type = "object", properties = {id = ID, destinationId = ID}, required = {"id", "destinationId"}, additionalProperties = false, examples = {{id = MESSAGE_ID, destinationId = "archive"}}},
 		annotations = WRITE,
 	}

@@ -18,9 +18,9 @@
 Microsoft has no permission limited to drafts or to organizing mail. For
 **Organize**, **Create** or **Manage**, its screen asks to read and write your
 mail; Houston then holds agents to the levels you chose. With only **Sending**
-turned on, Microsoft is asked for nothing but sending. Houston never deletes
-messages or moves them to Deleted Items or Junk Email, and it never sends a
-draft.
+turned on, Microsoft is asked for nothing about your mail but sending. Houston
+never deletes messages or moves them to Deleted Items or Junk Email, and it
+never sends a draft.
 
 Most work and school organizations require an administrator to approve mail
 access for new apps. If Microsoft shows **Need admin approval**, send the
