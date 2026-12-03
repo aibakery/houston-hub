@@ -1,7 +1,7 @@
 return {
 	contract = function(m)
 		local api = "https://graph.microsoft.com/v1.0/me"
-		local reading = {"calendars.list", "calendars.get", "calendars.getSchedule", "events.list", "events.get", "events.listInstances"}
+		local reading = {"getMailboxSettings", "calendars.list", "calendars.get", "calendars.getSchedule", "events.list", "events.get", "events.listUnexpanded", "events.listInstances"}
 		for access, expected in {read = reading, write = m.concat(reading, {"events.create", "events.update", "events.delete", "events.cancel",
 			"events.accept", "events.tentativelyAccept", "events.decline"})} do
 			local result, err = m.exports({}, "oauth", nil, nil, {data = access})
@@ -11,7 +11,7 @@ return {
 		for access, scopes in {read = {"Calendars.Read"}, write = {"Calendars.ReadWrite"}} do
 			local r, err = m.resolve({client_id = "publisher-client", client_secret = "publisher-secret"}, {}, nil, "oauth", {data = access})
 			assert(r and not err, tostring(err))
-			assert(m.equal(r.Scopes, m.concat({"offline_access", "User.Read"}, scopes)), "requested OAuth scopes for " .. access)
+			assert(m.equal(r.Scopes, m.concat({"offline_access", "User.Read", "MailboxSettings.Read"}, scopes)), "requested OAuth scopes for " .. access .. ": " .. table.concat(r.Scopes, " "))
 			r.Context.Auth.oauth.access_token = "fixture-token"
 			local reads = {
 				"GET " .. api .. "/calendar", "GET " .. api .. "/calendars?$top=50", "GET " .. api .. "/calendars/AAMk-_%3D",
@@ -19,6 +19,8 @@ return {
 				"GET " .. api .. "/calendars/C1/calendarView?startDateTime=2026-11-09&endDateTime=2026-11-16&$skip=10",
 				"GET " .. api .. "/events/AAMk-_%3D", "GET " .. api .. "/events/E1/instances?startDateTime=2026-11-09&endDateTime=2026-12-09",
 				"GET " .. api .. "/calendars/C1/events/E1", "GET " .. api .. "/calendars/C1/events/E1/instances?startDateTime=2026-11-09&endDateTime=2026-12-09",
+				"GET " .. api .. "/events?$filter=lastModifiedDateTime%20ge%202026-11-01T00%3A00%3A00Z", "GET " .. api .. "/calendars/C1/events?$top=50",
+				"GET " .. api .. "/mailboxSettings/timeZone", "GET " .. api .. "/mailboxSettings/workingHours",
 				"POST " .. api .. "/calendar/getSchedule",
 			}
 			m.routes(r, "Bearer fixture-token", true, reads)
@@ -33,19 +35,21 @@ return {
 			m.routes(r, "Bearer fixture-token", access == "write", writes)
 			if access == "write" then m.rejectOverrides(r, writes) end
 			-- The token stays off Microsoft's token endpoint, batches that could wrap writes, other users,
-			-- APIs and mailboxes, lookalike hosts and calendar routes the connector never calls: event
-			-- lists outside a time range, permanent deletes, calendar changes and sharing, forwards,
-			-- attachments, reminders and meeting-time suggestions.
+			-- APIs and mailboxes, lookalike hosts and routes the connector never calls: the rest of the
+			-- mailbox's settings (automatic replies, language) and any change to them, permanent
+			-- deletes, calendar changes and sharing, forwards, attachments, reminders and
+			-- meeting-time suggestions.
 			m.routes(r, "Bearer fixture-token", false, {
 				"POST https://login.microsoftonline.com/common/oauth2/v2.0/token", "POST https://graph.microsoft.com/v1.0/$batch",
 				"GET https://graph.microsoft.com/v1.0/users/other@example.com/calendarView", "GET https://graph.microsoft.com/beta/me/calendarView",
 				"GET " .. api .. "/messages", "GET " .. api .. "/drive", "GET " .. api, "GET https://graph.microsoft.com.evil.test/v1.0/me/calendar",
-				"GET " .. api .. "/events/%2e%2e/x", "GET " .. api .. "/events", "GET " .. api .. "/calendarView/delta",
+				"GET " .. api .. "/events/%2e%2e/x", "GET " .. api .. "/calendarView/delta",
 				"GET " .. api .. "/calendarGroups", "GET " .. api .. "/calendars/C1/calendarPermissions", "POST " .. api .. "/calendars",
 				"PATCH " .. api .. "/calendars/C1", "DELETE " .. api .. "/calendars/C1", "POST " .. api .. "/events/E1/forward",
 				"GET " .. api .. "/events/E1/attachments", "POST " .. api .. "/events/E1/attachments", "POST " .. api .. "/events/E1/snoozeReminder",
 				"POST " .. api .. "/events/E1/dismissReminder", "POST " .. api .. "/findMeetingTimes", "PUT " .. api .. "/events/E1",
-				"GET " .. api .. "/calendars/C1/events", "POST " .. api .. "/calendars/C1/events/E1/forward",
+				"GET " .. api .. "/mailboxSettings", "GET " .. api .. "/mailboxSettings/automaticRepliesSetting", "GET " .. api .. "/mailboxSettings/language",
+				"PATCH " .. api .. "/mailboxSettings", "POST " .. api .. "/calendars/C1/events/E1/forward",
 				"POST " .. api .. "/events/E1/permanentDelete", "POST " .. api .. "/calendars/C1/permanentDelete", "PATCH " .. api .. "/calendar",
 				"GET " .. api .. "/calendar/events", "POST https://graph.microsoft.com/v1.0/users/other@example.com/calendar/getSchedule",
 				"GET " .. api .. "/calendars/../calendarView", "GET " .. api .. "/events/E1/../../messages",

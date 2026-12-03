@@ -198,7 +198,8 @@ calendarId defaults to the user's default calendar; other IDs come from calendar
 calendar someone shared take its calendarId as well as their id. Event times are
 {dateTime='2026-11-12T10:00:00', timeZone='Romance Standard Time'}; reads return UTC unless timeZone
 names another zone. Use Windows time zone names, such as 'UTC', 'Romance Standard Time' (Paris) or
-'Eastern Standard Time': Graph accepts only some IANA names.
+'Eastern Standard Time': Graph accepts only some IANA names. getMailboxSettings gives the user's
+own time zone and working hours: read it before choosing a zone for them.
 Luau reserves end: write event['end'] and {['end']=...}.
 Lists return one page: while ['@odata.nextLink'] is present, pass it back as nextLink (alone, with
 timeZone or bodyFormat if used). Example: events.list({startDateTime='2026-11-09T00:00:00Z',
@@ -331,6 +332,27 @@ local function event(args: Options, action: string): string
 	return (if args.calendarId == nil then "/me/events/{id}" else "/me/calendars/{calendarId}/events/{id}") .. action
 end
 
+help.functions.getMailboxSettings = {
+	description = [[The user's own time zone and working hours: {timeZone, workingHours={daysOfWeek, startTime,
+endTime, timeZone={name}}}. timeZone is the mailbox's default zone, usually a Windows name such as
+'Romance Standard Time': pass it as timeZone to read times in it, and use it in the times of new
+events. Working hours are expressed in workingHours.timeZone, which may be another zone.]],
+	inputSchema = {type = "object", properties = {}, additionalProperties = false, examples = {json.decode("{}")}},
+	annotations = READ,
+}
+-- Two of the mailbox's settings, each on its own route: the others, such as automatic replies,
+-- stay out of reach.
+function exports.getMailboxSettings(input: any): Options
+	done("getMailboxSettings", options(input))
+	local zone = call("getMailboxSettings", "GET", GRAPH .. "/me/mailboxSettings/timeZone")
+	local hours = call("getMailboxSettings", "GET", GRAPH .. "/me/mailboxSettings/workingHours")
+	if type(zone.value) ~= "string" then
+		houston.fail({operation = "getMailboxSettings", layer = "upstream", retryable = false, message = "Microsoft Graph returned no time zone"})
+	end
+	hours["@odata.context"] = nil
+	return {timeZone = zone.value, workingHours = hours}
+end
+
 calendars.help.functions.list = {
 	description = "One page of the user's calendars: {value={{id, name, color, isDefaultCalendar, canEdit, owner, allowedOnlineMeetingProviders, ...}}, ['@odata.nextLink']?}. Calendars others shared with the user are listed too; a shared custom calendar's events are readable" .. (if WRITES then ", and changeable where canEdit is true" else "") .. ", but a colleague's main calendar may refuse access.",
 	inputSchema = {
@@ -410,6 +432,37 @@ function events.get(input: any): Options
 	local args = options(input)
 	local headers = prefer(args, true)
 	return request("events.get", "GET", event(args, ""), args, {headers = headers, query = {"$select"}})
+end
+
+events.help.functions.listUnexpanded = {
+	description = [[One page of the events as stored, with no time range and each recurring series once:
+{value={event}, ['@odata.nextLink']?}. type is singleInstance or seriesMaster; a series master carries
+recurrence and the times of its first occurrence, so use events.list to see what happens in a
+period, and events.listInstances for a series' occurrences. Use this to find what changed, with
+filter="lastModifiedDateTime ge 2026-11-01T00:00:00Z", or events from a date on, with
+filter="start/dateTime ge '2026-11-01T00:00:00'". Default fields: the events.list fields, recurrence
+and lastModifiedDateTime. top is at most 1000; set it, as default pages are small. Graph may return
+a selected body as HTML here, whatever bodyFormat asks.]],
+	inputSchema = {
+		type = "object",
+		properties = {
+			calendarId = ID, filter = {type = "string"}, orderby = {type = "string"}, select = SELECT,
+			top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0},
+			timeZone = ZONE, bodyFormat = BODY_FORMAT, nextLink = NEXT,
+		},
+		additionalProperties = false,
+		examples = {
+			{filter = "lastModifiedDateTime ge 2026-11-01T00:00:00Z", timeZone = "Romance Standard Time", top = 50},
+			{calendarId = CALENDAR_ID, top = 100},
+		} :: {any},
+	},
+	annotations = READ,
+}
+function events.listUnexpanded(input: any): Options
+	local args = options(input)
+	local headers = prefer(args, true)
+	return request("events.listUnexpanded", "GET", if args.calendarId == nil then "/me/events" else "/me/calendars/{calendarId}/events", args,
+		{list = "/events$", headers = headers, defaults = {select = LIST .. ",recurrence,lastModifiedDateTime"}, query = {"$select", "$filter", "$orderby", "$top", "$skip"}})
 end
 
 events.help.functions.listInstances = {

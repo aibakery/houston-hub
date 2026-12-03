@@ -7,6 +7,8 @@ Let agents see what is on your Outlook calendar and help plan your time.
 
 - Review upcoming events across your calendars, including recurring ones.
 - Find free time for you and your colleagues (work or school accounts).
+- Know your time zone and working hours, so times are read and events are
+  planned in your own zone.
 - With **Write** access: create, update and cancel events, invite
   attendees, add Teams links, and accept, tentatively accept or decline
   invitations.

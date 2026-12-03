@@ -69,6 +69,36 @@ return {
 		assert(json.encode(c.events.listInstances({nextLink = instances}).value) == "[]")
 		assert(last().url == "https://graph.microsoft.com/v1.0/me/events/S1/instances?startDateTime=2026-11-01T00%3a00%3a00Z&endDateTime=2027-01-01T00%3a00%3a00Z&%24top=2&%24skip=2", last().url)
 
+		-- Without a time range the events come as stored, each recurring series once, with its
+		-- recurrence and change time. Shared calendars and pages work as in the other lists.
+		local stored = "https://graph.microsoft.com/v1.0/me/calendars('C1')/events?%24top=1&%24skip=1"
+		responses = {
+			{body = '{"value":[{"id":"S1","type":"seriesMaster","recurrence":{"pattern":{"type":"weekly"}}}],"@odata.nextLink":"' .. stored .. '"}'},
+			{body = '{"value":[]}'}, {body = '{}'},
+		}
+		page = c.events.listUnexpanded({filter = "lastModifiedDateTime ge 2026-11-01T00:00:00Z", timeZone = "Romance Standard Time", top = 1})
+		assert(page.value[1].type == "seriesMaster" and page["@odata.nextLink"] == stored)
+		assert(last().url == API .. "/events?" .. LIST .. "%2Crecurrence%2ClastModifiedDateTime&$filter=lastModifiedDateTime%20ge%202026-11-01T00%3A00%3A00Z&$top=1", last().url)
+		assert(table.concat(last().headers.Prefer, ";") == 'outlook.timezone="Romance Standard Time";outlook.body-content-type="text"', table.concat(last().headers.Prefer, ";"))
+		assert(#c.events.listUnexpanded({nextLink = stored}).value == 0 and last().url == API .. "/calendars/C1/events?%24top=1&%24skip=1", last().url)
+		assert(json.encode(c.events.listUnexpanded({calendarId = "C-1=", select = "id,subject", orderby = "lastModifiedDateTime desc", skip = 10}).value) == "[]")
+		assert(last().url == API .. "/calendars/C-1%3D/events?$select=id%2Csubject&$orderby=lastModifiedDateTime%20desc&$skip=10", last().url)
+
+		-- The user's time zone and working hours come from their own two routes: nothing else of the
+		-- mailbox's settings is read.
+		responses = {
+			{body = [[{"@odata.context":"https://graph.microsoft.com/v1.0/$metadata#users('u1')/mailboxSettings/timeZone","value":"Romance Standard Time"}]]},
+			{body = [[{"@odata.context":"https://graph.microsoft.com/v1.0/$metadata#users('u1')/mailboxSettings/workingHours","daysOfWeek":["monday","friday"],"startTime":"09:00:00.0000000","endTime":"18:00:00.0000000","timeZone":{"name":"Pacific Standard Time"}}]]},
+		}
+		local settings = c.getMailboxSettings()
+		assert(settings.timeZone == "Romance Standard Time" and settings.workingHours.daysOfWeek[2] == "friday" and settings.workingHours.startTime == "09:00:00.0000000")
+		assert(settings.workingHours.timeZone.name == "Pacific Standard Time" and settings.workingHours["@odata.context"] == nil)
+		assert(requests[#requests - 1].method == "GET" and requests[#requests - 1].url == API .. "/mailboxSettings/timeZone", requests[#requests - 1].url)
+		assert(last().method == "GET" and last().url == API .. "/mailboxSettings/workingHours" and last().headers.Prefer == nil, last().url)
+		-- A reply without a zone is an error, not a setting left empty.
+		responses = {{body = '{"value":null}'}, {body = '{}'}}
+		fails({"Microsoft Graph returned no time zone", '"retryable":false'}, c.getMailboxSettings)
+
 		responses = {{body = '{"value":[{"scheduleId":"ana@example.com","availabilityView":"0220","scheduleItems":[]}]}'}}
 		local schedule = c.calendars.getSchedule({schedules = {"ana@example.com"}, startTime = {dateTime = "2026-11-12T08:00:00", timeZone = "Europe/Paris"},
 			endTime = {dateTime = "2026-11-12T10:00:00", timeZone = "Europe/Paris"}, availabilityViewInterval = 30, timeZone = "Europe/Paris"})
@@ -103,6 +133,9 @@ return {
 		fails({"calendars.getSchedule requires schedules"}, c.calendars.getSchedule, {schedules = {}, startTime = {}, endTime = {}})
 		fails({"calendars.getSchedule requires startTime and endTime"}, c.calendars.getSchedule, {schedules = {"ana@example.com"}})
 		fails({"calendars.get received an unknown option"}, c.calendars.get, {top = 1})
+		fails({"events.listUnexpanded received an unknown option"}, c.events.listUnexpanded, {startDateTime = "2026-11-01T00:00:00Z"})
+		fails({"nextLink must come from the same list"}, c.events.listUnexpanded, {nextLink = nextLink})
+		fails({"getMailboxSettings received an unknown option"}, c.getMailboxSettings, {select = "automaticRepliesSetting"})
 		assert(#requests == before, "invalid input reached the network")
 
 		-- Graph errors keep the status, code and message; throttling is retryable.
