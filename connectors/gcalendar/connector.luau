@@ -153,7 +153,7 @@ local reference = {
 	sections = {errors = "No hidden paging or retries. Errors report the HTTP status, Google's message and reason, such as [notFound] for a missing event or a calendar the user cannot see. Google allows about 600 requests per minute per user; HTTP 429 and 403 [rateLimitExceeded] or [userRateLimitExceeded] are retryable after a pause."} :: {[string]: string},
 }
 if WRITES then
-	reference.sections.writes = "Writes can change only events, not calendars or their sharing. Events on calendars the user can only read fail with HTTP 403. Google emails attendees about a change only when sendUpdates is 'all' or 'externalOnly'; by default nobody is emailed. A failed or timed-out write may already have succeeded: check with getEvent or listEvents before repeating it, or give insertEvent an id and check it with getEvent({eventId=id})."
+	reference.sections.writes = "Writes can change only events, not calendars or their sharing. Events on calendars the user can only read fail with HTTP 403. Google emails attendees about a change when sendUpdates is 'all' or 'externalOnly'; left out, Google's default applies, which is no email. A failed or timed-out write may already have succeeded: check with getEvent or listEvents before repeating it, or give insertEvent an id and check it with getEvent({eventId=id})."
 end
 
 -- Schemas shared by several operations.
@@ -165,8 +165,8 @@ local EVENT_ID = {type = "string", minLength = 1, description = "An event ID fro
 local INSTANT = {type = "string", minLength = 1, description = "RFC 3339 with an offset, such as 2026-10-12T09:00:00Z."}
 local ZONE = {type = "string", minLength = 1, description = "IANA time zone of the returned times, such as Europe/Paris; defaults to the calendar's."}
 local PAGE_TOKEN = {type = "string", minLength = 1, description = "The previous page's nextPageToken."}
-local MAX_ATTENDEES = {type = "integer", minimum = 1, description = "Caps the attendees returned per event; the user's own entry is kept."}
-local UPDATES = {type = "string", enum = {"all", "externalOnly", "none"}, default = "none", description = "Whom Google emails about the change; nobody by default."}
+local MAX_ATTENDEES = {type = "integer", minimum = 1, description = "The most attendees to return per event; an event with more returns only the user's own entry."}
+local UPDATES = {type = "string", enum = {"all", "externalOnly", "none"}, description = "Whom Google emails about the change. Left out, Google's default applies: no email."}
 local RESPONSE = {type = "string", enum = {"accepted", "tentative", "declined"}}
 local TIME = {
 	type = "object",
@@ -211,7 +211,7 @@ end
 
 -- An operation's input: its properties, the required ones, and complete example calls.
 local function input(properties: Options, required: {string}, ...: Options): Options
-	return {type = "object", properties = properties, required = if #required > 0 then required else json.decode("[]"), examples = {...}}
+	return {type = "object", properties = properties, required = if #required > 0 then required else json.decode("[]"), additionalProperties = false, examples = {...}}
 end
 
 type DocumentedEndpoint = Endpoint & {inputSchema: Options, destructive: boolean?}
@@ -259,7 +259,7 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 			calendarExpansionMax = {type = "integer", minimum = 1, maximum = 50}}, {"timeMin", "timeMax", "items"},
 			{timeMin = "2026-10-13T00:00:00Z", timeMax = "2026-10-14T00:00:00Z", items = {{id = "primary"}, {id = "ana@example.com"}}})},
 	insertEvent = {method = "POST", path = "/calendars/{calendarId}/events", access = "data:write", body = true, defaults = PRIMARY, query = WRITE,
-		help = "Creates an event and returns it. All-day events end on the following date (end is exclusive). With recurrence, start.timeZone and ['end'].timeZone are required. Attendees get an invitation email only with sendUpdates. For Google Meet, pass conferenceDataVersion=1 and conferenceData. A caller-chosen id (5 to 1024 characters of lowercase a-v and digits) makes a repeated insert usually fail with HTTP 409 [duplicate] instead of creating a second event.",
+		help = "Creates an event and returns it. All-day events end on the following date (end is exclusive). With recurrence, start.timeZone and ['end'].timeZone are required. Pass sendUpdates to have Google email the invitations. For Google Meet, pass conferenceDataVersion=1 and conferenceData. A caller-chosen id (5 to 1024 characters of lowercase a-v and digits) makes a repeated insert usually fail with HTTP 409 [duplicate] instead of creating a second event.",
 		inputSchema = input(with(with(EVENT, CHANGE), {id = {type = "string", minLength = 5, maxLength = 1024, pattern = "^[a-v0-9]+$"}}), {"start", "end"},
 			{summary = "Planning", start = {dateTime = "2026-10-13T09:00:00+02:00"}, ["end"] = {dateTime = "2026-10-13T10:00:00+02:00"}, attendees = {{email = "ana@example.com"}}, sendUpdates = "all"},
 			{summary = "Offsite", start = {date = "2026-10-13"}, ["end"] = {date = "2026-10-14"}})},
@@ -279,6 +279,15 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 }
 
 for name, endpoint in endpoints do
+	-- The schema and the endpoint name the same options: what help documents is what the call takes.
+	local properties: Options = endpoint.inputSchema.properties
+	local accepted: {[string]: boolean} = {}
+	for field in string.gmatch(endpoint.path, "{(%w+)}") do accepted[field] = true end
+	for _, field in endpoint.query or {} :: {string} do accepted[field] = true end
+	for field in accepted do assert(properties[field], name .. " does not document " .. field) end
+	if not endpoint.body then
+		for field in properties do assert(accepted[field], name .. " documents " .. field .. ", which it does not take") end
+	end
 	if endpoint.access == nil or houston.allows(endpoint.access) then
 		-- Body fields pass through to Google; the other operations refuse unknown options.
 		endpoint.inputSchema.additionalProperties = endpoint.body == true
@@ -290,35 +299,33 @@ end
 
 if WRITES then
 	reference.functions.respondToEvent = {
-		description = "Answers an invitation: sets the user's own response to accepted, tentative or declined, with an optional comment the organizer can read, and returns the event. No other attendee and no other field changes. An event with no attendee entry for this calendar is refused, as when the invitation went to a group: answer those in Google Calendar. On another person's calendar the user can edit, the answer is that person's. A recurring event's id answers the whole series; an instance id from listEventInstances answers one occurrence. The organizer is emailed only with sendUpdates.",
+		description = "Answers an invitation: sets the user's own response to accepted, tentative or declined, with an optional comment the organizer can read, and returns the event. No other attendee and no other field changes. A new answer replaces the earlier comment: without comment, the earlier one is removed. An event with no attendee entry for this calendar has no invitation to answer and is refused; when the invitation went to a group, answer it in Google Calendar. On another person's calendar the user can edit, the answer is that person's. A recurring event's id answers the whole series; an instance id from listEventInstances answers one occurrence. Pass sendUpdates to have Google email the organizer.",
 		inputSchema = input({calendarId = CALENDAR, eventId = EVENT_ID, responseStatus = RESPONSE, comment = STRING, sendUpdates = UPDATES}, {"eventId", "responseStatus"},
 			{eventId = "7kukuqrfedlm2f9t1qrmfpm0b8", responseStatus = "accepted", comment = "See you there.", sendUpdates = "all"},
 			{eventId = "7kukuqrfedlm2f9t1qrmfpm0b8", responseStatus = "declined"}),
 		annotations = {readOnlyHint = false, destructiveHint = false, openWorldHint = true},
 	}
-	reference.functions.respondToEvent.inputSchema.additionalProperties = false
-	function exports.respondToEvent(input: any): any
-		local args = options(input)
+	function exports.respondToEvent(given: any): any
+		local args = options(given)
 		local status, comment = args.responseStatus, args.comment
 		assert(status == "accepted" or status == "tentative" or status == "declined", "respondToEvent requires responseStatus as accepted, tentative or declined")
 		assert(comment == nil or type(comment) == "string", "comment must be a string")
-		local where = {calendarId = args.calendarId, eventId = args.eventId}
-		local change = target("respondToEvent", endpoints.patchEvent, {calendarId = args.calendarId, eventId = args.eventId, sendUpdates = args.sendUpdates})
-		args.calendarId, args.eventId, args.responseStatus, args.comment, args.sendUpdates = nil, nil, nil, nil, nil
+		local href = target("respondToEvent", endpoints.getEvent, {calendarId = args.calendarId, eventId = args.eventId})
+		local notify = query(args, {"sendUpdates"})
+		args.calendarId, args.eventId, args.responseStatus, args.comment = nil, nil, nil, nil
 		assert(next(args) == nil, "respondToEvent received an unknown option")
-		-- Asked for one attendee, Google returns the entry of the calendar the event is on.
-		where.maxAttendees = 1
-		local event = call("respondToEvent", "GET", target("respondToEvent", endpoints.getEvent, where))
+		local event = call("respondToEvent", "GET", href)
+		-- A patch replaces the attendee list whole. The list therefore goes back as Google returned
+		-- it, with one entry changed, and never when Google returned only part of it.
+		assert(event.attendeesOmitted ~= true, "respondToEvent cannot answer this event: Google did not return its whole attendee list")
+		local attendees: {any} = if type(event.attendees) == "table" then event.attendees else {}
 		local mine: Options? = nil
-		for _, attendee in (if type(event.attendees) == "table" then event.attendees else {}) :: {any} do
-			if type(attendee) == "table" and attendee.self == true and type(attendee.email) == "string" then mine = attendee end
+		for _, attendee in attendees do
+			if type(attendee) == "table" and attendee.self == true then mine = attendee end
 		end
-		assert(mine, "respondToEvent found no attendee entry for this calendar on the event: an invitation sent to a group has none, so answer it in Google Calendar")
-		mine.responseStatus = status
-		if comment ~= nil then mine.comment = comment end
-		-- With attendeesOmitted, Google changes this attendee's response and leaves the others as
-		-- they are; without it, the list sent would replace every attendee.
-		return call("respondToEvent", "PATCH", change, {attendeesOmitted = true, attendees = {mine}})
+		assert(mine, "respondToEvent found no attendee entry for this calendar on the event, so there is no invitation to answer here; when the invitation went to a group, answer it in Google Calendar")
+		mine.responseStatus, mine.comment = status, comment
+		return call("respondToEvent", "PATCH", href .. notify, {attendees = attendees})
 	end
 end
 

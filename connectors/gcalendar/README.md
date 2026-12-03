@@ -12,5 +12,5 @@ Let agents see what is on your calendar and help plan your time.
   invitations.
 
 Read access cannot change your calendars or notify attendees. With Write
-access, Google emails the people invited to an event only when the agent asks
-for it.
+access, the agent chooses whether Google emails the people invited about a
+change.
