@@ -185,37 +185,72 @@ local function namespace(summary: string): Options
 end
 -- End of the shared request layer.
 
--- Draft connections change only drafts, and the proxy refuses every send.
-local DRAFTS = access.data == "draft"
+-- Each access row turns on its own operations, and replies and forwards also need Messages at
+-- Read. Without it, Drafts at Manage reads drafts only.
+local READS = houston.allows("messages:read")
+local ORGANIZES = houston.allows("messages:organize")
+local CREATES = houston.allows("drafts:create")
+local MANAGES = houston.allows("drafts:manage")
+local SENDS = houston.allows("sending:send")
+local VIEWS = READS or MANAGES
 local LIST = "id,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,isRead,isDraft,hasAttachments,importance,flag,categories,conversationId,parentFolderId,bodyPreview,webLink"
+local DRAFTS_LIST = GRAPH .. "/me/mailFolders/drafts/messages"
 -- Graph refuses requests over 4 MB, and base64 makes attachments a third larger.
 local MAX_REQUEST = 4000000
 local MAX_ATTACHMENTS = 2900000
 
-local help = {
-	text = [[Microsoft Graph v1.0 for the connected Outlook mailbox. Operations take one named options object
+local overview: {string} = {
+	[[Microsoft Graph v1.0 for the connected Outlook mailbox. Operations take one named options object
 with Graph's camelCase fields and return Graph's JSON unchanged; sends and deletes return
-{success=true}. Connector calls return completed values: use them directly, without await.
-Messages carry decoded bodies; attachments save to session files, and composing reads attachments
-from session paths: never base64-encode anything yourself. Moving a message gives it a new id.
-Lists return one page: while ['@odata.nextLink'] is present, pass it back as nextLink (alone, with
-bodyFormat or maxBodyBytes if used). listMailFolders alone walks the whole folder tree.
-Houston itself retries only a short 429 wait. Errors report the HTTP status and Graph's code and
-message, e.g. 'Microsoft Graph HTTP 404 (ErrorItemNotFound)'; 429 is retryable, and so are
-503 and other transient server errors on reads. A failed or timed-out write may already have succeeded: check Sent Items or
-Drafts before repeating.]] .. (if DRAFTS then "\nDraft connection: Houston refuses every send, and changes apply only to drafts. Save drafts for the person to review and send from Outlook." else ""),
-	functions = {} :: {[string]: any},
+{success=true}. Connector calls return completed values: use them directly, without await.]],
+	"Access: messages " .. access.messages .. ", drafts " .. access.drafts .. ", sending " .. access.sending .. [[. Only the operations it
+allows appear below. Nothing deletes mail, moves it to Deleted Items, Junk Email or the Outbox, or
+sends an existing draft.]],
 }
--- Draft and Write connections compose; only Write sends.
-local COMPOSES = houston.allows("data:draft")
-local SENDS = houston.allows("data:write")
-local messages = namespace(if SENDS then "Read, search, send, reply to, forward, move and change messages and drafts."
-	elseif COMPOSES then "Read and search messages; create, change and delete drafts, replies and forwards." else "Read and search messages.")
-local attachments = namespace(if COMPOSES then "Save message attachments to session files, and attach session files to drafts."
-	else "Save message attachments to session files.")
-local folders = namespace((if SENDS then "Read and create mail folders" else "Read a mail folder")
-	.. "; the root listMailFolders lists every folder.")
-local exports: {[string]: any} = {help = help, messages = messages, attachments = attachments, folders = folders}
+if READS then
+	table.insert(overview, [[Messages carry decoded bodies; attachments save to session files. A list without folderId covers
+every folder, Junk Email and Deleted Items included. Lists return one page: while
+['@odata.nextLink'] is present, pass it back as nextLink (alone, with bodyFormat or maxBodyBytes if
+used). listMailFolders alone walks the whole folder tree.]])
+elseif MANAGES then
+	table.insert(overview, [[This connection reads drafts only: messages.list covers the Drafts folder, and messages.get
+and attachments refuse a message that is not a draft. Drafts carry decoded bodies; attachments save
+to session files. Lists return one page: while ['@odata.nextLink'] is present, pass it back as
+nextLink (alone, with bodyFormat or maxBodyBytes if used).]])
+end
+if CREATES or SENDS then
+	table.insert(overview, "Composing reads attachments from session paths: never base64-encode anything yourself."
+		.. (if CREATES then " Drafts are saved for the person to review and send from Outlook." else ""))
+end
+if ORGANIZES then table.insert(overview, "Moving a message gives it a new id.") end
+table.insert(overview, [[Houston itself retries only a short 429 wait. Errors report the HTTP status and Graph's code and
+message, e.g. 'Microsoft Graph HTTP 404 (ErrorItemNotFound)'; 429 is retryable, and so are
+503 and other transient server errors on reads.]])
+if ORGANIZES or CREATES or SENDS then
+	table.insert(overview, "A failed or timed-out write may already have succeeded: " .. (if READS then "check Sent Items or Drafts before repeating."
+		elseif MANAGES then "check Drafts before repeating; this connection cannot read Sent Items, so tell the person before sending again."
+		else "this connection cannot read the mailbox, so tell the person before repeating."))
+end
+local help = {text = table.concat(overview, "\n"), functions = {} :: {[string]: any}}
+
+local function summary(parts: {string}): string
+	local joined = table.concat(parts, "; ")
+	return string.upper(string.sub(joined, 1, 1)) .. string.sub(joined, 2) .. "."
+end
+local covers: {string} = {}
+if VIEWS then table.insert(covers, if READS then "read and search messages" else "read and search drafts") end
+if CREATES then table.insert(covers, if READS then "save drafts, replies and forwards for the person to send" else "save drafts for the person to send") end
+if MANAGES then table.insert(covers, "change and delete drafts") end
+if ORGANIZES then table.insert(covers, "mark, categorize and move messages") end
+if SENDS then table.insert(covers, if READS then "send, reply and forward" else "send") end
+local messages = namespace(summary(covers))
+local attaches: {string} = {(if READS then "save message attachments" else "save draft attachments") .. " to session files"}
+if MANAGES then table.insert(attaches, "attach session files to drafts") end
+local attachments = namespace(summary(attaches))
+local folders = namespace(summary({if ORGANIZES then "read and create mail folders" else "read a mail folder", "the root listMailFolders lists every folder"}))
+local exports: {[string]: any} = {help = help, messages = messages}
+if VIEWS then exports.attachments = attachments end
+if READS then exports.folders = folders end
 
 -- Schemas and hints shared by several operations.
 local ID = {type = "string", minLength = 1}
@@ -269,18 +304,17 @@ local function messagePath(id: any, field: string): string
 	return GRAPH .. "/me/messages/" .. url.segment(text(id, field), field)
 end
 
--- Draft connections change a message only while it is a draft, and never set extended
--- MAPI properties, which could make a draft look sent or received.
-local function draftOnly(operation: string, id: any)
-	if not DRAFTS then return end
-	local message = call(operation, "GET", messagePath(id, "id") .. "?$select=isDraft")
-	assert(message.isDraft == true, operation .. " changes only drafts on a Draft connection")
+-- The message routes serve drafts and other mail alike, so where only Drafts access allows a
+-- call, Houston checks that the message is a draft first.
+local function requireDraft(operation: string, id: any, field: string)
+	local message = call(operation, "GET", messagePath(id, field) .. "?$select=isDraft")
+	assert(message.isDraft == true, operation .. " applies only to drafts with this connection's access")
 end
 
+-- Extended MAPI properties could make a draft look sent or received, so nothing sets them.
 local function plain(fields: Options)
-	if not DRAFTS then return end
 	for key in fields do
-		assert(not string.find(string.lower(key), "extendedproperties", 1, true), "Draft connections cannot set extended properties")
+		assert(not string.find(string.lower(key), "extendedproperties", 1, true), "extended properties cannot be set")
 	end
 end
 
@@ -369,158 +403,185 @@ function exports.getProfile(args: Options?): Options
 	return request("getProfile", "GET", "/me", args, {defaults = {select = "id,displayName,mail,userPrincipalName"}, query = {"$select"}})
 end
 
--- Fixed-signature folder list shared with other mail connectors.
-help.functions.listMailFolders = {
-	description = "Every visible folder of the mailbox as {{id, name}} sorted by ID, nested names joined with '/' such as 'Inbox/Projects'.",
-	args = {},
-	inputSchema = {type = "object", properties = {}, additionalProperties = false, examples = {json.decode("{}")}},
-	annotations = READ,
-}
-function exports.listMailFolders(...: any): {{id: string, name: string}}
-	assert(select("#", ...) == 0, "listMailFolders takes no arguments")
-	local FIELDS = "?$top=100&$select=id,displayName,childFolderCount"
-	local found: {{id: string, name: string}} = json.decode("[]")
-	local seen: {[string]: boolean} = {}
-	local pending: {{href: string, prefix: string}} = {{href = GRAPH .. "/me/mailFolders" .. FIELDS, prefix = ""}}
-	while #pending > 0 do
-		local job = table.remove(pending) :: {href: string, prefix: string}
-		local page = call("listMailFolders", "GET", job.href)
-		local items: {any} = if type(page.value) == "table" then page.value else {}
-		for _, folder in items do
-			if type(folder) ~= "table" or type(folder.id) ~= "string" or folder.id == "" or type(folder.displayName) ~= "string" then
-				houston.fail({operation = "listMailFolders", layer = "upstream", retryable = false, message = "Microsoft Graph returned invalid folder metadata"})
-			end
-			-- $skip paging can repeat a folder when the mailbox changes between pages.
-			if not seen[folder.id] then
-				seen[folder.id] = true
-				local name = job.prefix .. folder.displayName
-				table.insert(found, {id = folder.id, name = name})
-				if type(folder.childFolderCount) == "number" and folder.childFolderCount > 0 then
-					table.insert(pending, {href = GRAPH .. "/me/mailFolders/" .. url.segment(folder.id, "folder ID") .. "/childFolders" .. FIELDS, prefix = name .. "/"})
+if READS then
+	-- Fixed-signature folder list shared with other mail connectors.
+	help.functions.listMailFolders = {
+		description = "Every visible folder of the mailbox as {{id, name}} sorted by ID, nested names joined with '/' such as 'Inbox/Projects'.",
+		args = {},
+		inputSchema = {type = "object", properties = {}, additionalProperties = false, examples = {json.decode("{}")}},
+		annotations = READ,
+	}
+	function exports.listMailFolders(...: any): {{id: string, name: string}}
+		assert(select("#", ...) == 0, "listMailFolders takes no arguments")
+		local FIELDS = "?$top=100&$select=id,displayName,childFolderCount"
+		local found: {{id: string, name: string}} = json.decode("[]")
+		local seen: {[string]: boolean} = {}
+		local pending: {{href: string, prefix: string}} = {{href = GRAPH .. "/me/mailFolders" .. FIELDS, prefix = ""}}
+		while #pending > 0 do
+			local job = table.remove(pending) :: {href: string, prefix: string}
+			local page = call("listMailFolders", "GET", job.href)
+			local items: {any} = if type(page.value) == "table" then page.value else {}
+			for _, folder in items do
+				if type(folder) ~= "table" or type(folder.id) ~= "string" or folder.id == "" or type(folder.displayName) ~= "string" then
+					houston.fail({operation = "listMailFolders", layer = "upstream", retryable = false, message = "Microsoft Graph returned invalid folder metadata"})
+				end
+				-- $skip paging can repeat a folder when the mailbox changes between pages.
+				if not seen[folder.id] then
+					seen[folder.id] = true
+					local name = job.prefix .. folder.displayName
+					table.insert(found, {id = folder.id, name = name})
+					if type(folder.childFolderCount) == "number" and folder.childFolderCount > 0 then
+						table.insert(pending, {href = GRAPH .. "/me/mailFolders/" .. url.segment(folder.id, "folder ID") .. "/childFolders" .. FIELDS, prefix = name .. "/"})
+					end
 				end
 			end
+			local link = page["@odata.nextLink"]
+			if type(link) == "string" then table.insert(pending, {href = pageLink(link, "/%l+Folders$"), prefix = job.prefix}) end
 		end
-		local link = page["@odata.nextLink"]
-		if type(link) == "string" then table.insert(pending, {href = pageLink(link, "/%l+Folders$"), prefix = job.prefix}) end
+		table.sort(found, function(a: any, b: any) return a.id < b.id end)
+		return found
 	end
-	table.sort(found, function(a: any, b: any) return a.id < b.id end)
-	return found
+
+	folders.help.functions.get = {
+		description = "One folder: {id, displayName, parentFolderId, childFolderCount, unreadItemCount, totalItemCount}. id is a folder ID or a well-known name: inbox, drafts, sentitems, deleteditems, archive, junkemail.",
+		inputSchema = {type = "object", properties = {id = ID, select = SELECT}, required = {"id"}, additionalProperties = false, examples = {{id = "inbox"}}},
+		annotations = READ,
+	}
+	function folders.get(args: Options?): Options
+		return request("folders.get", "GET", "/me/mailFolders/{id}", args, {query = {"$select"}})
+	end
 end
 
-folders.help.functions.get = {
-	description = "One folder: {id, displayName, parentFolderId, childFolderCount, unreadItemCount, totalItemCount}. id is a folder ID or a well-known name: inbox, drafts, sentitems, deleteditems, archive, junkemail.",
-	inputSchema = {type = "object", properties = {id = ID, select = SELECT}, required = {"id"}, additionalProperties = false, examples = {{id = "inbox"}}},
-	annotations = READ,
-}
-function folders.get(args: Options?): Options
-	return request("folders.get", "GET", "/me/mailFolders/{id}", args, {query = {"$select"}})
-end
-
-messages.help.functions.list = {
-	description = [[One page of messages, from every folder or from folderId (an ID or well-known name such as
-'inbox'): {value={message}, ['@odata.nextLink']?}. search is KQL, e.g. 'from:ana budget' or
+if VIEWS then
+	local SEARCH = [[search is KQL, e.g. 'from:ana budget' or
 'subject:invoice hasAttachments:true', returns at most 1000 messages and cannot combine with
 filter, orderby or skip. filter is OData, e.g. "receivedDateTime ge 2026-10-01T00:00:00Z and
 isRead eq false"; with orderby, the ordered fields must also lead filter (Graph answers
 InefficientFilter otherwise). top is at most 1000 (default 10). Default fields: ]] .. LIST .. [[;
-add body to select for full bodies. A conversation is filter="conversationId eq '<id>'".]],
-	inputSchema = {
-		type = "object",
-		properties = {
-			folderId = ID, search = {type = "string", minLength = 1}, filter = {type = "string"}, orderby = {type = "string"},
-			select = SELECT, top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0},
-			bodyFormat = BODY_FORMAT, maxBodyBytes = MAX_BODY, nextLink = NEXT,
+add body to select for full bodies.]]
+	local listProperties: Options = {
+		search = {type = "string", minLength = 1}, filter = {type = "string"}, orderby = {type = "string"},
+		select = SELECT, top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0},
+		bodyFormat = BODY_FORMAT, maxBodyBytes = MAX_BODY, nextLink = NEXT,
+	}
+	if READS then listProperties.folderId = ID end
+	messages.help.functions.list = {
+		description = if READS then [[One page of messages, from every folder (Junk Email and Deleted Items included) or from
+folderId (an ID or well-known name such as 'inbox'): {value={message}, ['@odata.nextLink']?}. ]] .. SEARCH .. [[ A conversation is
+filter="conversationId eq '<id>'".]]
+			else "One page of the drafts in the Drafts folder: {value={message}, ['@odata.nextLink']?}. " .. SEARCH,
+		inputSchema = {
+			type = "object",
+			properties = listProperties,
+			additionalProperties = false,
+			examples = if READS then {{folderId = "inbox", filter = "isRead eq false", top = 20}, {search = "from:ana budget", top = 10}} :: {any}
+				else {{top = 20}, {search = "budget", top = 10}} :: {any},
 		},
-		additionalProperties = false,
-		examples = {{folderId = "inbox", filter = "isRead eq false", top = 20}, {search = "from:ana budget", top = 10}} :: {any},
-	},
-	annotations = READ,
-}
-function messages.list(input: any): Options
-	local args = options(input)
-	local headers = bodyFormat(args)
-	local limit = bodyLimit(args)
-	local link = nextLink("messages.list", args, "/messages$")
-	local href = GRAPH .. "/me/messages"
-	if not link then
-		if args.folderId ~= nil then href = GRAPH .. "/me/mailFolders/" .. url.segment(text(args.folderId, "folderId"), "folderId") .. "/messages" end
-		args.folderId = nil
-		if args.select == nil then args.select = LIST end
-		-- $search takes a quoted string; \ and " inside it are escaped.
-		if args.search ~= nil then args.search = "\"" .. (string.gsub(text(args.search, "search"), "[\\\"]", "\\%0")) .. "\"" end
-		href ..= query(args, {"$select", "$filter", "$search", "$orderby", "$top", "$skip"})
-		done("messages.list", args)
+		annotations = READ,
+	}
+	function messages.list(input: any): Options
+		local args = options(input)
+		local headers = bodyFormat(args)
+		local limit = bodyLimit(args)
+		local link = nextLink("messages.list", args, "/messages$")
+		local href = if READS then GRAPH .. "/me/messages" else DRAFTS_LIST
+		if link then
+			-- Drafts access has one list route, however Graph's link names the Drafts folder.
+			if not READS then link = DRAFTS_LIST .. (string.match(link, "%?.*$") or "") end
+		else
+			if READS and args.folderId ~= nil then
+				href = GRAPH .. "/me/mailFolders/" .. url.segment(text(args.folderId, "folderId"), "folderId") .. "/messages"
+				args.folderId = nil
+			end
+			if args.select == nil then args.select = LIST end
+			-- $search takes a quoted string; \ and " inside it are escaped.
+			if args.search ~= nil then args.search = "\"" .. (string.gsub(text(args.search, "search"), "[\\\"]", "\\%0")) .. "\"" end
+			href ..= query(args, {"$select", "$filter", "$search", "$orderby", "$top", "$skip"})
+			done("messages.list", args)
+		end
+		local page = call("messages.list", "GET", link or href, nil, headers)
+		if page.value == nil then page.value = json.decode("[]") end
+		for _, message in page.value do limitBody(message, limit) end
+		return page
 	end
-	local page = call("messages.list", "GET", link or href, nil, headers)
-	if page.value == nil then page.value = json.decode("[]") end
-	for _, message in page.value do limitBody(message, limit) end
-	return page
-end
 
-messages.help.functions.get = {
-	description = [[One message with every field unless select narrows them: {id, subject, from, toRecipients,
+	messages.help.functions.get = {
+		description = "One " .. (if READS then "message" else "draft") .. [[ with every field unless select narrows them: {id, subject, from, toRecipients,
 ccRecipients, bccRecipients, replyTo, receivedDateTime, body={contentType, content}, bodyTruncated,
 uniqueBody?, isRead, isDraft, hasAttachments, conversationId, internetMessageId, webLink, ...}.]],
-	inputSchema = {
-		type = "object",
-		properties = {id = ID, select = SELECT, bodyFormat = BODY_FORMAT, maxBodyBytes = MAX_BODY},
-		required = {"id"},
-		additionalProperties = false,
-		examples = {{id = MESSAGE_ID}, {id = MESSAGE_ID, bodyFormat = "html", maxBodyBytes = 0}} :: {any},
-	},
-	annotations = READ,
-}
-function messages.get(input: any): Options
-	local args = options(input)
-	local headers = bodyFormat(args)
-	local limit = bodyLimit(args)
-	local href = messagePath(args.id, "id")
-	args.id = nil
-	href ..= query(args, {"$select"})
-	done("messages.get", args)
-	local message = call("messages.get", "GET", href, nil, headers)
-	limitBody(message, limit)
-	return message
-end
-
-attachments.help.functions.list = {
-	description = "A message's attachments as metadata, {value={{id, name, contentType, size, isInline}}}; save one with attachments.get.",
-	inputSchema = {type = "object", properties = {messageId = ID, select = SELECT, nextLink = NEXT}, additionalProperties = false, examples = {{messageId = MESSAGE_ID}}},
-	annotations = READ,
-}
-function attachments.list(args: Options?): Options
-	local page = request("attachments.list", "GET", "/me/messages/{messageId}/attachments", args,
-		{list = "/attachments$", defaults = {select = "id,name,contentType,size,isInline,lastModifiedDateTime"}, query = {"$select"}})
-	-- Attachment bytes move through attachments.get, never inline, whatever select asks for.
-	for _, attachment in page.value do
-		if type(attachment) == "table" then attachment.contentBytes = nil end
+		inputSchema = {
+			type = "object",
+			properties = {id = ID, select = SELECT, bodyFormat = BODY_FORMAT, maxBodyBytes = MAX_BODY},
+			required = {"id"},
+			additionalProperties = false,
+			examples = {{id = MESSAGE_ID}, {id = MESSAGE_ID, bodyFormat = "html", maxBodyBytes = 0}} :: {any},
+		},
+		annotations = READ,
+	}
+	function messages.get(input: any): Options
+		local args = options(input)
+		local headers = bodyFormat(args)
+		local limit = bodyLimit(args)
+		local id = args.id
+		local href = messagePath(id, "id")
+		args.id = nil
+		href ..= query(args, {"$select"})
+		done("messages.get", args)
+		if not READS then requireDraft("messages.get", id, "id") end
+		local message = call("messages.get", "GET", href, nil, headers)
+		limitBody(message, limit)
+		return message
 	end
-	return page
+
+	local attachmentsInput: Options = {messageId = ID, select = SELECT}
+	if READS then attachmentsInput.nextLink = NEXT end
+	attachments.help.functions.list = {
+		description = "A " .. (if READS then "message" else "draft") .. "'s attachments as metadata, {value={{id, name, contentType, size, isInline}}}; save one with attachments.get.",
+		inputSchema = {type = "object", properties = attachmentsInput, additionalProperties = false, examples = {{messageId = MESSAGE_ID}}},
+		annotations = READ,
+	}
+	function attachments.list(input: any): Options
+		local args = options(input)
+		if not READS then
+			-- A page link names its own message, so drafts-only reads take the message directly.
+			assert(args.nextLink == nil, "attachments.list takes no nextLink with this connection's access")
+			requireDraft("attachments.list", args.messageId, "messageId")
+		end
+		local page = request("attachments.list", "GET", "/me/messages/{messageId}/attachments", args,
+			{list = "/attachments$", defaults = {select = "id,name,contentType,size,isInline,lastModifiedDateTime"}, query = {"$select"}})
+		-- Attachment bytes move through attachments.get, never inline, whatever select asks for.
+		for _, attachment in page.value do
+			if type(attachment) == "table" then attachment.contentBytes = nil end
+		end
+		return page
+	end
+
+	attachments.help.functions.get = {
+		description = "Saves an attachment's bytes to a session path (an attached message saves as MIME) and returns {path, url, size}; url is a signed Houston download link.",
+		inputSchema = {
+			type = "object",
+			properties = {messageId = ID, attachmentId = ID, path = {type = "string", minLength = 1, description = "Session file path to write."}},
+			required = {"messageId", "attachmentId", "path"},
+			additionalProperties = false,
+			examples = {{messageId = MESSAGE_ID, attachmentId = "AAMkAGI2THVSAAABEgAQAA=", path = "invoice.pdf"}},
+		},
+		annotations = READ,
+	}
+	function attachments.get(input: any): Options
+		local args = options(input)
+		local messageId = args.messageId
+		local href = messagePath(messageId, "messageId") .. "/attachments/" .. url.segment(text(args.attachmentId, "attachmentId"), "attachmentId") .. "/$value"
+		local path = text(args.path, "path")
+		args.messageId, args.attachmentId, args.path = nil, nil, nil
+		done("attachments.get", args)
+		if not READS then requireDraft("attachments.get", messageId, "messageId") end
+		return save("attachments.get", path, function(): HttpResponse return await(http.request({method = "GET", url = href, headers = identified()})) end)
+	end
 end
 
-attachments.help.functions.get = {
-	description = "Saves an attachment's bytes to a session path (an attached message saves as MIME) and returns {path, url, size}; url is a signed Houston download link.",
-	inputSchema = {
-		type = "object",
-		properties = {messageId = ID, attachmentId = ID, path = {type = "string", minLength = 1, description = "Session file path to write."}},
-		required = {"messageId", "attachmentId", "path"},
-		additionalProperties = false,
-		examples = {{messageId = MESSAGE_ID, attachmentId = "AAMkAGI2THVSAAABEgAQAA=", path = "invoice.pdf"}},
-	},
-	annotations = READ,
-}
-function attachments.get(input: any): Options
-	local args = options(input)
-	local href = messagePath(args.messageId, "messageId") .. "/attachments/" .. url.segment(text(args.attachmentId, "attachmentId"), "attachmentId") .. "/$value"
-	local path = text(args.path, "path")
-	args.messageId, args.attachmentId, args.path = nil, nil, nil
-	done("attachments.get", args)
-	return save("attachments.get", path, function(): HttpResponse return await(http.request({method = "GET", url = href, headers = identified()})) end)
-end
-
-if COMPOSES then
+if CREATES then
 	messages.help.functions.createDraft = {
-		description = "Saves a message to Drafts without sending and returns the draft" .. (if DRAFTS then "; the person reviews and sends it from Outlook." else "; send it with messages.sendDraft."),
+		description = "Saves a message to Drafts without sending and returns the draft; the person reviews and sends it from Outlook.",
 		inputSchema = {
 			type = "object",
 			properties = MESSAGE.properties,
@@ -533,9 +594,12 @@ if COMPOSES then
 	function messages.createDraft(input: any): Options
 		return call("messages.createDraft", "POST", GRAPH .. "/me/messages", compose(input, "messages.createDraft options"))
 	end
+end
 
+if CREATES and READS then
+	local NEXT_STEP = if MANAGES then "; edit it with messages.update." else "; the person reviews and sends it from Outlook."
 	messages.help.functions.createReply = {
-		description = "Creates a reply draft addressed to the sender, in the conversation, and returns it; edit it with messages.update.",
+		description = "Creates a reply draft addressed to the sender, in the conversation, and returns it" .. NEXT_STEP,
 		inputSchema = replySchema(false, {id = MESSAGE_ID, comment = "Thanks, I'll review it today."}),
 		annotations = WRITE,
 	}
@@ -566,17 +630,26 @@ if COMPOSES then
 	function messages.createForward(input: any): Options
 		return respond("createForward", input)
 	end
+end
 
+if ORGANIZES or MANAGES then
+	-- What Messages at Organize changes, on any message; Drafts at Manage changes every field of a draft.
+	local MARKS = {isRead = {type = "boolean"}, categories = {type = "array", items = {type = "string"}}, flag = {type = "object"}, importance = MESSAGE.properties.importance}
+	local changes: Options = table.clone(MARKS)
+	changes.id = ID
+	if MANAGES then changes.subject, changes.body = MESSAGE.properties.subject, MESSAGE.properties.body end
+	local MARKING = "isRead, categories, flag={flagStatus='flagged'|'complete'|'notFlagged'} or importance"
 	messages.help.functions.update = {
-		description = if DRAFTS then "Changes a draft's fields, such as subject, body or recipients, and returns it."
-			else "Changes a message: isRead, categories, flag={flagStatus='flagged'|'complete'|'notFlagged'} or importance; drafts also take subject, body and recipients. Returns the message.",
+		description = if not MANAGES then "Changes a message's " .. MARKING .. ", and returns the message."
+			elseif not ORGANIZES then "Changes a draft's fields, such as subject, body or recipients, and returns it."
+			else "Changes a message: " .. MARKING .. "; drafts also take subject, body and recipients. Returns the message.",
 		inputSchema = {
 			type = "object",
-			properties = {id = ID, isRead = {type = "boolean"}, categories = {type = "array", items = {type = "string"}}, flag = {type = "object"}, subject = {type = "string"}, body = MESSAGE.properties.body},
+			properties = changes,
 			required = {"id"},
 			minProperties = 2,
-			additionalProperties = true,
-			examples = {if DRAFTS then {id = MESSAGE_ID, subject = "Q3 report (v2)"} else {id = MESSAGE_ID, isRead = true}},
+			additionalProperties = MANAGES,
+			examples = {if ORGANIZES then {id = MESSAGE_ID, isRead = true} else {id = MESSAGE_ID, subject = "Q3 report (v2)"}},
 		},
 		annotations = WRITE,
 	}
@@ -584,14 +657,22 @@ if COMPOSES then
 		local args = options(input)
 		local id = text(args.id, "id")
 		args.id = nil
-		assert(next(args) ~= nil and args.attachments == nil, "messages.update requires fields to change; add attachments with attachments.add")
-		plain(args)
-		draftOnly("messages.update", id)
-		return call("messages.update", "PATCH", messagePath(id, "id"), args)
+		assert(next(args) ~= nil, "messages.update requires fields to change")
+		if not MANAGES then
+			for key in args do assert(MARKS[key], "messages.update changes only isRead, categories, flag and importance: editing a draft needs Drafts access set to Manage") end
+		else
+			assert(args.attachments == nil, "add attachments with attachments.add")
+			plain(args)
+		end
+		local href = messagePath(id, "id")
+		if not ORGANIZES then requireDraft("messages.update", id, "id") end
+		return call("messages.update", "PATCH", href, args)
 	end
+end
 
+if MANAGES then
 	messages.help.functions.delete = {
-		description = "Deletes " .. (if DRAFTS then "a draft" else "a message") .. " and returns {success=true}. It stays recoverable for the mailbox's retention period but does not appear in Deleted Items; to trash a message instead, move it to 'deleteditems'.",
+		description = "Deletes a draft and returns {success=true}; other messages are refused. It stays recoverable for the mailbox's retention period but does not appear in Deleted Items.",
 		inputSchema = {type = "object", properties = {id = ID}, required = {"id"}, additionalProperties = false, examples = {{id = MESSAGE_ID}}},
 		annotations = DESTRUCTIVE,
 	}
@@ -600,7 +681,7 @@ if COMPOSES then
 		local id = text(args.id, "id")
 		args.id = nil
 		done("messages.delete", args)
-		draftOnly("messages.delete", id)
+		requireDraft("messages.delete", id, "id")
 		return call("messages.delete", "DELETE", messagePath(id, "id"))
 	end
 
@@ -621,14 +702,100 @@ if COMPOSES then
 		local spec = {path = args.path, name = args.name, contentType = args.contentType}
 		args.messageId, args.path, args.name, args.contentType = nil, nil, nil, nil
 		done("attachments.add", args)
-		draftOnly("attachments.add", id)
+		requireDraft("attachments.add", id, "messageId")
 		return call("attachments.add", "POST", messagePath(id, "messageId") .. "/attachments", fileAttachments({spec})[1])
+	end
+end
+
+if ORGANIZES then
+	-- Nothing deletes mail, so no move reaches these folders or a folder inside them. The Outbox is
+	-- refused as well, until a live mailbox shows that a draft moved there is not sent.
+	local REFUSED = {"deleteditems", "junkemail", "recoverableitemsdeletions", "outbox"}
+	-- Well-known folders outside them need no lookup.
+	local OPEN = {inbox = true, archive = true, drafts = true, sentitems = true, msgfolderroot = true}
+	local REFUSAL = ": nothing deletes mail or moves it to Deleted Items, Junk Email, Recoverable Items or the Outbox"
+	-- The refused folders' IDs in this mailbox, read once per run, and the destinations already cleared.
+	local refusedIds: {[string]: boolean}? = nil
+	local cleared: {[string]: boolean} = {}
+
+	local function lookup(folderId: string): any
+		return http.request({method = "GET", url = GRAPH .. "/me/mailFolders/" .. url.segment(folderId, "destinationId") .. "?$select=id,parentFolderId", headers = identified()})
+	end
+
+	-- A folder's {id, parentFolderId}, or nil when the mailbox has no such folder.
+	local function folderOf(operation: string, response: HttpResponse): Options?
+		if response.statusCode == 404 then
+			response.body:close()
+			return nil
+		end
+		return decode(operation, response)
+	end
+
+	-- A destination may be a raw folder ID, so its own ID and those of the folders above it are
+	-- compared with the refused folders'.
+	local function clear(operation: string, destinationId: string)
+		local name = string.lower(destinationId)
+		assert(not table.find(REFUSED, name), operation .. " cannot move mail to " .. destinationId .. REFUSAL)
+		if OPEN[name] or cleared[destinationId] then return end
+		if not refusedIds then
+			local pending = {}
+			for _, wellKnown in REFUSED do table.insert(pending, lookup(wellKnown)) end
+			local responses = awaitAll(pending)
+			local ids: {[string]: boolean} = {}
+			for i = 1, responses.n do
+				local folder = folderOf(operation, responses[i])
+				if folder then ids[text(folder.id, "folder id")] = true end
+			end
+			refusedIds = ids
+		end
+		local refused = refusedIds :: {[string]: boolean}
+		local current = destinationId
+		for depth = 1, 32 do
+			local folder = folderOf(operation, await(lookup(current)))
+			assert(folder or depth > 1, operation .. " found no folder " .. destinationId)
+			if not folder then break end
+			assert(not refused[folder.id], operation .. " cannot move mail to that folder" .. REFUSAL)
+			local parent = folder.parentFolderId
+			if type(parent) ~= "string" or parent == "" or parent == folder.id then break end
+			assert(depth < 32, operation .. " cannot check a folder nested this deeply")
+			current = parent
+		end
+		cleared[destinationId] = true
+	end
+
+	messages.help.functions.move = {
+		description = "Moves a message and returns it with its new id. destinationId is a folder ID or a well-known name; 'archive' archives. Deleted Items, Junk Email, Recoverable Items, the Outbox and the folders inside them are refused.",
+		inputSchema = {type = "object", properties = {id = ID, destinationId = ID}, required = {"id", "destinationId"}, additionalProperties = false, examples = {{id = MESSAGE_ID, destinationId = "archive"}}},
+		annotations = WRITE,
+	}
+	function messages.move(input: any): Options
+		local args = options(input)
+		local destinationId = text(args.destinationId, "destinationId")
+		local href = messagePath(args.id, "id") .. "/move"
+		args.id, args.destinationId = nil, nil
+		done("messages.move", args)
+		clear("messages.move", destinationId)
+		return call("messages.move", "POST", href, {destinationId = destinationId})
+	end
+
+	folders.help.functions.create = {
+		description = "Creates a top-level folder, or a child of parentId, and returns it.",
+		inputSchema = {type = "object", properties = {displayName = ID, parentId = ID}, required = {"displayName"}, additionalProperties = false, examples = {{displayName = "Clients"}}},
+		annotations = WRITE,
+	}
+	function folders.create(input: any): Options
+		local args = options(input)
+		local href = GRAPH .. "/me/mailFolders" .. (if args.parentId == nil then "" else "/" .. url.segment(text(args.parentId, "parentId"), "parentId") .. "/childFolders")
+		args.parentId = nil
+		text(args.displayName, "displayName")
+		return call("folders.create", "POST", href, args)
 	end
 end
 
 if SENDS then
 	messages.help.functions.send = {
-		description = "Sends a message immediately and returns {success=true}. saveToSentItems defaults to true. A timeout may still have sent the mail: check Sent Items before retrying.",
+		description = "Sends a message immediately and returns {success=true}. saveToSentItems defaults to true. A timeout may still have sent the mail: "
+			.. (if READS then "check Sent Items before retrying." else "this connection cannot read Sent Items, so tell the person before retrying."),
 		inputSchema = {
 			type = "object",
 			properties = {message = MESSAGE, saveToSentItems = {type = "boolean"}},
@@ -647,16 +814,9 @@ if SENDS then
 		done("messages.send", args)
 		return call("messages.send", "POST", GRAPH .. "/me/sendMail", body)
 	end
+end
 
-	messages.help.functions.sendDraft = {
-		description = "Sends a draft and returns {success=true}; the sent copy gets a new ID in Sent Items.",
-		inputSchema = {type = "object", properties = {id = ID}, required = {"id"}, additionalProperties = false, examples = {{id = MESSAGE_ID}}},
-		annotations = WRITE,
-	}
-	function messages.sendDraft(args: Options?): Options
-		return request("messages.sendDraft", "POST", "/me/messages/{id}/send", args)
-	end
-
+if SENDS and READS then
 	messages.help.functions.reply = {
 		description = "Sends a reply to the sender and returns {success=true}.",
 		inputSchema = replySchema(false, {id = MESSAGE_ID, comment = "On it."}),
@@ -682,28 +842,6 @@ if SENDS then
 	}
 	function messages.forward(input: any): Options
 		return respond("forward", input)
-	end
-
-	messages.help.functions.move = {
-		description = "Moves a message and returns it with its new id. destinationId is a folder ID or a well-known name; 'deleteditems' trashes and 'archive' archives.",
-		inputSchema = {type = "object", properties = {id = ID, destinationId = ID}, required = {"id", "destinationId"}, additionalProperties = false, examples = {{id = MESSAGE_ID, destinationId = "archive"}}},
-		annotations = WRITE,
-	}
-	function messages.move(args: Options?): Options
-		return request("messages.move", "POST", "/me/messages/{id}/move", args, {body = true})
-	end
-
-	folders.help.functions.create = {
-		description = "Creates a top-level folder, or a child of parentId, and returns it.",
-		inputSchema = {type = "object", properties = {displayName = ID, parentId = ID}, required = {"displayName"}, additionalProperties = false, examples = {{displayName = "Clients"}}},
-		annotations = WRITE,
-	}
-	function folders.create(input: any): Options
-		local args = options(input)
-		local href = GRAPH .. "/me/mailFolders" .. (if args.parentId == nil then "" else "/" .. url.segment(text(args.parentId, "parentId"), "parentId") .. "/childFolders")
-		args.parentId = nil
-		text(args.displayName, "displayName")
-		return call("folders.create", "POST", href, args)
 	end
 end
 

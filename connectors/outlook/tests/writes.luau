@@ -1,6 +1,6 @@
 return {
 	scenario = {publisher = {client_id = "fixture-client", client_secret = "fixture-private-secret"}, config = {}, auth_method = "oauth", auth_config = {}},
-	access = {data = "write"},
+	access = {messages = "organize", drafts = "manage", sending = "send"},
 	configure = function()
 		requests, responses = {}, {}
 		fs = fixture.files()
@@ -27,9 +27,7 @@ return {
 		local body = json.decode(last().body)
 		assert(body.saveToSentItems == false and body.message.subject == "Report" and body.message.attachments[1].contentBytes == "YSxiCjEsMgo=")
 
-		-- Sending a draft posts an empty body, as Graph requires Content-Length: 0.
-		responses = {{status = 202}, {status = 202}, {status = 202}, {status = 202}}
-		assert(c.messages.sendDraft({id = "D1"}).success and last().url == API .. "/messages/D1/send" and last().body == "")
+		responses = {{status = 202}, {status = 202}, {status = 202}}
 		c.messages.reply({id = "M1", comment = "On it.", message = {attachments = {"report.csv"}}})
 		body = json.decode(last().body)
 		assert(last().url == API .. "/messages/M1/reply" and body.comment == "On it." and body.message.attachments[1].contentBytes == "YSxiCjEsMgo=")
@@ -39,13 +37,57 @@ return {
 		body = json.decode(last().body)
 		assert(last().url == API .. "/messages/M1/forward" and body.toRecipients[1].emailAddress.address == "bo@example.com" and body.id == nil)
 
-		-- Read-write changes any message without a draft check.
-		responses = {{body = '{"id":"M1","isRead":true}'}, {status = 204}, {status = 201, body = '{"id":"M1-moved"}'}}
+		-- Organize with Manage changes any message without a draft check.
+		responses = {{body = '{"id":"M1","isRead":true}'}, {status = 201, body = '{"id":"M1-moved"}'}}
 		assert(c.messages.update({id = "M1", isRead = true, flag = {flagStatus = "flagged"}}).isRead)
 		assert(last().method == "PATCH" and last().url == API .. "/messages/M1" and json.decode(last().body).flag.flagStatus == "flagged")
-		assert(c.messages.delete({id = "M1"}).success and last().method == "DELETE")
 		assert(c.messages.move({id = "M2", destinationId = "archive"}).id == "M1-moved")
 		assert(last().url == API .. "/messages/M2/move" and json.decode(last().body).destinationId == "archive")
+
+		-- Only drafts are deleted, whatever the Messages level.
+		responses = {{body = '{"isDraft":true}'}, {status = 204}}
+		assert(c.messages.delete({id = "D1"}).success and last().method == "DELETE" and last().url == API .. "/messages/D1")
+		responses = {{body = '{"isDraft":false}'}}
+		local sent = #requests
+		local deleted, refusal = pcall(c.messages.delete, {id = "M1"})
+		assert(not deleted and string.find(tostring(refusal), "applies only to drafts", 1, true), tostring(refusal))
+		assert(#requests == sent + 1 and last().method == "GET", "a message that is not a draft was deleted")
+
+		-- No move reaches Deleted Items, Junk Email, Recoverable Items or the Outbox. Their names are
+		-- refused before any request.
+		sent = #requests
+		for _, name in {"deleteditems", "JunkEmail", "recoverableitemsdeletions", "Outbox"} do
+			local moved, err = pcall(c.messages.move, {id = "M2", destinationId = name})
+			assert(not moved and string.find(tostring(err), "nothing deletes mail", 1, true), tostring(err))
+		end
+		assert(#requests == sent, "a refused folder name reached Graph")
+		-- A raw folder ID is compared, with the folders above it, to the refused folders' IDs. This
+		-- mailbox has no Recoverable Items folder.
+		local FIELDS = "?$select=id,parentFolderId"
+		responses = {
+			{body = '{"id":"DEL","parentFolderId":"TOP"}'}, {body = '{"id":"JUNK","parentFolderId":"TOP"}'}, {status = 404}, {body = '{"id":"OUT","parentFolderId":"TOP"}'},
+			{body = '{"id":"F7","parentFolderId":"INBOX"}'}, {body = '{"id":"INBOX","parentFolderId":"TOP"}'}, {status = 404},
+			{status = 201, body = '{"id":"M2-moved"}'},
+		}
+		assert(c.messages.move({id = "M2", destinationId = "F7"}).id == "M2-moved")
+		for i, name in {"deleteditems", "junkemail", "recoverableitemsdeletions", "outbox", "F7", "INBOX", "TOP"} do
+			assert(requests[sent + i].method == "GET" and requests[sent + i].url == API .. "/mailFolders/" .. name .. FIELDS, requests[sent + i].url)
+		end
+		assert(last().method == "POST" and json.decode(last().body).destinationId == "F7")
+		-- A cleared destination is not looked up again in the same run.
+		responses = {{status = 201, body = '{"id":"M3-moved"}'}}
+		assert(c.messages.move({id = "M3", destinationId = "F7"}).id == "M3-moved")
+		for _, case in {
+			{to = "DEL", lookups = {{body = '{"id":"DEL","parentFolderId":"TOP"}'}}},
+			{to = "F8", lookups = {{body = '{"id":"F8","parentFolderId":"F9"}'}, {body = '{"id":"F9","parentFolderId":"JUNK"}'}, {body = '{"id":"JUNK","parentFolderId":"TOP"}'}}},
+			{to = "GONE", lookups = {{status = 404}}, message = "found no folder GONE"},
+		} do
+			responses = table.clone(case.lookups)
+			sent = #requests
+			local moved, err = pcall(c.messages.move, {id = "M2", destinationId = case.to})
+			assert(not moved and string.find(tostring(err), case.message or "nothing deletes mail", 1, true), tostring(err))
+			assert(#requests == sent + #case.lookups and last().method == "GET" and #responses == 0, "mail moved to " .. case.to)
+		end
 
 		responses = {{status = 201, body = '{"id":"F1","displayName":"Clients"}'}, {status = 201, body = '{"id":"F2"}'}}
 		c.folders.create({displayName = "Clients"})
@@ -58,9 +100,13 @@ return {
 			function() return c.messages.send({}) end,
 			function() return c.messages.send({message = {}}) end,
 			function() return c.messages.send({message = {subject = "x"}, cc = "ana@example.com"}) end,
-			function() return c.messages.sendDraft({id = "D1", comment = "x"}) end,
 			function() return c.folders.create({}) end,
 			function() return c.messages.move({id = "a/b", destinationId = "archive"}) end,
+			function() return c.messages.move({id = "a/b", destinationId = "F5"}) end,
+			function() return c.messages.move({id = "M2", destinationId = "F5", copy = true}) end,
+			-- Extended MAPI properties could turn a message into one that looks sent or received.
+			function() return c.messages.send({message = {subject = "x", singleValueExtendedProperties = {{id = "Integer 0x0E07", value = "1"}}}}) end,
+			function() return c.messages.update({id = "M1", multiValueExtendedProperties = {}}) end,
 		} do assert(not pcall(call)) end
 		assert(#requests == before, "invalid writes reached Graph")
 

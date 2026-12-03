@@ -22,24 +22,60 @@
   "icon": "icon.svg",
   "access": [
     {
-      "name": "data",
-      "label": "Access",
-      "description": "Draft lets agents create, update and delete drafts for you to review and send from Outlook; Houston refuses every send request on that level.",
+      "name": "messages",
+      "label": "Messages",
+      "description": "Read lets agents search and read your mail, attachments and folders. Organize also lets them mark messages read or unread, flag, categorize and move them, and create folders. Agents can never delete mail or move it to Deleted Items or Junk Email.",
       "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
         {
           "value": "read",
           "label": "Read"
         },
         {
-          "value": "draft",
-          "label": "Draft"
-        },
-        {
-          "value": "write",
-          "label": "Write"
+          "value": "organize",
+          "label": "Organize"
         }
       ],
       "default": "read"
+    },
+    {
+      "name": "drafts",
+      "label": "Drafts",
+      "description": "Create lets agents write new drafts for you to review and send from Outlook. Manage also lets them read, edit and delete your drafts. Houston never sends a draft.",
+      "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
+        {
+          "value": "create",
+          "label": "Create"
+        },
+        {
+          "value": "manage",
+          "label": "Manage"
+        }
+      ],
+      "default": "none"
+    },
+    {
+      "name": "sending",
+      "label": "Sending",
+      "description": "Send lets agents send new mail, replies and forwards from your address.",
+      "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
+        {
+          "value": "send",
+          "label": "Send"
+        }
+      ],
+      "default": "none"
     }
   ],
   "auth": {
@@ -59,25 +95,26 @@
       },
       "scopes": [
         {
+          "if": "{{ or (allows access.messages \"read\") (allows access.drafts \"create\") (allows access.sending \"send\") }}",
           "values": [
             "offline_access",
             "User.Read"
           ]
         },
         {
-          "if": "{{ is access.data \"read\" }}",
+          "if": "{{ and (is access.messages \"read\") (is access.drafts \"none\") }}",
           "values": [
             "Mail.Read"
           ]
         },
         {
-          "if": "{{ allows access.data \"draft\" }}",
+          "if": "{{ or (allows access.messages \"organize\") (allows access.drafts \"create\") }}",
           "values": [
             "Mail.ReadWrite"
           ]
         },
         {
-          "if": "{{ allows access.data \"write\" }}",
+          "if": "{{ allows access.sending \"send\" }}",
           "values": [
             "Mail.Send"
           ]
@@ -134,12 +171,54 @@
           "GET"
         ],
         "path": [
-          "/v1.0/me",
+          "/v1.0/me"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.messages \"read\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
           "/v1.0/me/mailFolders",
           "/v1.0/me/mailFolders/{id}",
           "/v1.0/me/mailFolders/{id}/childFolders",
           "/v1.0/me/mailFolders/{id}/messages",
-          "/v1.0/me/messages",
+          "/v1.0/me/messages"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ or (allows access.messages \"read\") (allows access.drafts \"manage\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
           "/v1.0/me/messages/{id}",
           "/v1.0/me/messages/{id}/attachments",
           "/v1.0/me/messages/{id}/attachments/{attachmentId}/$value"
@@ -154,7 +233,29 @@
       }
     },
     {
-      "if": "{{ allows access.data \"draft\" }}",
+      "if": "{{ allows access.drafts \"manage\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1.0/me/mailFolders/drafts/messages"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.drafts \"create\" }}",
       "match": {
         "protocol": "http",
         "host": [
@@ -164,8 +265,28 @@
           "POST"
         ],
         "path": [
-          "/v1.0/me/messages",
-          "/v1.0/me/messages/{id}/attachments",
+          "/v1.0/me/messages"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (allows access.drafts \"create\") (allows access.messages \"read\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
           "/v1.0/me/messages/{id}/createReply",
           "/v1.0/me/messages/{id}/createReplyAll",
           "/v1.0/me/messages/{id}/createForward"
@@ -180,14 +301,35 @@
       }
     },
     {
-      "if": "{{ allows access.data \"draft\" }}",
+      "if": "{{ allows access.drafts \"manage\" }}",
       "match": {
         "protocol": "http",
         "host": [
           "graph.microsoft.com"
         ],
         "method": [
-          "PATCH",
+          "POST"
+        ],
+        "path": [
+          "/v1.0/me/messages/{id}/attachments"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.drafts \"manage\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
           "DELETE"
         ],
         "path": [
@@ -203,7 +345,29 @@
       }
     },
     {
-      "if": "{{ allows access.data \"write\" }}",
+      "if": "{{ or (allows access.messages \"organize\") (allows access.drafts \"manage\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "PATCH"
+        ],
+        "path": [
+          "/v1.0/me/messages/{id}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.messages \"organize\" }}",
       "match": {
         "protocol": "http",
         "host": [
@@ -213,14 +377,55 @@
           "POST"
         ],
         "path": [
-          "/v1.0/me/sendMail",
+          "/v1.0/me/messages/{id}/move",
           "/v1.0/me/mailFolders",
-          "/v1.0/me/mailFolders/{id}/childFolders",
-          "/v1.0/me/messages/{id}/send",
+          "/v1.0/me/mailFolders/{id}/childFolders"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.sending \"send\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1.0/me/sendMail"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (allows access.sending \"send\") (allows access.messages \"read\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
           "/v1.0/me/messages/{id}/reply",
           "/v1.0/me/messages/{id}/replyAll",
-          "/v1.0/me/messages/{id}/forward",
-          "/v1.0/me/messages/{id}/move"
+          "/v1.0/me/messages/{id}/forward"
         ]
       },
       "action": {
