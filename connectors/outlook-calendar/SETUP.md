@@ -8,7 +8,7 @@
    school account, and select **Accept** on the permissions Microsoft lists.
 
 Microsoft's screen also asks to read your mailbox settings. From them, Houston
-reads only your time zone and working hours, so agents plan events in your own
+reads only your time zone and working hours, so events are planned in your own
 zone.
 
 Many work and school organizations require an administrator to approve

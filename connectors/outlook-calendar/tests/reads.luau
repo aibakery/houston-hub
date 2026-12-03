@@ -95,9 +95,14 @@ return {
 		assert(settings.workingHours.timeZone.name == "Pacific Standard Time" and settings.workingHours["@odata.context"] == nil)
 		assert(requests[#requests - 1].method == "GET" and requests[#requests - 1].url == API .. "/mailboxSettings/timeZone", requests[#requests - 1].url)
 		assert(last().method == "GET" and last().url == API .. "/mailboxSettings/workingHours" and last().headers.Prefer == nil, last().url)
-		-- A reply without a zone is an error, not a setting left empty.
-		responses = {{body = '{"value":null}'}, {body = '{}'}}
-		fails({"Microsoft Graph returned no time zone", '"retryable":false'}, c.getMailboxSettings)
+		-- A reply without a zone is an error, not a setting left empty, and the working hours are
+		-- not asked for.
+		for _, reply in {'{"value":null}', '{"value":""}', '{}'} do
+			responses = {{body = reply}}
+			local sent = #requests
+			fails({"Microsoft Graph returned no time zone", '"retryable":false'}, c.getMailboxSettings)
+			assert(#requests == sent + 1 and #responses == 0)
+		end
 
 		responses = {{body = '{"value":[{"scheduleId":"ana@example.com","availabilityView":"0220","scheduleItems":[]}]}'}}
 		local schedule = c.calendars.getSchedule({schedules = {"ana@example.com"}, startTime = {dateTime = "2026-11-12T08:00:00", timeZone = "Europe/Paris"},

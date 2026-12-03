@@ -9,7 +9,8 @@ local function run(c)
 	local names = operations(c, "", {})
 	for _, name in names do fixture.example(name) end
 	for _, name in {"events.list", "events.listUnexpanded", "calendars.get", "events.create"} do fixture.example(name, 2) end
-	assert(calls >= #names + 4, "an example made no request")
+	-- One request per example, and a second one for the mailbox settings.
+	assert(calls >= #names + 5, "an example made no request")
 end
 local function configure()
 	calls = 0
