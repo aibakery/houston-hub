@@ -16,7 +16,7 @@
   ],
   "schema_version": 2,
   "name": "Microsoft SharePoint",
-  "warning": "**Work or school accounts only, usually with an administrator's approval.** Personal Microsoft accounts have no SharePoint, and most organizations require an administrator to approve Houston's access to SharePoint once.",
+  "warning": "**Work or school accounts only, usually with an administrator's approval.** Personal Microsoft accounts have no SharePoint, and most organizations require an administrator to approve Houston's access to SharePoint first.",
   "files": [
     "connector.luau"
   ],
