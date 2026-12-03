@@ -15,7 +15,7 @@ return {
 		local names = {}
 		for name in c do table.insert(names, name) end
 		table.sort(names)
-		assert(table.concat(names, ",") == "deleteEvent,getCalendar,getColors,getEvent,insertEvent,listCalendars,listEventInstances,listEvents,moveEvent,patchEvent,queryFreeBusy,quickAddEvent", table.concat(names, ","))
+		assert(table.concat(names, ",") == "deleteEvent,getCalendar,getColors,getEvent,insertEvent,listCalendars,listEventInstances,listEvents,moveEvent,patchEvent,queryFreeBusy,quickAddEvent,respondToEvent", table.concat(names, ","))
 		local function sent(method, href, body)
 			local req = requests[#requests]
 			assert(req.method == method and req.url == href, req.method .. " " .. req.url)
@@ -49,6 +49,36 @@ return {
 		assert(c.deleteEvent({calendarId = "team@group.calendar.google.com", eventId = "new", sendUpdates = "all"}).success == true)
 		sent("DELETE", API .. "team%40group.calendar.google.com/events/new?sendUpdates=all")
 
+		-- Answering an invitation changes the user's own attendee entry and nothing else. A patch
+		-- replaces the attendee list whole, so the list goes back exactly as Google returned it.
+		local guests = '{"email":"ana@example.com","organizer":true,"responseStatus":"accepted"},{"comment":"Travelling","email":"bo@example.com","responseStatus":"tentative"}'
+		responses = {
+			{body = '{"id":"inv1","attendees":[' .. guests .. ',{"email":"me@example.com","self":true,"responseStatus":"needsAction","additionalGuests":1}]}'},
+			{body = '{"id":"inv1","attendees":[{"email":"me@example.com","self":true,"responseStatus":"accepted"}]}'},
+		}
+		local answered = c.respondToEvent({eventId = "inv1", responseStatus = "accepted", comment = "See you there.", sendUpdates = "all"})
+		assert(answered.attendees[1].responseStatus == "accepted")
+		assert(requests[#requests - 1].method == "GET" and requests[#requests - 1].url == API .. "primary/events/inv1", requests[#requests - 1].url)
+		sent("PATCH", API .. "primary/events/inv1?sendUpdates=all",
+			'{"attendees":[' .. guests .. ',{"additionalGuests":1,"comment":"See you there.","email":"me@example.com","responseStatus":"accepted","self":true}]}')
+		-- A new answer replaces the earlier comment. On another calendar the entry is that calendar's.
+		responses = {{body = '{"id":"inv2","attendees":[{"email":"lead@example.com","self":true,"responseStatus":"accepted","comment":"Maybe late"}]}'}, {body = '{"id":"inv2"}'}}
+		c.respondToEvent({calendarId = "team@group.calendar.google.com", eventId = "inv2", responseStatus = "declined"})
+		sent("PATCH", API .. "team%40group.calendar.google.com/events/inv2", '{"attendees":[{"email":"lead@example.com","responseStatus":"declined","self":true}]}')
+		-- An event is left alone when it has no entry for this calendar, as when a group was invited,
+		-- and when Google returned only part of its attendee list.
+		for _, case in {
+			{body = '{"id":"inv3"}', refusal = "no invitation to answer"},
+			{body = '{"id":"inv3","attendees":[{"email":"staff@example.com","responseStatus":"needsAction"}]}', refusal = "no invitation to answer"},
+			{body = '{"id":"inv3","attendeesOmitted":true,"attendees":[{"email":"me@example.com","self":true}]}', refusal = "whole attendee list"},
+		} do
+			responses = {{body = case.body}}
+			local before = #requests
+			local ok, err = pcall(c.respondToEvent, {eventId = "inv3", responseStatus = "accepted"})
+			assert(not ok and string.find(tostring(err), case.refusal, 1, true), tostring(err))
+			assert(#requests == before + 1 and requests[#requests].method == "GET" and #responses == 0, "an event that could not be answered was changed")
+		end
+
 		local count = #requests
 		assert(not pcall(c.patchEvent, {summary = "No ID"}), "patchEvent requires eventId")
 		assert(not pcall(c.deleteEvent, {eventId = "e", summary = "x"}), "deleteEvent takes no body")
@@ -61,6 +91,10 @@ return {
 		end
 		assert(not pcall(c.quickAddEvent, {}), "quickAddEvent requires text")
 		assert(not pcall(c.quickAddEvent, {text = ""}))
+		for _, args in {{eventId = "inv1"}, {eventId = "inv1", responseStatus = "needsAction"}, {eventId = "inv1", responseStatus = "maybe"}, {responseStatus = "accepted"},
+			{eventId = "inv1", responseStatus = "accepted", comment = 5}, {eventId = "inv1", responseStatus = "accepted", attendees = {}}, {eventId = "a/b", responseStatus = "accepted"}} do
+			assert(not pcall(c.respondToEvent, args), "respondToEvent accepted " .. json.encode(args))
+		end
 		assert(#requests == count, "invalid input reached Google")
 		assert(#responses == 0)
 	end,
