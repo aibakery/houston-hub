@@ -60,6 +60,30 @@ return {
 		assert(page.value[1].body.content == "short" and page.value[1].bodyTruncated == false)
 		assert(last().url == API .. "/messages?$select=id,body", last().url)
 
+		-- A conversation comes whole and oldest first, whatever order and pages Graph answers with.
+		-- Messages received at the same time keep Graph's order.
+		local more = API .. "/messages?%24filter=conversationId%20eq%20%27C1%27&%24top=100&%24skip=100"
+		responses = {
+			{body = json.encode({value = {{id = "c4", receivedDateTime = "2026-10-03T08:00:00Z", body = {content = string.rep("x", 10)}}, {id = "c1", receivedDateTime = "2026-10-01T08:00:00Z"}}, ["@odata.nextLink"] = more})},
+			{body = json.encode({value = {{id = "c1", receivedDateTime = "2026-10-01T08:00:00Z"}, {id = "c2", receivedDateTime = "2026-10-02T08:00:00Z"}, {id = "c3", receivedDateTime = "2026-10-02T08:00:00Z"}}})},
+		}
+		local conversation = c.messages.getConversation({conversationId = "C1'=", maxBodyBytes = 4})
+		local order = {}
+		for i, message in conversation.value do order[i] = message.id end
+		assert(table.concat(order, ",") == "c1,c2,c3,c4" and conversation["@odata.nextLink"] == nil, table.concat(order, ","))
+		assert(conversation.value[4].body.content == "xxxx" and conversation.value[4].bodyTruncated == true, "a conversation's bodies were not capped")
+		assert(requests[#requests - 1].url == API .. "/messages?" .. LIST .. "%2Cbody&$filter=conversationId%20eq%20%27C1%27%27%3D%27&$top=100", requests[#requests - 1].url)
+		assert(last().url == more and last().headers.Prefer[1] == 'outlook.body-content-type="text"', last().url)
+		-- The order needs receivedDateTime, whatever select asks for.
+		responses = {{body = '{"value":[]}'}}
+		assert(json.encode(c.messages.getConversation({conversationId = "C1", select = "subject", bodyFormat = "html"}).value) == "[]")
+		assert(last().url == API .. "/messages?$select=subject,receivedDateTime&$filter=conversationId%20eq%20%27C1%27&$top=100", last().url)
+		-- Past 500 messages the whole conversation was not read, so no order can be promised.
+		responses = {}
+		for _ = 1, 5 do table.insert(responses, {body = json.encode({value = {{id = "c" .. tostring(#responses), receivedDateTime = "2026-10-01T08:00:00Z"}}, ["@odata.nextLink"] = more})}) end
+		fails({"at most 500 messages"}, c.messages.getConversation, {conversationId = "C1"})
+		assert(#responses == 0)
+
 		responses = {{body = '{"value":[{"id":"A1","name":"invoice.pdf","size":12,"contentBytes":"JVBERg=="}]}'}, {body = "%PDF-1.7 bytes"}}
 		local attachments = c.attachments.list({messageId = "m1", select = "id,name,contentBytes"})
 		assert(attachments.value[1].name == "invoice.pdf" and attachments.value[1].contentBytes == nil, "attachment bytes came back inline")
@@ -118,6 +142,8 @@ return {
 			function() return c.messages.list({nextLink = API .. "/messages?$skip=10#x"}) end,
 			function() return c.messages.get({}) end,
 			function() return c.messages.get({id = ".."}) end,
+			function() return c.messages.getConversation({}) end,
+			function() return c.messages.getConversation({conversationId = "C1", top = 5}) end,
 			function() return c.folders.get({id = "inbox", top = 1}) end,
 			function() return c.attachments.get({messageId = "m1", attachmentId = "A1"}) end,
 			function() return c.attachments.list({messageId = "m%2F1"}) end,

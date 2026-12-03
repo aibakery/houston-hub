@@ -10,7 +10,8 @@ they may do in three separate areas:
   - **Read**: search mail with Outlook's search syntax or filters, read whole
     conversations, download attachments and see your folders.
   - **Organize**: also mark messages read or unread, flag and categorize them,
-    move them between folders and create folders.
+    move them between folders, create and rename folders, and delete empty
+    folders.
 - **Drafts**
   - **Create**: prepare new drafts, replies and forwards (with attachments) for
     you to review and send from Outlook.

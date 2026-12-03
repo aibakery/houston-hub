@@ -3,7 +3,8 @@
 1. Choose a level for each row of **Access**:
    - **Messages**: **Read** lets agents search and read your mail, attachments
      and folders. **Organize** also lets them mark messages read or unread,
-     flag, categorize and move them, and create folders.
+     flag, categorize and move them, create and rename folders, and delete
+     empty folders.
    - **Drafts**: **Create** lets agents write new drafts. You review and send
      them yourself in Outlook. **Manage** also lets them read, edit and delete
      your drafts.

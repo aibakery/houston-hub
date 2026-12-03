@@ -29,13 +29,13 @@ return {
 
 			local expected = {"getProfile"}
 			for _, group in {
-				{reads, {"listMailFolders", "folders.get"}},
+				{reads, {"listMailFolders", "folders.get", "messages.getConversation"}},
 				{reads or manages, {"messages.list", "messages.get", "attachments.list", "attachments.get"}},
 				{creates, {"messages.createDraft"}},
 				{creates and reads, {"messages.createReply", "messages.createReplyAll", "messages.createForward"}},
 				{organizes or manages, {"messages.update"}},
-				{manages, {"messages.delete", "attachments.add"}},
-				{organizes, {"messages.move", "folders.create"}},
+				{manages, {"messages.delete", "attachments.add", "attachments.delete"}},
+				{organizes, {"messages.updateMany", "messages.move", "messages.moveMany", "folders.create", "folders.update", "folders.delete"}},
 				{sends, {"messages.send"}},
 				{sends and reads, {"messages.reply", "messages.replyAll", "messages.forward"}},
 			} do
@@ -63,14 +63,17 @@ return {
 			gated(r, creates and reads, {
 				"POST " .. api .. "/messages/m1/createReply", "POST " .. api .. "/messages/m1/createReplyAll", "POST " .. api .. "/messages/m1/createForward",
 			})
-			gated(r, manages, {"POST " .. api .. "/messages/m1/attachments", "DELETE " .. api .. "/messages/m1"})
+			gated(r, manages, {"POST " .. api .. "/messages/m1/attachments", "DELETE " .. api .. "/messages/m1", "DELETE " .. api .. "/messages/m1/attachments/A1%3D"})
 			gated(r, organizes or manages, {"PATCH " .. api .. "/messages/m1"})
-			gated(r, organizes, {"POST " .. api .. "/messages/m1/move", "POST " .. api .. "/mailFolders", "POST " .. api .. "/mailFolders/F1/childFolders"})
+			gated(r, organizes, {
+				"POST " .. api .. "/messages/m1/move", "POST " .. api .. "/mailFolders", "POST " .. api .. "/mailFolders/F1/childFolders",
+				"PATCH " .. api .. "/mailFolders/F1", "DELETE " .. api .. "/mailFolders/F1",
+			})
 			gated(r, sends, {"POST " .. api .. "/sendMail"})
 			gated(r, sends and reads, {"POST " .. api .. "/messages/m1/reply", "POST " .. api .. "/messages/m1/replyAll", "POST " .. api .. "/messages/m1/forward"})
 			-- The token stays off Microsoft's token endpoint, batches that could wrap writes, other users
 			-- and APIs, lookalike hosts and mailbox routes the connector never calls: sending a draft,
-			-- MIME, permanent deletes, copies, folder changes, direct folder posts and attachment changes.
+			-- MIME, permanent deletes, copies, folder moves, direct folder posts and deletes, and attachment edits.
 			m.routes(r, "Bearer fixture-token", false, {
 				"POST https://login.microsoftonline.com/common/oauth2/v2.0/token", "POST https://graph.microsoft.com/v1.0/$batch",
 				"GET https://graph.microsoft.com/v1.0/users/other@example.com/messages", "GET https://graph.microsoft.com/beta/me/messages",
@@ -78,9 +81,9 @@ return {
 				"GET " .. api .. "/messages/%2e%2e/x", "GET " .. api .. "/messages/m1/$value", "POST " .. api .. "/messages/m1/send",
 				"POST " .. api .. "/messages/m1/permanentDelete", "POST " .. api .. "/messages/m1/copy",
 				"POST " .. api .. "/messages/m1/attachments/createUploadSession",
-				"PATCH " .. api .. "/mailFolders/F1", "DELETE " .. api .. "/mailFolders/F1", "PUT " .. api .. "/messages/m1",
+				"POST " .. api .. "/mailFolders/F1/permanentDelete", "POST " .. api .. "/mailFolders/F1/move", "PUT " .. api .. "/messages/m1",
 				"GET " .. api .. "/mailFolders/inbox/messages/delta", "POST " .. api .. "/mailFolders/inbox/messages",
-				"PATCH " .. api .. "/messages/m1/attachments/A1", "DELETE " .. api .. "/messages/m1/attachments/A1",
+				"DELETE " .. api .. "/mailFolders/F1/messages/m1", "PATCH " .. api .. "/messages/m1/attachments/A1",
 			})
 		end
 	end,

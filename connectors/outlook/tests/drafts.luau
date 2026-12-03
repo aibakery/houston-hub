@@ -49,14 +49,16 @@ return {
 		assert(c.messages.update({id = "D1", subject = "Q3 v2"}).subject == "Q3 v2")
 		assert(requests[#requests - 1].method == "GET" and requests[#requests - 1].url == API .. "/messages/D1?$select=isDraft")
 		assert(last().method == "PATCH" and last().url == API .. "/messages/D1" and json.decode(last().body).subject == "Q3 v2" and json.decode(last().body).id == nil)
-		responses = {{status = 201, body = '{"id":"A1","name":"notes.txt"}'}, {status = 204}}
+		responses = {{status = 201, body = '{"id":"A1","name":"notes.txt"}'}, {status = 204}, {status = 204}}
 		assert(c.attachments.add({messageId = "D1", path = "notes.txt"}).id == "A1")
 		assert(last().url == API .. "/messages/D1/attachments" and json.decode(last().body).contentBytes == "aGVsbG8=")
+		assert(c.attachments.delete({messageId = "D1", attachmentId = "A1="}).success and last().method == "DELETE" and last().url == API .. "/messages/D1/attachments/A1%3D", last().url)
 		assert(c.messages.delete({id = "D1"}).success and last().method == "DELETE" and last().url == API .. "/messages/D1")
 		for _, call in {
 			function() return c.messages.update({id = "M1", isRead = true}) end,
 			function() return c.messages.delete({id = "M1"}) end,
 			function() return c.attachments.add({messageId = "M1", path = "notes.txt"}) end,
+			function() return c.attachments.delete({messageId = "M1", attachmentId = "A1"}) end,
 		} do
 			responses = {{body = '{"isDraft":false}'}}
 			local before = #requests
@@ -83,6 +85,8 @@ return {
 			function() return c.messages.update({id = "D1"}) end,
 			function() return c.messages.update({id = "D1", attachments = {"notes.txt"}}) end,
 			function() return c.messages.delete({id = "D1", permanent = true}) end,
+			function() return c.attachments.delete({messageId = "D1"}) end,
+			function() return c.attachments.delete({messageId = "D1", attachmentId = "a/b"}) end,
 			function() return c.messages.createReply({}) end,
 			-- Extended MAPI properties could turn a draft into a sent or received message.
 			function() return c.messages.createDraft({subject = "x", singleValueExtendedProperties = {{id = "Integer 0x0E07", value = "1"}}}) end,
