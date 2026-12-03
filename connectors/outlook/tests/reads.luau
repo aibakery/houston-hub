@@ -62,7 +62,7 @@ return {
 
 		-- A conversation comes whole and oldest first, whatever order and pages Graph answers with.
 		-- Messages received at the same time keep Graph's order.
-		local more = API .. "/messages?%24filter=conversationId%20eq%20%27C1%27&%24top=100&%24skip=100"
+		local more = API .. "/messages?%24filter=conversationId%20eq%20%27C1%27&%24top=20&%24skip=20"
 		responses = {
 			{body = json.encode({value = {{id = "c4", receivedDateTime = "2026-10-03T08:00:00Z", body = {content = string.rep("x", 10)}}, {id = "c1", receivedDateTime = "2026-10-01T08:00:00Z"}}, ["@odata.nextLink"] = more})},
 			{body = json.encode({value = {{id = "c1", receivedDateTime = "2026-10-01T08:00:00Z"}, {id = "c2", receivedDateTime = "2026-10-02T08:00:00Z"}, {id = "c3", receivedDateTime = "2026-10-02T08:00:00Z"}}})},
@@ -72,16 +72,36 @@ return {
 		for i, message in conversation.value do order[i] = message.id end
 		assert(table.concat(order, ",") == "c1,c2,c3,c4" and conversation["@odata.nextLink"] == nil, table.concat(order, ","))
 		assert(conversation.value[4].body.content == "xxxx" and conversation.value[4].bodyTruncated == true, "a conversation's bodies were not capped")
-		assert(requests[#requests - 1].url == API .. "/messages?" .. LIST .. "%2Cbody&$filter=conversationId%20eq%20%27C1%27%27%3D%27&$top=100", requests[#requests - 1].url)
+		assert(requests[#requests - 1].url == API .. "/messages?" .. LIST .. "%2Cbody&$filter=conversationId%20eq%20%27C1%27%27%3D%27&$top=20", requests[#requests - 1].url)
 		assert(last().url == more and last().headers.Prefer[1] == 'outlook.body-content-type="text"', last().url)
-		-- The order needs receivedDateTime, whatever select asks for.
-		responses = {{body = '{"value":[]}'}}
+		-- The order needs receivedDateTime, whatever select asks for; a select that names it, in any
+		-- case or spacing, goes out as written.
+		responses = {{body = '{"value":[]}'}, {body = '{"value":[]}'}}
 		assert(json.encode(c.messages.getConversation({conversationId = "C1", select = "subject", bodyFormat = "html"}).value) == "[]")
-		assert(last().url == API .. "/messages?$select=subject,receivedDateTime&$filter=conversationId%20eq%20%27C1%27&$top=100", last().url)
-		-- Past 500 messages the whole conversation was not read, so no order can be promised.
-		responses = {}
-		for _ = 1, 5 do table.insert(responses, {body = json.encode({value = {{id = "c" .. tostring(#responses), receivedDateTime = "2026-10-01T08:00:00Z"}}, ["@odata.nextLink"] = more})}) end
-		fails({"at most 500 messages"}, c.messages.getConversation, {conversationId = "C1"})
+		assert(last().url == API .. "/messages?$select=subject,receivedDateTime&$filter=conversationId%20eq%20%27C1%27&$top=20", last().url)
+		c.messages.getConversation({conversationId = "C1", select = "id, ReceivedDateTime"})
+		assert(last().url == API .. "/messages?$select=id%2C%20ReceivedDateTime&$filter=conversationId%20eq%20%27C1%27&$top=20", last().url)
+		-- Pages of `size` messages, every one but the last (when `ends`) pointing at a next page.
+		local function pages(count: number, size: number, ends: boolean)
+			responses = {}
+			for page = 1, count do
+				local value = {}
+				for i = 1, size do value[i] = {id = "p" .. tostring(page) .. "-" .. tostring(i), receivedDateTime = "2026-10-01T08:00:00Z"} end
+				table.insert(responses, {body = json.encode({value = value, ["@odata.nextLink"] = if ends and page == count then nil else more})})
+			end
+		end
+		-- The limit counts messages: short pages are followed, and a link after a full last page too.
+		pages(7, 2, true)
+		assert(#c.messages.getConversation({conversationId = "C1"}).value == 14 and #responses == 0)
+		pages(5, 20, false)
+		table.insert(responses, {body = '{"value":[]}'})
+		assert(#c.messages.getConversation({conversationId = "C1"}).value == 100 and #responses == 0)
+		-- Past 100 messages the whole conversation was not read, so no order can be promised.
+		pages(6, 20, false)
+		fails({"at most 100 messages"}, c.messages.getConversation, {conversationId = "C1"})
+		assert(#responses == 0)
+		pages(10, 1, false)
+		fails({"at most 100 messages"}, c.messages.getConversation, {conversationId = "C1"})
 		assert(#responses == 0)
 
 		responses = {{body = '{"value":[{"id":"A1","name":"invoice.pdf","size":12,"contentBytes":"JVBERg=="}]}'}, {body = "%PDF-1.7 bytes"}}

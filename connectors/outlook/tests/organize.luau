@@ -75,10 +75,43 @@ return {
 		assert(json.encode(result.notAttempted) == '["B5","B6"]', json.encode(result.notAttempted))
 		assert(requests[before + 1].method == "POST" and requests[before + 1].url == API .. "/messages/B1/move" and requests[before + 1].body == '{"destinationId":"archive"}', requests[before + 1].url)
 
-		-- When no message was changed, the call fails with Graph's error.
+		-- When no change is confirmed, the call fails with what stopped it, not with the first
+		-- refusal, and the error keeps every message's outcome.
+		local GONE = {status = 404, body = '{"error":{"code":"ErrorItemNotFound","message":"Gone"}}'}
+		local THROTTLED = {status = 429, body = '{"error":{"code":"ApplicationThrottled","message":"Slow down"}}'}
+		responses = {GONE, THROTTLED, THROTTLED, THROTTLED}
+		local ok, err = pcall(c.messages.updateMany, {ids = ids, isRead = true})
+		for _, expected in {"no change was confirmed: Microsoft Graph HTTP 429 (ApplicationThrottled): Slow down", '"upstream_status":429', '"retryable":true', '"notAttempted":["B5","B6"]', '{"id":"B1","message":"Microsoft Graph HTTP 404 (ErrorItemNotFound): Gone"}'} do
+			assert(not ok and string.find(tostring(err), expected, 1, true), "missing " .. expected .. " in " .. tostring(err))
+		end
 		responses = {{status = 403, body = '{"error":{"code":"ErrorAccessDenied","message":"Denied"}}'}, {status = 403, body = '{"error":{"code":"ErrorAccessDenied","message":"Denied"}}'}}
-		local ok, err = pcall(c.messages.updateMany, {ids = {"B1", "B2"}, isRead = true})
+		ok, err = pcall(c.messages.updateMany, {ids = {"B1", "B2"}, isRead = true})
 		assert(not ok and string.find(tostring(err), "HTTP 403 (ErrorAccessDenied): Denied", 1, true) and string.find(tostring(err), '"retryable":false', 1, true), tostring(err))
+
+		-- Messages that are gone never stop a run, so a call can be repeated after a timeout: the
+		-- ones already moved are refused as not found and the others move.
+		responses = {GONE, GONE, GONE, GONE, {status = 201, body = '{"id":"B5-moved"}'}, {status = 201, body = '<html>'}}
+		result = c.messages.moveMany({ids = ids, destinationId = "archive"})
+		assert(#result.failed == 4 and #result.notAttempted == 0 and #responses == 0, "a repeated move stopped at messages already moved")
+		-- A move Graph accepted counts even when its answer cannot be read; only its new id is unknown.
+		assert(#result.succeeded == 2 and result.succeeded[1].newId == "B5-moved" and result.succeeded[2].id == "B6" and result.succeeded[2].newId == nil)
+		-- A change Graph accepted needs no answer read at all.
+		responses = {{body = "<html>"}}
+		assert(c.messages.updateMany({ids = {"B1"}, isRead = true}).succeeded[1].id == "B1")
+
+		-- Four requests refused together as invalid point at the change itself: the rest are not sent.
+		local INVALID = {status = 400, body = '{"error":{"code":"ErrorInvalidRequest","message":"Bad flag"}}'}
+		responses = {{body = "{}"}, {body = "{}"}, {body = "{}"}, {body = "{}"}, INVALID, INVALID, INVALID, INVALID}
+		before = #requests
+		result = c.messages.updateMany({ids = {"B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10"}, flag = {flagStatus = "bogus"}})
+		assert(#requests == before + 8 and #result.succeeded == 4 and #result.failed == 4 and json.encode(result.notAttempted) == '["B9","B10"]', json.encode(result.notAttempted))
+
+		-- No category is an empty array, in one message or many.
+		responses = {{body = '{"id":"M1"}'}, {body = '{"id":"M1"}'}}
+		c.messages.update({id = "M1", categories = {}})
+		assert(last().body == '{"categories":[]}', last().body)
+		c.messages.updateMany({ids = {"M1"}, categories = {}})
+		assert(last().body == '{"categories":[]}', last().body)
 
 		-- A bulk move follows the rules of a single one, and bulk changes are marks only.
 		local many = {}
