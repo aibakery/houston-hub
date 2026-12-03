@@ -24,7 +24,7 @@
     {
       "name": "messages",
       "label": "Messages",
-      "description": "Read lets agents search and read your mail, attachments and folders. Organize also lets them mark messages read or unread, flag, categorize and move them, and create folders. Agents can never delete mail or move it to Deleted Items or Junk Email.",
+      "description": "Read lets agents search and read your mail, attachments and folders. Organize also lets them mark messages read or unread, flag, categorize and move them, create and rename folders, and delete empty folders. Agents can never delete mail or move it to Deleted Items or Junk Email.",
       "levels": [
         {
           "value": "none",
@@ -333,7 +333,8 @@
           "DELETE"
         ],
         "path": [
-          "/v1.0/me/messages/{id}"
+          "/v1.0/me/messages/{id}",
+          "/v1.0/me/messages/{id}/attachments/{attachmentId}"
         ]
       },
       "action": {
@@ -380,6 +381,29 @@
           "/v1.0/me/messages/{id}/move",
           "/v1.0/me/mailFolders",
           "/v1.0/me/mailFolders/{id}/childFolders"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.messages \"organize\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "PATCH",
+          "DELETE"
+        ],
+        "path": [
+          "/v1.0/me/mailFolders/{id}"
         ]
       },
       "action": {
