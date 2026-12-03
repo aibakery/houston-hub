@@ -15,6 +15,6 @@ the lists that track projects and requests, and intranet pages.
   move, copy and delete files, and add, change and delete list items.
 
 Works with work or school accounts; most organizations need an administrator
-to approve Houston SharePoint once. A connection reaches what you can open in
-SharePoint, never more. Read access cannot change or delete anything, and
-deleted files go to the site's recycle bin.
+to approve Houston's access to SharePoint once. A connection reaches what you
+can open in SharePoint, never more. Read access cannot change or delete
+anything, and deleted files go to the site's recycle bin.
