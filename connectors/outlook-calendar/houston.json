@@ -57,7 +57,8 @@
         {
           "values": [
             "offline_access",
-            "User.Read"
+            "User.Read",
+            "MailboxSettings.Read"
           ]
         },
         {
@@ -132,7 +133,11 @@
           "/v1.0/me/events/{id}",
           "/v1.0/me/events/{id}/instances",
           "/v1.0/me/calendars/{calendarId}/events/{id}",
-          "/v1.0/me/calendars/{calendarId}/events/{id}/instances"
+          "/v1.0/me/calendars/{calendarId}/events/{id}/instances",
+          "/v1.0/me/events",
+          "/v1.0/me/calendars/{calendarId}/events",
+          "/v1.0/me/mailboxSettings/timeZone",
+          "/v1.0/me/mailboxSettings/workingHours"
         ]
       },
       "action": {

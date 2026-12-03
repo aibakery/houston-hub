@@ -187,7 +187,8 @@ end
 
 -- Summary fields for event lists; events.get returns every field.
 local LIST = "id,subject,start,end,isAllDay,location,organizer,attendees,showAs,responseStatus,isOrganizer,isCancelled,type,seriesMasterId,onlineMeeting,webLink,bodyPreview,categories,sensitivity"
-local VIEW_QUERY = {"startDateTime", "endDateTime", "$select", "$filter", "$orderby", "$top", "$skip"}
+local LIST_QUERY = {"$select", "$filter", "$orderby", "$top", "$skip"}
+local VIEW_QUERY = {"startDateTime", "endDateTime", table.unpack(LIST_QUERY)}
 
 local WRITES = houston.allows("data:write")
 local help = {
@@ -198,7 +199,8 @@ calendarId defaults to the user's default calendar; other IDs come from calendar
 calendar someone shared take its calendarId as well as their id. Event times are
 {dateTime='2026-11-12T10:00:00', timeZone='Romance Standard Time'}; reads return UTC unless timeZone
 names another zone. Use Windows time zone names, such as 'UTC', 'Romance Standard Time' (Paris) or
-'Eastern Standard Time': Graph accepts only some IANA names.
+'Eastern Standard Time': Graph accepts only some IANA names. getMailboxSettings gives the user's
+own time zone and working hours: read it before choosing a zone for them.
 Luau reserves end: write event['end'] and {['end']=...}.
 Lists return one page: while ['@odata.nextLink'] is present, pass it back as nextLink (alone, with
 timeZone or bodyFormat if used). Example: events.list({startDateTime='2026-11-09T00:00:00Z',
@@ -226,6 +228,13 @@ local NEXT = {type = "string", description = "The previous page's @odata.nextLin
 local ZONE = {type = "string", minLength = 1, description = "Windows time zone name for returned times, such as 'Romance Standard Time'; defaults to UTC."}
 local BODY_FORMAT = {type = "string", enum = {"text", "html"}, description = "Format of body; defaults to text."}
 local INSTANT = {type = "string", minLength = 1, description = "ISO 8601 date and time, such as 2026-11-09T00:00:00Z; without an offset it is UTC."}
+-- The options every event list takes; a calendar view and a series' occurrences add a time range.
+local LISTING = {
+	calendarId = ID, filter = {type = "string"}, orderby = {type = "string"}, select = SELECT,
+	top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0},
+	timeZone = ZONE, bodyFormat = BODY_FORMAT, nextLink = NEXT,
+}
+local RANGE = {startDateTime = INSTANT, endDateTime = INSTANT}
 local TIME = {
 	type = "object",
 	properties = {dateTime = {type = "string", minLength = 1, description = "Local date and time without offset, such as 2026-11-12T10:00:00."},
@@ -331,6 +340,27 @@ local function event(args: Options, action: string): string
 	return (if args.calendarId == nil then "/me/events/{id}" else "/me/calendars/{calendarId}/events/{id}") .. action
 end
 
+help.functions.getMailboxSettings = {
+	description = [[The user's own time zone and working hours: {timeZone, workingHours={daysOfWeek, startTime,
+endTime, timeZone={name}}}, as in Graph's mailboxSettings. timeZone is the mailbox's default zone,
+usually a Windows name such as 'Romance Standard Time', which the timeZone option and event times
+accept; an organization may have chosen IANA names instead. Working hours are expressed in
+workingHours.timeZone, which may be another zone, or a custom one described by its offsets.]],
+	inputSchema = {type = "object", properties = {}, additionalProperties = false, examples = {json.decode("{}")}},
+	annotations = READ,
+}
+-- Two properties of Graph's mailboxSettings, each read on its own route: the others, such as
+-- automatic replies, stay out of reach.
+function exports.getMailboxSettings(input: any): Options
+	local zone = request("getMailboxSettings", "GET", "/me/mailboxSettings/timeZone", input).value
+	if type(zone) ~= "string" or zone == "" then
+		houston.fail({operation = "getMailboxSettings", layer = "upstream", retryable = false, message = "Microsoft Graph returned no time zone"})
+	end
+	local hours = request("getMailboxSettings", "GET", "/me/mailboxSettings/workingHours")
+	hours["@odata.context"] = nil
+	return {timeZone = zone, workingHours = hours}
+end
+
 calendars.help.functions.list = {
 	description = "One page of the user's calendars: {value={{id, name, color, isDefaultCalendar, canEdit, owner, allowedOnlineMeetingProviders, ...}}, ['@odata.nextLink']?}. Calendars others shared with the user are listed too; a shared custom calendar's events are readable" .. (if WRITES then ", and changeable where canEdit is true" else "") .. ", but a colleague's main calendar may refuse access.",
 	inputSchema = {
@@ -370,11 +400,7 @@ occurrence or exception; seriesMasterId names the recurring series. filter is OD
 default pages are small.]],
 	inputSchema = {
 		type = "object",
-		properties = {
-			calendarId = ID, startDateTime = INSTANT, endDateTime = INSTANT, filter = {type = "string"}, orderby = {type = "string"},
-			select = SELECT, top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0},
-			timeZone = ZONE, bodyFormat = BODY_FORMAT, nextLink = NEXT,
-		},
+		properties = with(LISTING, RANGE),
 		anyOf = {{required = {"startDateTime", "endDateTime"}}, {required = {"nextLink"}}} :: {any},
 		additionalProperties = false,
 		examples = {
@@ -412,15 +438,39 @@ function events.get(input: any): Options
 	return request("events.get", "GET", event(args, ""), args, {headers = headers, query = {"$select"}})
 end
 
+events.help.functions.listUnexpanded = {
+	description = [[One page of the events as stored, with no time range and each recurring series once:
+{value={event}, ['@odata.nextLink']?}. type is singleInstance or seriesMaster. A series master carries
+recurrence and the times of its first occurrence, whenever the series still runs: never use this
+list to see what happens in a period, which is what events.list is for; events.listInstances gives a
+series' occurrences. Use it to find what was created or changed, with
+filter="lastModifiedDateTime ge 2026-11-01T00:00:00Z" (deleted events do not appear), or to go
+through the recurring series. Default fields: the events.list fields, recurrence and
+lastModifiedDateTime. top is at most 1000; set it, as default pages are small. Graph may return a
+selected body as HTML here, whatever bodyFormat asks.]],
+	inputSchema = {
+		type = "object",
+		properties = LISTING,
+		additionalProperties = false,
+		examples = {
+			{filter = "lastModifiedDateTime ge 2026-11-01T00:00:00Z", timeZone = "Romance Standard Time", top = 50},
+			{calendarId = CALENDAR_ID, top = 100},
+		} :: {any},
+	},
+	annotations = READ,
+}
+function events.listUnexpanded(input: any): Options
+	local args = options(input)
+	local headers = prefer(args, true)
+	return request("events.listUnexpanded", "GET", if args.calendarId == nil then "/me/events" else "/me/calendars/{calendarId}/events", args,
+		{list = "/events$", headers = headers, defaults = {select = LIST .. ",recurrence,lastModifiedDateTime"}, query = LIST_QUERY})
+end
+
 events.help.functions.listInstances = {
 	description = "One page of a recurring series' occurrences and exceptions in [startDateTime, endDateTime): {value={event}, ['@odata.nextLink']?}. id is the series master's id; each occurrence has its own id for events.get, events.update or a reply.",
 	inputSchema = {
 		type = "object",
-		properties = {
-			id = ID, calendarId = ID, startDateTime = INSTANT, endDateTime = INSTANT, filter = {type = "string"}, orderby = {type = "string"}, select = SELECT,
-			top = {type = "integer", minimum = 1, maximum = 1000}, skip = {type = "integer", minimum = 0}, timeZone = ZONE,
-			bodyFormat = BODY_FORMAT, nextLink = NEXT,
-		},
+		properties = with(with(LISTING, RANGE), {id = ID}),
 		anyOf = {{required = {"id", "startDateTime", "endDateTime"}}, {required = {"nextLink"}}} :: {any},
 		additionalProperties = false,
 		examples = {{id = EVENT_ID, startDateTime = "2026-11-01T00:00:00Z", endDateTime = "2027-01-01T00:00:00Z"}},

@@ -7,13 +7,18 @@
 2. Select **Continue with Microsoft**, sign in with your Outlook.com, work or
    school account, and select **Accept** on the permissions Microsoft lists.
 
+Microsoft's screen also asks to read your mailbox settings. From them, Houston
+reads only your time zone and working hours, so events are planned in your own
+zone.
+
 Many work and school organizations require an administrator to approve
 calendar access for new apps. If Microsoft shows **Need admin approval**, send
 the request or ask your administrator to approve Houston, then connect again.
 
 Houston keeps your Microsoft authorization on its server; agent scripts never
 see it. An Outlook Calendar connection only reaches your calendars, calendars
-others share with you, and your colleagues' free/busy times, even if you also
+others share with you, your colleagues' free/busy times, and your time zone
+and working hours, even if you also
 connect other Microsoft services.
 
 ## Advanced: changing access and troubleshooting
