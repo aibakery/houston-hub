@@ -88,12 +88,12 @@ return {
 		assert(string.find(head, "References: <o0@example.com> <o1@example.com>\r\n", 1, true) and string.find(head, "Content-Type: text/plain; charset=UTF-8", 1, true))
 		assert(base64.decode(content) == "Sounds good")
 
-		original.payload.headers[4] = {name = "Subject", value = "RE: Plans"}
+		original.payload.headers[4], original.payload.headers[6] = {name = "Subject", value = "RE: Plans"}, nil
 		responses = {{body = json.encode(original)}, {body = '{"id":"d1"}'}}
 		c.updateDraft({id = "d1", inReplyTo = "o1", html = "<p>Updated</p>"})
 		assert(requests[#requests].method == "PUT" and requests[#requests].url == UPLOAD .. "/drafts/d1?uploadType=multipart")
 		head = entity(select(2, uploaded(requests[#requests])))
-		assert(string.find(head, "Subject: RE: Plans\r\n", 1, true) and not string.find(head, "Cc:", 1, true) and string.find(head, "text/html", 1, true))
+		assert(string.find(head, "Subject: RE: Plans\r\n", 1, true) and string.find(head, "References: <o1@example.com>\r\n", 1, true) and not string.find(head, "Cc:", 1, true) and string.find(head, "text/html", 1, true))
 
 		local count = #requests
 		for _, args in {

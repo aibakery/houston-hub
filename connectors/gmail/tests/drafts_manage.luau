@@ -30,11 +30,11 @@ return {
 		for _, line in {"Subject: Re: Plans  for Q3\r\n", "In-Reply-To: <o1@example.com>\r\n", "References: <o0@example.com> <o1@example.com>\r\n"} do
 			assert(string.find(body, line, 1, true), "an edited draft keeps " .. line)
 		end
-		-- A new subject keeps the reply headers, as mail clients do; clients that group by subject may still split it.
+		-- A new subject keeps the reply headers, as mail clients do; Gmail itself threads by subject too, so it starts a new conversation.
 		responses = {json.encode(reply), '{"id":"d1","message":{"id":"m3","threadId":"t9"}}'}
 		c.updateDraft({id = "d1", to = "ana@example.com", subject = "Plans moved to Thursday", text = "Edited"})
 		body = requests[5].body
-		assert(string.find(body, '{"message":{"threadId":"t9"}}', 1, true), "a renamed draft stays in its thread")
+		assert(string.find(body, '{"message":{"threadId":"t9"}}', 1, true), "a renamed draft still names its thread")
 		for _, line in {"Subject: Plans moved to Thursday\r\n", "In-Reply-To: <o1@example.com>\r\n", "References: <o0@example.com> <o1@example.com>\r\n"} do
 			assert(string.find(body, line, 1, true), "a renamed draft keeps " .. line)
 		end
