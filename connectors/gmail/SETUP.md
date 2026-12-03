@@ -8,8 +8,8 @@
      them yourself in Gmail. **Manage** also lets them read, edit and delete
      your drafts. Google's permission for Manage also mentions sending drafts;
      Houston never sends a draft.
-   - **Sending**: **Send** lets agents send new mail and replies from your
-     address.
+   - **Sending**: **Send** lets agents send new mail, replies and forwards from
+     your address.
 
    Leave a row on **None** to turn it off. Gmail stores drafts as messages, so
    Messages at Read can also show your drafts.

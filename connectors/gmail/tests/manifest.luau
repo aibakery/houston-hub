@@ -46,6 +46,8 @@ return {
 		do
 			local access = case.access
 			local r = google(access, case.scopes)
+			-- The connected address is readable at every level, through Google's userinfo endpoint.
+			gated(r, true, { "GET https://www.googleapis.com/oauth2/v2/userinfo" })
 			gated(r, access.messages ~= "none", {
 				"GET " .. api .. "/labels",
 				"GET " .. api .. "/labels/Label_1",
@@ -55,7 +57,6 @@ return {
 				"GET " .. api .. "/threads",
 				"GET " .. api .. "/threads/t1",
 				"GET " .. api .. "/history?startHistoryId=1",
-				"GET https://www.googleapis.com/oauth2/v2/userinfo",
 			})
 			gated(r, access.messages == "organize", {
 				"POST " .. api .. "/messages/batchModify",

@@ -11,7 +11,7 @@ return {
 		local names = {}
 		for name in c do table.insert(names, name) end
 		table.sort(names)
-		assert(table.concat(names, ",") == "getAttachment,getLabel,getMessage,getMessages,getThread,listHistory,listLabels,listMailFolders,listMessages,listThreads", "read got " .. table.concat(names, ","))
+		assert(table.concat(names, ",") == "getAttachment,getLabel,getMessage,getMessages,getProfile,getThread,listHistory,listLabels,listMailFolders,listMessages,listThreads", "read got " .. table.concat(names, ","))
 		assert(not pcall(c.listMailFolders, "unexpected"))
 		local folders = c.listMailFolders()
 		assert(json.encode(folders) == "[]", "empty folders must remain a JSON array")

@@ -74,7 +74,7 @@
     {
       "name": "sending",
       "label": "Sending",
-      "description": "Send lets agents send new mail and replies from your address.",
+      "description": "Send lets agents send new mail, replies and forwards from your address.",
       "levels": [
         {
           "value": "none",
@@ -236,7 +236,7 @@
       }
     },
     {
-      "if": "{{ and (isDefined auth.oauth) (allows access.messages \"read\") }}",
+      "if": "{{ isDefined auth.oauth }}",
       "action": {
         "headers": {
           "remove": [
@@ -264,7 +264,7 @@
       }
     },
     {
-      "if": "{{ and (isDefined auth.composio) (allows access.messages \"read\") }}",
+      "if": "{{ isDefined auth.composio }}",
       "action": {
         "headers": {
           "remove": [

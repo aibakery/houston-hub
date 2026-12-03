@@ -32,7 +32,9 @@ return {
 		} do
 			local r, err = m.resolve(publisher, {}, nil, "composio", access)
 			assert(r and not err, tostring(err))
-			m.routes(r, "", access.messages ~= "none", {"GET " .. api .. "/profile", "GET " .. api .. "/messages?q=is%3Aunread"})
+			-- The mailbox's address is readable at every level; the mail itself only with Messages access.
+			m.routes(r, "", true, {"GET " .. api .. "/profile"})
+			m.routes(r, "", access.messages ~= "none", {"GET " .. api .. "/messages?q=is%3Aunread"})
 			m.routes(r, "", access.drafts ~= "none", {"POST " .. upload .. "/drafts?uploadType=multipart"})
 			m.routes(r, "", access.drafts == "manage", {"GET " .. api .. "/drafts", "GET " .. api .. "/drafts/d1", "PUT " .. upload .. "/drafts/d1?uploadType=multipart", "DELETE " .. api .. "/drafts/d1"})
 			m.routes(r, "", access.messages == "organize", {"POST " .. api .. "/messages/m1/modify", "POST " .. api .. "/labels"})
