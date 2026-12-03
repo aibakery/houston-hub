@@ -29,12 +29,16 @@ return {
 
 		-- The profile is a fixed set of fields. Any other property of the user is refused before
 		-- Graph is asked: the token is shared with Houston's other Microsoft connectors and may open
-		-- more than this connection was given, such as the mailbox settings.
+		-- more than this connection was given, such as the mailbox settings. Graph receives the
+		-- names that were checked, not the caller's text.
 		responses = {{body = '{"displayName":"Ana","jobTitle":"CFO"}'}}
-		assert(c.getProfile({select = "displayName, JobTitle"}).jobTitle == "CFO" and last().url == API .. "?$select=displayName%2C%20JobTitle", last().url)
+		assert(c.getProfile({select = "displayname  JOBTITLE,mail"}).jobTitle == "CFO" and last().url == API .. "?$select=displayName,jobTitle,mail", last().url)
 		local profiled = #requests
-		for _, select in {"mailboxSettings", "id,MailboxSettings", "mailboxSettings/automaticRepliesSetting", "*", "manager", {"mail", "mailboxSettings"}} :: {any} do
+		for _, select in {"mailboxSettings", "id,MailboxSettings", "mail mailboxSettings", "mailboxSettings/automaticRepliesSetting", "*", "manager", {"mail", "mailboxSettings"}} :: {any} do
 			fails({"getProfile returns only profile fields"}, c.getProfile, {select = select})
+		end
+		for _, select in {5, true, {"mail", 5}, "", ",", {}} :: {any} do
+			assert(not pcall(c.getProfile, {select = select}), "a select that names no field was accepted")
 		end
 		assert(#requests == profiled, "a field outside the profile reached Graph")
 

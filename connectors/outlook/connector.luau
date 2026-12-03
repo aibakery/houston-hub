@@ -326,16 +326,20 @@ local function requireDraft(operation: string, id: any, field: string)
 	drafts[id] = true
 end
 
+-- The field names a select asks for, lowercased, whether it is a string or an array of strings.
+local function selected(select: any): {string}
+	local names: {string} = {}
+	for _, field in (if type(select) == "table" then select else {select}) :: {any} do
+		for name in string.gmatch(if type(field) == "string" then string.lower(field) else "", "[^,%s]+") do table.insert(names, name) end
+	end
+	return names
+end
+
 -- A caller's select with one more field, which Houston reads itself. The name is matched whatever
 -- its case and spacing, so it is not sent twice.
 local function selecting(select: any, name: string): {any}
 	local fields: {any} = if type(select) == "table" then table.clone(select) else {select}
-	for _, field in fields do
-		for term in string.gmatch(if type(field) == "string" then string.lower(field) else "", "[^,%s]+") do
-			if term == string.lower(name) then return fields end
-		end
-	end
-	table.insert(fields, name)
+	if not table.find(selected(select), string.lower(name)) then table.insert(fields, name) end
 	return fields
 end
 
@@ -498,19 +502,18 @@ local function replySchema(forward: boolean, example: Options): Options
 	return {type = "object", properties = properties, required = if forward then {"id", "toRecipients"} else {"id"}, additionalProperties = false, examples = {example}}
 end
 
--- The profile is these fields and no other property of the user. Houston's Microsoft connectors
--- share one app, so this token may carry their permissions, and Graph would then add what they
--- open on the user, such as mailboxSettings, to a select that named it.
-local PROFILE = {id = true, displayname = true, givenname = true, surname = true, mail = true, userprincipalname = true,
-	jobtitle = true, officelocation = true, preferredlanguage = true, mobilephone = true, businessphones = true}
+-- The profile is the properties Graph returns for a user by default, and no other. Houston's
+-- Microsoft connectors share one app, so this token may carry their permissions, and Graph would
+-- then add what they open on the user, such as mailboxSettings, to a select that named it.
+local PROFILE_FIELDS = {"id", "displayName", "givenName", "surname", "mail", "userPrincipalName", "jobTitle", "officeLocation", "preferredLanguage", "mobilePhone", "businessPhones"}
+local PROFILE: {[string]: string} = {}
+for _, field in PROFILE_FIELDS do PROFILE[string.lower(field)] = field end
 
 help.functions.getProfile = {
-	description = [[The connected account: {id, displayName, mail, userPrincipalName}. select may name these and
-givenName, surname, jobTitle, officeLocation, preferredLanguage, mobilePhone and businessPhones; any
-other field is refused.]],
+	description = "The connected account: {id, displayName, mail, userPrincipalName}. select takes only profile fields: " .. table.concat(PROFILE_FIELDS, ", ") .. ".",
 	inputSchema = {
 		type = "object",
-		properties = {select = {type = {"string", "array"}, items = {type = "string"}, description = "Profile fields, comma-separated or as an array."}},
+		properties = {select = {type = SELECT.type, items = SELECT.items, description = "Profile fields, comma-separated or as an array."}},
 		additionalProperties = false,
 		examples = {{select = "displayName,mail"}},
 	},
@@ -518,10 +521,18 @@ other field is refused.]],
 }
 function exports.getProfile(input: any): Options
 	local args = options(input)
-	for _, field in (if type(args.select) == "table" then args.select else {args.select}) :: {any} do
-		for term in string.gmatch(if type(field) == "string" then string.lower(field) else "", "[^,%s]+") do
-			assert(PROFILE[term], "getProfile returns only profile fields: id, displayName, givenName, surname, mail, userPrincipalName, jobTitle, officeLocation, preferredLanguage, mobilePhone and businessPhones")
+	if args.select ~= nil then
+		for _, field in (if type(args.select) == "table" then args.select else {args.select}) :: {any} do
+			assert(type(field) == "string", "select must be a string or an array of strings")
 		end
+		-- Graph receives the names found here, not the caller's text.
+		local fields: {string} = {}
+		for _, name in selected(args.select) do
+			local field = PROFILE[name]
+			assert(field, "getProfile returns only profile fields: " .. table.concat(PROFILE_FIELDS, ", "))
+			table.insert(fields, field)
+		end
+		args.select = fields
 	end
 	return request("getProfile", "GET", "/me", args, {defaults = {select = "id,displayName,mail,userPrincipalName"}, query = {"$select"}})
 end
