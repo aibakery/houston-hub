@@ -498,12 +498,31 @@ local function replySchema(forward: boolean, example: Options): Options
 	return {type = "object", properties = properties, required = if forward then {"id", "toRecipients"} else {"id"}, additionalProperties = false, examples = {example}}
 end
 
+-- The profile is these fields and no other property of the user. Houston's Microsoft connectors
+-- share one app, so this token may carry their permissions, and Graph would then add what they
+-- open on the user, such as mailboxSettings, to a select that named it.
+local PROFILE = {id = true, displayname = true, givenname = true, surname = true, mail = true, userprincipalname = true,
+	jobtitle = true, officelocation = true, preferredlanguage = true, mobilephone = true, businessphones = true}
+
 help.functions.getProfile = {
-	description = "The connected account: {id, displayName, mail, userPrincipalName}.",
-	inputSchema = {type = "object", properties = {select = SELECT}, additionalProperties = false, examples = {{select = "displayName,mail"}}},
+	description = [[The connected account: {id, displayName, mail, userPrincipalName}. select may name these and
+givenName, surname, jobTitle, officeLocation, preferredLanguage, mobilePhone and businessPhones; any
+other field is refused.]],
+	inputSchema = {
+		type = "object",
+		properties = {select = {type = {"string", "array"}, items = {type = "string"}, description = "Profile fields, comma-separated or as an array."}},
+		additionalProperties = false,
+		examples = {{select = "displayName,mail"}},
+	},
 	annotations = READ,
 }
-function exports.getProfile(args: Options?): Options
+function exports.getProfile(input: any): Options
+	local args = options(input)
+	for _, field in (if type(args.select) == "table" then args.select else {args.select}) :: {any} do
+		for term in string.gmatch(if type(field) == "string" then string.lower(field) else "", "[^,%s]+") do
+			assert(PROFILE[term], "getProfile returns only profile fields: id, displayName, givenName, surname, mail, userPrincipalName, jobTitle, officeLocation, preferredLanguage, mobilePhone and businessPhones")
+		end
+	end
 	return request("getProfile", "GET", "/me", args, {defaults = {select = "id,displayName,mail,userPrincipalName"}, query = {"$select"}})
 end
 

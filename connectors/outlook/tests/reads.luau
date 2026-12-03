@@ -27,6 +27,17 @@ return {
 		assert(last().url == API .. "?$select=id%2CdisplayName%2Cmail%2CuserPrincipalName", last().url)
 		assert(c.folders.get({id = "inbox"}).unreadItemCount == 3 and last().url == API .. "/mailFolders/inbox", last().url)
 
+		-- The profile is a fixed set of fields. Any other property of the user is refused before
+		-- Graph is asked: the token is shared with Houston's other Microsoft connectors and may open
+		-- more than this connection was given, such as the mailbox settings.
+		responses = {{body = '{"displayName":"Ana","jobTitle":"CFO"}'}}
+		assert(c.getProfile({select = "displayName, JobTitle"}).jobTitle == "CFO" and last().url == API .. "?$select=displayName%2C%20JobTitle", last().url)
+		local profiled = #requests
+		for _, select in {"mailboxSettings", "id,MailboxSettings", "mailboxSettings/automaticRepliesSetting", "*", "manager", {"mail", "mailboxSettings"}} :: {any} do
+			fails({"getProfile returns only profile fields"}, c.getProfile, {select = select})
+		end
+		assert(#requests == profiled, "a field outside the profile reached Graph")
+
 		-- Lists default to text bodies and summary fields, and always carry a value array.
 		local nextLink = "https://graph.microsoft.com/v1.0/me/mailFolders('inbox')/messages?%24select=id&%24top=2&%24skip=2"
 		responses = {
