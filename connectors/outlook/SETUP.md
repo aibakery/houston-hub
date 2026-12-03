@@ -1,13 +1,26 @@
 # Connect your Microsoft account
 
-1. Choose **Access**:
-   - **Read** to let agents read without changing anything.
-   - **Draft** to also let agents prepare drafts, replies and forwards for you
-     to review and send from Outlook. Agents can also update or delete existing
-     drafts, but Houston refuses every send request on this level.
-   - **Write** to also let agents send, reply, forward and organize mail.
+1. Choose a level for each row of **Access**:
+   - **Messages**: **Read** lets agents search and read your mail, attachments
+     and folders. **Organize** also lets them mark messages read or unread,
+     flag, categorize and move them, and create folders.
+   - **Drafts**: **Create** lets agents write new drafts. You review and send
+     them yourself in Outlook. **Manage** also lets them read, edit and delete
+     your drafts.
+   - **Sending**: **Send** lets agents send new mail, replies and forwards from
+     your address.
+
+   Leave a row on **None** to turn it off. Outlook stores drafts as messages,
+   so Messages at Read can also show your drafts.
 2. Select **Continue with Microsoft**, sign in with your Outlook.com, work or
    school account, and select **Accept** on the permissions Microsoft lists.
+
+Microsoft has no permission limited to drafts or to organizing mail. For
+**Organize**, **Create** or **Manage**, its screen asks to read and write your
+mail; Houston then holds agents to the levels you chose. With only **Sending**
+turned on, Microsoft is asked for nothing about your mail but sending. Houston
+never deletes messages or moves them to Deleted Items or Junk Email, and it
+never sends a draft.
 
 Most work and school organizations require an administrator to approve mail
 access for new apps. If Microsoft shows **Need admin approval**, send the
@@ -19,9 +32,11 @@ connect other Microsoft services.
 
 ## Advanced: changing access and troubleshooting
 
-- To change the access level, edit the connection and connect with Microsoft
-  again. Microsoft asks only for permissions you have not granted yet, and keeps
-  earlier ones; Houston enforces the level you choose.
+- To change **Access**, edit the connection and connect with Microsoft again.
+  Microsoft asks only for permissions you have not granted yet, and keeps
+  earlier ones; Houston enforces the levels you choose.
+- Agents send from your account's own address. To reply to or forward a
+  message, they need Messages at Read or above.
 - To revoke every permission you granted Houston, remove Houston from
   [your Microsoft account's apps](https://account.live.com/consent/Manage) (personal
   accounts) or [My Apps](https://myapps.microsoft.com) (work or school accounts).

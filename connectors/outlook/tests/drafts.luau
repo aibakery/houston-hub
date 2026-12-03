@@ -1,6 +1,6 @@
 return {
 	scenario = {publisher = {client_id = "fixture-client", client_secret = "fixture-private-secret"}, config = {}, auth_method = "oauth", auth_config = {}},
-	access = {data = "draft"},
+	access = {messages = "read", drafts = "manage", sending = "none"},
 	configure = function()
 		requests, responses = {}, {}
 		fs = fixture.files()
@@ -43,15 +43,15 @@ return {
 		c.messages.createForward({id = "M1", toRecipients = {{emailAddress = {address = "bo@example.com"}}}})
 		assert(last().url == API .. "/messages/M1/createForward" and json.decode(last().body).toRecipients[1].emailAddress.address == "bo@example.com")
 
-		-- Changes apply only to drafts: Houston checks isDraft first.
+		-- Without Messages at Organize, changes apply only to drafts: Houston checks isDraft first,
+		-- once per run for a given draft.
 		responses = {{body = '{"isDraft":true}'}, {body = '{"id":"D1","subject":"Q3 v2"}'}}
 		assert(c.messages.update({id = "D1", subject = "Q3 v2"}).subject == "Q3 v2")
 		assert(requests[#requests - 1].method == "GET" and requests[#requests - 1].url == API .. "/messages/D1?$select=isDraft")
 		assert(last().method == "PATCH" and last().url == API .. "/messages/D1" and json.decode(last().body).subject == "Q3 v2" and json.decode(last().body).id == nil)
-		responses = {{body = '{"isDraft":true}'}, {status = 201, body = '{"id":"A1","name":"notes.txt"}'}}
+		responses = {{status = 201, body = '{"id":"A1","name":"notes.txt"}'}, {status = 204}}
 		assert(c.attachments.add({messageId = "D1", path = "notes.txt"}).id == "A1")
 		assert(last().url == API .. "/messages/D1/attachments" and json.decode(last().body).contentBytes == "aGVsbG8=")
-		responses = {{body = '{"isDraft":true}'}, {status = 204}}
 		assert(c.messages.delete({id = "D1"}).success and last().method == "DELETE" and last().url == API .. "/messages/D1")
 		for _, call in {
 			function() return c.messages.update({id = "M1", isRead = true}) end,
@@ -61,7 +61,7 @@ return {
 			responses = {{body = '{"isDraft":false}'}}
 			local before = #requests
 			local ok, err = pcall(call)
-			assert(not ok and string.find(tostring(err), "only drafts", 1, true), tostring(err))
+			assert(not ok and string.find(tostring(err), "applies only to drafts", 1, true), tostring(err))
 			assert(#requests == before + 1 and last().method == "GET", "a non-draft was changed")
 		end
 
