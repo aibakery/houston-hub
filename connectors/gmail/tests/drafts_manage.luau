@@ -20,17 +20,25 @@ return {
 		assert(long.message.body == "Long draft" and long.message.bodyTruncated == true and #requests == 1, "a body stored as an attachment falls back to the snippet, marked truncated, without Messages access")
 
 		local reply = {id = "d1", message = {id = "m1", threadId = "t9", payload = {headers = {
-			{name = "Subject", value = "Re: Plans"}, {name = "In-Reply-To", value = "<o1@example.com>"}, {name = "References", value = "<o0@example.com>\r\n <o1@example.com>"},
+			{name = "Subject", value = "Re: Plans\r\n  for Q3"}, {name = "In-Reply-To", value = "<o1@example.com>"}, {name = "References", value = "<o0@example.com>\r\n <o1@example.com>"},
 		}}}}
 		responses = {json.encode(reply), '{"id":"d1","message":{"id":"m2","threadId":"t9"}}'}
 		c.updateDraft({id = "d1", to = "ana@example.com", text = "Edited"})
 		assert(requests[2].method == "GET" and requests[2].url == "https://gmail.googleapis.com/gmail/v1/users/me/drafts/d1?format=metadata", requests[2].url)
 		local body = requests[3].body
 		assert(requests[3].method == "PUT" and string.find(body, '{"message":{"threadId":"t9"}}', 1, true), "an edited draft stays in its thread")
-		for _, line in {"Subject: Re: Plans\r\n", "In-Reply-To: <o1@example.com>\r\n", "References: <o0@example.com> <o1@example.com>\r\n"} do
+		for _, line in {"Subject: Re: Plans  for Q3\r\n", "In-Reply-To: <o1@example.com>\r\n", "References: <o0@example.com> <o1@example.com>\r\n"} do
 			assert(string.find(body, line, 1, true), "an edited draft keeps " .. line)
 		end
-		assert(#requests == 3 and #responses == 0)
-		assert(not pcall(c.updateDraft, {id = "d1", to = "ana@example.com"}) and #requests == 3, "an update without a body never reaches Google")
+		-- A new subject keeps the reply headers, as mail clients do; clients that group by subject may still split it.
+		responses = {json.encode(reply), '{"id":"d1","message":{"id":"m3","threadId":"t9"}}'}
+		c.updateDraft({id = "d1", to = "ana@example.com", subject = "Plans moved to Thursday", text = "Edited"})
+		body = requests[5].body
+		assert(string.find(body, '{"message":{"threadId":"t9"}}', 1, true), "a renamed draft stays in its thread")
+		for _, line in {"Subject: Plans moved to Thursday\r\n", "In-Reply-To: <o1@example.com>\r\n", "References: <o0@example.com> <o1@example.com>\r\n"} do
+			assert(string.find(body, line, 1, true), "a renamed draft keeps " .. line)
+		end
+		assert(#requests == 5 and #responses == 0)
+		assert(not pcall(c.updateDraft, {id = "d1", to = "ana@example.com"}) and #requests == 5, "an update without a body never reaches Google")
 	end,
 }
