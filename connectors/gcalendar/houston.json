@@ -24,6 +24,7 @@
     {
       "name": "data",
       "label": "Access",
+      "description": "Write lets agents create, change, move and cancel events and answer invitations. Google emails the people invited only when the agent asks for it.",
       "levels": [
         {
           "value": "read",
