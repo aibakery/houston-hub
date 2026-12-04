@@ -895,6 +895,31 @@ follows JMAP (`to={{email, name?}}`), Outlook follows Microsoft Graph
 `replyTo` and `inReplyTo`. Give a convenience without a provider equivalent a
 plain name, and never reuse a provider name for something else.
 
+### Using MCP as a backend
+
+Prefer a provider's standard API (HTTP or another supported protocol) when it
+offers the required capabilities. When MCP is the available backend, treat it as
+an implementation detail of an ordinary connector. Expose stable domain functions
+such as Bump's `listFriends`, `getProfile` and `getLiveStatus`, with documented
+arguments, result fields, pagination and effects. Do not make callers discover
+tools and pass provider tool names to a generic `callTool` function.
+
+Establish the mapping from the provider's official documentation or authenticated
+tool schemas during development. Pin that mapping in the bundle and validate
+inputs before calling the provider. Keep initialization, capability negotiation,
+sessions and protocol envelopes in a private transport helper; initialization and
+`help()` must still work without network requests. Do not add Discover/Execute
+access modes merely because the backend uses MCP. Declare access choices only
+when they represent meaningful service permissions that the connector enforces.
+
+Return ordinary domain data: unwrap structured results or documented JSON text
+responses, preserve identifiers, nulls and pagination, and translate tool-reported
+failures into normal operation errors. Describe the service's benefit in its
+manifest, README summary and agent help (for example, user and friend location
+information), rather than advertising the transport. Test domain arguments and
+results as well as authentication and protocol behavior. See the
+[Bump connector](connectors/bump/connector.luau) for an example.
+
 ## Documentation and recommended manifest layout
 
 Treat the overview, setup instructions and config form as one guided experience.

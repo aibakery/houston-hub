@@ -57,13 +57,13 @@ return {
                 return response(202, "")
             end
             if mode == "ambiguous_call" then
-                assert(message.method == "tools/call" and message.params.name == "fixture_change")
+                assert(message.method == "tools/call" and message.params.name == "bump_friends_friend_info")
                 called += 1
                 return response(200, ": connection dropped after accepting tool call\n\n", {["content-type"] = {"text/event-stream"}})
             end
-            assert(message.method == "tools/list" and message.id == 2)
+            assert(message.method == "tools/call" and message.params.name == "bump_friends_friends" and message.id == 2)
             listed += 1
-            local result = {tools = json.decode("[]"), nextCursor = "next-page"}
+            local result = {content = json.decode("[]"), structuredContent = {friends = json.decode("[]"), returned_count = 0, total_friend_count = 0}}
             local payload = encoded(message.id, result)
             if mode == "http_error" then return response(503, "unavailable") end
             if mode == "wrong_id" then return response(200, encoded(999, result)) end
@@ -102,8 +102,8 @@ return {
         end
         for _, variant in {"json", "sse", "split", "initialize_sse", "cleanup_failed"} do
             mode = variant
-            local result = exports.listTools({cursor = "previous-page"})
-            assert(#result.tools == 0 and json.encode(result.tools) == "[]" and result.nextCursor == "next-page")
+            local result = exports.listFriends({limit = 25})
+            assert(#result.friends == 0 and json.encode(result.friends) == "[]" and result.returned_count == 0)
             assert(initialized == listed and deleted == listed, "Every operation needs its own initialized and closed session")
             closed()
         end
@@ -111,7 +111,7 @@ return {
         for _, variant in {"version", "no_tools", "http_error", "wrong_id", "rpc_error", "bad_envelope", "content_type", "malformed", "dropped", "too_many", "too_large"} do
             mode = variant
             local before = listed
-            local ok, err = pcall(function() return exports.listTools() end)
+            local ok, err = pcall(function() return exports.listFriends() end)
             assert(not ok, "Invalid transport response must fail: " .. variant)
             if variant == "rpc_error" then assert(string.find(tostring(err), "-32602", 1, true)) end
             assert(listed - before == (if variant == "version" or variant == "no_tools" then 0 else 1), "Failed MCP requests must not be replayed")
@@ -119,13 +119,13 @@ return {
             closed()
         end
         mode = "ambiguous_call"
-        local accepted = pcall(function() return exports.callTool("fixture_change", {}) end)
+        local accepted = pcall(function() return exports.getProfile() end)
         assert(not accepted and called == 1, "A tool call with an unknown outcome must fail without replay")
         assert(initialized == deleted)
         closed()
         mode = "stateless"
         local before = deleted
-        assert(#exports.listTools().tools == 0)
+        assert(#exports.listFriends().friends == 0)
         assert(deleted == before, "Servers without sessions must not receive DELETE")
         closed()
     end,

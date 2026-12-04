@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "Bump",
-  "description": "Let your AI use the Bump tools available to your account.",
+  "description": "Give your AI access to your and your friends' location information in Bump.",
   "files": ["connector.luau"],
   "icon": "icon.png",
   "publisher": {
