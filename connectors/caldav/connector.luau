@@ -2398,7 +2398,8 @@ if CALENDAR_WRITES then
 				fail("calendars.delete", reply, false)
 			end
 			local default = if found[1] then hrefs(found[1].props["schedule-default-calendar-URL"])[1] else nil
-			local defaultHref = if default then absolute("calendars.delete", default :: string, account.inbox :: string) else nil
+			-- Resolved against the home, so on iCloud a default named on the generic host maps to the partition host.
+			local defaultHref = if default then absolute("calendars.delete", default :: string, account.home) else nil
 			if defaultHref and (defaultHref == calendar.href or defaultHref .. "/" == calendar.href) then
 				error("this is the account's default calendar, where invitations arrive; it cannot be deleted")
 			end
