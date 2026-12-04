@@ -58,7 +58,7 @@
         },
         "password": {
           "label": "App-specific password",
-          "description": "Create one at [account.apple.com](https://account.apple.com) under **Sign-In and Security**, **App-Specific Passwords**. It looks like `abcd-efgh-ijkl-mnop`.",
+          "description": "Create one at [account.apple.com](https://account.apple.com) under **Sign-In and Security**, **App-Specific Passwords**, named for example “Houston”. It looks like `abcd-efgh-ijkl-mnop`.",
           "order": 2,
           "required": true,
           "type": "secret"
@@ -74,7 +74,6 @@
       "match": {
         "protocol": "http",
         "host": [
-          "caldav.icloud.com",
           "*.icloud.com"
         ],
         "method": [
@@ -83,6 +82,9 @@
         ],
         "path": [
           "/{dsid}/calendars/{calendar}/{object}"
+        ],
+        "colon_path_parameters": [
+          "object"
         ]
       },
       "action": {
@@ -97,7 +99,6 @@
       "match": {
         "protocol": "http",
         "host": [
-          "caldav.icloud.com",
           "*.icloud.com"
         ],
         "method": [
@@ -140,7 +141,6 @@
       "match": {
         "protocol": "http",
         "host": [
-          "caldav.icloud.com",
           "*.icloud.com"
         ],
         "method": [
@@ -161,7 +161,6 @@
       "match": {
         "protocol": "http",
         "host": [
-          "caldav.icloud.com",
           "*.icloud.com"
         ],
         "method": [
@@ -172,6 +171,9 @@
         "path": [
           "/{dsid}/calendars/{calendar}/",
           "/{dsid}/calendars/{calendar}/{object}"
+        ],
+        "colon_path_parameters": [
+          "object"
         ]
       },
       "action": {

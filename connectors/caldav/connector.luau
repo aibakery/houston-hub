@@ -1256,7 +1256,8 @@ local function discover(operation: string): Account
 		if string.match(string.lower(item), "^mailto:") then table.insert(addresses, address(item)) end
 	end
 	local inboxHref = hrefs(props["schedule-inbox-URL"])[1]
-	local inbox = if inboxHref then absolute(operation, inboxHref, principalHref) else nil
+	-- Like calendars, resolved against the home, so on iCloud it lands on the partition host.
+	local inbox = if inboxHref then absolute(operation, inboxHref, home) else nil
 	local _, entries = davReply(operation, await(dav("PROPFIND", home, "1", CALENDARS)))
 	local calendars: {Calendar} = {}
 	for _, entry in entries do

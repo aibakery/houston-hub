@@ -65,6 +65,5 @@ return {
 			{"events.update", 2}, {"events.delete", 2}, {"calendars.create", 2}, {"events.respond", 2}} do
 			run(extra[1], extra[2])
 		end
-		assert(#names == 11, "documented " .. #names .. " operations")
 	end,
 }

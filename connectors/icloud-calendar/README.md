@@ -3,8 +3,7 @@ description: Let your AI check your schedule and plan events in your iCloud cale
 ---
 # iCloud Calendar
 
-Let your AI see the calendars you keep in iCloud, the ones the Calendar app on
-your iPhone and Mac shows, and help plan your time.
+Let your AI see the calendars you keep in iCloud and help plan your time.
 
 - Review events across your calendars, including recurring ones and calendars
   others share with you, and find free time.
@@ -16,4 +15,5 @@ your iPhone and Mac shows, and help plan your time.
 
 Reminders and subscribed calendars are not included.
 
-iCloud is a trademark of Apple Inc., registered in the U.S. and other countries.
+iCloud is a trademark of Apple Inc., registered in the U.S. and other countries
+and regions.

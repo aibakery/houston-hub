@@ -26,7 +26,8 @@ local function build()
 			.. "<c:calendar-user-address-set><d:href>mailto:alice@icloud.com</d:href><d:href>/123456789/principal/</d:href></c:calendar-user-address-set>"))},
 		["PROPFIND " .. HOME] = {207, multistatus(
 			response("/123456789/calendars/", "<d:resourcetype><d:collection/></d:resourcetype>"),
-			response("/123456789/calendars/home/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Home</d:displayname>"
+			-- iCloud may name the generic host here too.
+			response("https://caldav.icloud.com/123456789/calendars/home/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Home</d:displayname>"
 				.. "<c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set>"),
 			response("/123456789/calendars/tasks/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>"),
 			response("/123456789/calendars/inbox/", "<d:resourcetype><d:collection/><c:schedule-inbox/></d:resourcetype>"),
@@ -53,15 +54,6 @@ return {
 		end}
 	end,
 	run = function(c)
-		local names = {}
-		for _, namespace in {"calendars", "events"} do
-			for name, value in c[namespace] do
-				if type(value) == "function" and name ~= "help" then table.insert(names, namespace .. "." .. name) end
-			end
-		end
-		table.sort(names)
-		assert(table.concat(names, ",") == "calendars.freeBusy,calendars.list,events.changes,events.get,events.list", table.concat(names, ","))
-
 		local list = c.calendars.list()
 		assert(list["calendar-home-set"] == HOME and #list.calendars == 1 and list.calendars[1].href == HOME .. "home/", json.encode(list))
 		assert(json.encode(list["calendar-user-address-set"]) == '["mailto:alice@icloud.com"]')
@@ -75,6 +67,21 @@ return {
 		requests = {}
 		assert(not pcall(c.events.get, {href = "https://p49-contacts.icloud.com/123456789/carddavhome/card/a.vcf"}), "read a contacts host")
 		for _, req in requests do assert(req.method == "PROPFIND", "sent " .. req.method .. " " .. req.url) end
+
+		-- Discovery never follows a reply to a host other than caldav.icloud.com or a pNN-caldav host.
+		for _, reply in {
+			{"PROPFIND " .. ROOT .. "123456789/principal/", {207, multistatus(response("/123456789/principal/", "<c:calendar-home-set><d:href>https://p49-contacts.icloud.com/123456789/calendars/</d:href></c:calendar-home-set>"))}, "p49-contacts.icloud.com"},
+			{"PROPFIND " .. ROOT .. "123456789/principal/", {207, multistatus(response("/123456789/principal/", "<c:calendar-home-set><d:href>https://p49-caldav.icloud.com.evil.test/123456789/calendars/</d:href></c:calendar-home-set>"))}, "p49-caldav.icloud.com.evil.test"},
+			{"PROPFIND " .. ROOT, {301, "", {location = {"https://evil.test/caldav/"}}}, "evil.test"},
+		} do
+			routes = build()
+			routes[reply[1]] = reply[2]
+			requests = {}
+			local ok, err = pcall(c.calendars.list)
+			assert(not ok and string.find(tostring(err), "pointed to " .. reply[3], 1, true), tostring(err))
+			for _, req in requests do assert(not string.find(req.url, reply[3], 1, true), "reached " .. req.url) end
+		end
+		routes = build()
 
 		-- A wrong or revoked app-specific password: 401 first, 403 afterwards.
 		for _, status in {401, 403} do

@@ -1,5 +1,6 @@
--- The app-specific password reaches only iCloud's calendar paths: never contacts, mail, account
--- setup, scheduling POSTs or property changes, and writes follow each access row.
+-- The app-specific password reaches only CalDAV paths on iCloud hosts (/, /<id>/principal/ and /<id>/calendars/…;
+-- the proxy cannot name only the pNN-caldav hosts, so reach() in Luau keeps to them), never POSTs or
+-- property changes, and writes follow each access row.
 return {
 	contract = function(m)
 		local password = {username = "alice@icloud.com", password = "abcd-efgh-ijkl-mnop"}
@@ -66,6 +67,8 @@ return {
 				{"GET", "https://setup.icloud.com/setup/ws/1/accountLogin"},
 				{"GET", "https://p49-caldav.icloud.com/123456789/dropbox/attachment"},
 				{"PROPFIND", "https://icloud.com/123456789/calendars/"},
+				{"PROPFIND", "https://xicloud.com/123456789/calendars/"},
+				{"PROPFIND", "https://caldav.icloud.com/123456789/carddavhome/"},
 				{"PROPFIND", "https://caldav.icloud.com.attacker.test/123456789/calendars/"},
 				{"PROPFIND", "https://p49-caldav.icloud.com:8443/123456789/calendars/"},
 				{"GET", "http://p49-caldav.icloud.com/123456789/calendars/home/"},

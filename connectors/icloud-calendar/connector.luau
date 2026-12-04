@@ -7,7 +7,7 @@ local SERVICE = "iCloud"
 local ABOUT = "CalDAV (RFC 4791) for the connected Apple Account's iCloud calendars."
 -- A calendar's href in help examples.
 local EXAMPLE = "https://p01-caldav.icloud.com/123456789/calendars/home/"
-local SIGN_IN = "Create a new app-specific password at account.apple.com (Sign-In and Security, App-Specific Passwords) and update this connection: changing the Apple Account password revokes them all."
+local SIGN_IN = "Check that the username is the Apple Account email, not an alias, or create a new app-specific password at account.apple.com (Sign-In and Security, App-Specific Passwords) and update this connection: changing the Apple Account password revokes them all."
 local STARTS: {string} = {"https://caldav.icloud.com/"}
 
 local function partition(host: string): boolean
@@ -1255,7 +1255,8 @@ local function discover(operation: string): Account
 		if string.match(string.lower(item), "^mailto:") then table.insert(addresses, address(item)) end
 	end
 	local inboxHref = hrefs(props["schedule-inbox-URL"])[1]
-	local inbox = if inboxHref then absolute(operation, inboxHref, principalHref) else nil
+	-- Like calendars, resolved against the home, so on iCloud it lands on the partition host.
+	local inbox = if inboxHref then absolute(operation, inboxHref, home) else nil
 	local _, entries = davReply(operation, await(dav("PROPFIND", home, "1", CALENDARS)))
 	local calendars: {Calendar} = {}
 	for _, entry in entries do
