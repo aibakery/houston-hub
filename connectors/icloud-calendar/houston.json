@@ -1,0 +1,185 @@
+{
+  "connection_label": [
+    {
+      "value": "{{auth.app_password.username}}"
+    }
+  ],
+  "schema_version": 2,
+  "name": "iCloud Calendar",
+  "connections": "personal-only",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "access": [
+    {
+      "name": "events",
+      "label": "Events",
+      "description": "Write lets your AI create, change and delete events and answer invitations. When an event has attendees, iCloud emails them unless your AI asks for no invitations.",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    },
+    {
+      "name": "calendars",
+      "label": "Calendars",
+      "description": "Write lets your AI create calendars and delete them with all their events.",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    }
+  ],
+  "auth": {
+    "app_password": {
+      "config": {
+        "username": {
+          "label": "Apple Account email",
+          "max_length": 256,
+          "order": 1,
+          "placeholder": "name@icloud.com",
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "label": "App-specific password",
+          "description": "Create one at [account.apple.com](https://account.apple.com) under **Sign-In and Security**, **App-Specific Passwords**. It looks like `abcd-efgh-ijkl-mnop`.",
+          "order": 2,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "App-specific password",
+      "type": "manual"
+    }
+  },
+  "proxy": [
+    {
+      "if": "{{ allows access.events \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "caldav.icloud.com",
+          "*.icloud.com"
+        ],
+        "method": [
+          "PUT",
+          "DELETE"
+        ],
+        "path": [
+          "/{dsid}/calendars/{calendar}/{object}"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.app_password.username}}",
+          "password": "{{auth.app_password.password}}"
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.calendars \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "caldav.icloud.com",
+          "*.icloud.com"
+        ],
+        "method": [
+          "MKCALENDAR",
+          "DELETE"
+        ],
+        "path": [
+          "/{dsid}/calendars/{calendar}/"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.app_password.username}}",
+          "password": "{{auth.app_password.password}}"
+        }
+      }
+    },
+    {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "caldav.icloud.com"
+        ],
+        "method": [
+          "PROPFIND"
+        ],
+        "path": [
+          "/",
+          "/{dsid}/principal/"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.app_password.username}}",
+          "password": "{{auth.app_password.password}}"
+        }
+      }
+    },
+    {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "caldav.icloud.com",
+          "*.icloud.com"
+        ],
+        "method": [
+          "PROPFIND"
+        ],
+        "path": [
+          "/{dsid}/calendars/"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.app_password.username}}",
+          "password": "{{auth.app_password.password}}"
+        }
+      }
+    },
+    {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "caldav.icloud.com",
+          "*.icloud.com"
+        ],
+        "method": [
+          "GET",
+          "PROPFIND",
+          "REPORT"
+        ],
+        "path": [
+          "/{dsid}/calendars/{calendar}/",
+          "/{dsid}/calendars/{calendar}/{object}"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.app_password.username}}",
+          "password": "{{auth.app_password.password}}"
+        }
+      }
+    }
+  ]
+}
