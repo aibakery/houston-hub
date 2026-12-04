@@ -163,3 +163,36 @@ func TestCustomMethodAndColonDeclarations(t *testing.T) {
 		}
 	}
 }
+
+func TestWebDAVMethodsFollowTheirRules(t *testing.T) {
+	m := parseRules(t, `[
+{"match":{"protocol":"http","host":["dav.example.com"],"method":["GET","PROPFIND","REPORT"],"path":["/calendars/*"]},"action":{}},
+{"match":{"protocol":"http","host":["dav.example.com"],"method":["MKCALENDAR"],"path":["/calendars/{calendar}/"]},"action":{}},
+{"match":{"protocol":"http","host":["dav.example.com"],"path":["/files/*"]},"action":{}}
+]`)
+	for _, c := range []struct {
+		method, path string
+		allowed      bool
+	}{
+		{"PROPFIND", "/calendars/home/", true},
+		{"REPORT", "/calendars/home/work/", true},
+		{"MKCALENDAR", "/calendars/work/", true},
+		{"MKCALENDAR", "/calendars/work/event.ics", false},
+		{"REPORT", "/contacts/", false},
+		{"PUT", "/calendars/home/work/event.ics", false},
+		{"PROPPATCH", "/calendars/home/", false},
+		{"propfind", "/calendars/home/", false},
+		// A rule without a method filter takes only the classic methods.
+		{"GET", "/files/a", true},
+		{"PROPFIND", "/files/a", false},
+		{"MKCALENDAR", "/files/a/", false},
+	} {
+		_, err := m.Proxy.HTTPRecipe(c.method, "https://dav.example.com"+c.path, nil)
+		if (err == nil) != c.allowed {
+			t.Errorf("%s %s: allowed %v, want %v (%v)", c.method, c.path, err == nil, c.allowed, err)
+		}
+	}
+	if _, err := Parse([]byte(ruleManifest(`[{"match":{"protocol":"http","host":["dav.example.com"],"method":["PROPPATCH"]},"action":{}}]`))); err == nil {
+		t.Error("accepted a rule for PROPPATCH")
+	}
+}

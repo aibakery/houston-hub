@@ -1244,7 +1244,10 @@
               "PUT",
               "PATCH",
               "DELETE",
-              "OPTIONS"
+              "OPTIONS",
+              "PROPFIND",
+              "REPORT",
+              "MKCALENDAR"
             ],
             "type": "string"
           },

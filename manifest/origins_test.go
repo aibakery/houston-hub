@@ -72,7 +72,7 @@ func TestRulesConditionsAndSnapshot(t *testing.T) {
 			if caller.Get("Authorization") != "caller" {
 				t.Fatal("modified original headers")
 			}
-			for method := range methods {
+			for _, method := range httpMethods {
 				recipe, err = rules.HTTPRecipe(method, "https://"+host+"/signed/a", caller)
 				if err != nil {
 					t.Fatal(err)
