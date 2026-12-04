@@ -270,6 +270,11 @@ return {
 		writeStatus = 204
 		refused(function() c.calendars.delete({href = WORK}) end, "default calendar")
 		assert(c.calendars.delete({href = SHARED}).success and writes[#writes].method == "DELETE" and writes[#writes].url == SHARED)
+		-- An inbox that will not name the default calendar keeps every calendar.
+		local inbox = routes["PROPFIND " .. HOME .. "inbox/"]
+		routes["PROPFIND " .. HOME .. "inbox/"] = {404, ""}
+		refused(function() c.calendars.delete({href = SHARED}) end, "would not say which calendar is the default")
+		routes["PROPFIND " .. HOME .. "inbox/"] = inbox
 		refused(function() c.calendars.delete({href = HOME}) end, "not one of the account's event calendars")
 
 		-- A refused write reports why and is not retryable.

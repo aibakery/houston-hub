@@ -14,4 +14,5 @@ offers CalDAV.
 - With **Calendars** set to **Write**: create calendars, and delete them with
   all their events.
 
-For Google, use the Google Calendar connector.
+For iCloud, use the iCloud Calendar connector; for Google, the Google Calendar
+connector.
