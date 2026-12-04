@@ -1059,7 +1059,16 @@ end
 
 -- Expands a resource into the instances overlapping [from, to) in UTC. Dates and floating times
 -- use the default zone. Cancelled occurrences stay, with their STATUS.
-local function instances(item: Resource, from: number, to: number, default: Zone, addresses: {string}, base: Options, out: {Instance})
+-- The UTC instant (or day, for dates) a RECURRENCE-ID or EXDATE names, as a comparable key.
+local function occurrenceKey(p: Prop, timezones_: {[string]: Component}, zone: Zone): string?
+	local t = timeOf(p, timezones_, zone)
+	if t == nil then return nil end
+	return if (t :: Time).date then "D" .. math.floor((t :: Time).wall / DAY) else tostring(instantOf(t :: Time))
+end
+
+-- At most cap instances: reaching it raises "instance limit", or, when first is set, "first found" to
+-- stop at the first occurrence (expand=false needs only to know that one overlaps).
+local function instances(item: Resource, from: number, to: number, default: Zone, addresses: {string}, base: Options, out: {Instance}, cap: number, first: boolean?)
 	local function emit(comp: Component, startProp: Prop, startTime: Time, startWall: number, endValue: any, finish: number, recurrence: any?)
 		local start = if startTime.date then toUtc(startWall, default) elseif startTime.utc then startWall else toUtc(startWall, startTime.zone)
 		if finish > from and start < to or (finish == start and start >= from and start < to) then
@@ -1070,7 +1079,7 @@ local function instances(item: Resource, from: number, to: number, default: Zone
 			object.partstat = partstat(comp, addresses)
 			for key, value in base do object[key] = value end
 			table.insert(out, {item = object, start = start, finish = finish})
-			if #out > MAX_INSTANCES then error("instance limit") end
+			if #out >= cap then error(if first then "first found" else "instance limit") end
 		end
 	end
 	-- One component's own start and end, in UTC, with its DTEND as written.
@@ -1094,103 +1103,106 @@ local function instances(item: Resource, from: number, to: number, default: Zone
 		end
 		emit(comp, startProp :: Prop, st, st.wall, nil, finish, recurrence)
 	end
-	for _, override in item.overrides do single(override) end
-	local master = item.master
-	if master == nil then return end
-	local startProp = prop(master :: Component, "DTSTART")
-	local rrule = prop(master :: Component, "RRULE")
-	local hasDates = false
-	for _, p in (master :: Component).props do if p.name == "RDATE" then hasDates = true end end
-	if startProp == nil or (rrule == nil and not hasDates) then
-		single(master :: Component)
-		return
-	end
-	local st = timeOf(startProp :: Prop, item.timezones, default)
-	if st == nil then return end
-	local startTime = st :: Time
-	local zone = if startTime.date then default else startTime.zone
-	-- The series' length: DTEND keeps an exact duration, DURATION's days and weeks are nominal.
-	local exact, nominalDays, nominalSeconds = 0, 0, 0
-	local endProp, durationProp = prop(master :: Component, "DTEND"), prop(master :: Component, "DURATION")
-	local endTime: Time? = if endProp then timeOf(endProp :: Prop, item.timezones, default) else nil
-	if endTime then
-		if startTime.date then nominalDays = math.floor(((endTime :: Time).wall - startTime.wall) / DAY)
-		else exact = instantOf(endTime :: Time) - instantOf(startTime) end
-	elseif durationProp then
-		nominalDays, nominalSeconds = duration((durationProp :: Prop).value)
-	elseif startTime.date then
-		nominalDays = 1
-	end
-	local span = exact + nominalSeconds + (nominalDays + 2) * DAY
-	-- Wall-time window, widened for the zone's offset and the event's length.
-	local fromWall, toWall = from - span - DAY, to + DAY
-	local starts: {number} = {}
-	-- A rule in another calendar scale (RSCALE, RFC 7529) keeps only its first occurrence.
-	if rrule and not string.find(string.upper((rrule :: Prop).value), "RSCALE=", 1, true) then
-		local utcOf = function(wall: number): number return if startTime.utc or startTime.date then wall else toUtc(wall, zone) end
-		starts = expandRule((rrule :: Prop).value, startTime.wall, fromWall, toWall, math.huge, utcOf)
-	else
-		table.insert(starts, startTime.wall)
-	end
-	local excluded: {[string]: boolean} = {}
-	for _, p in (master :: Component).props do
-		if p.name == "RDATE" or p.name == "EXDATE" then
-			for _, raw in values(p) do
-				local wall, date, offset = parseWhen(string.match(raw, "^[^/]+") or raw)
-				if wall then
-					local key: string
-					local at = wall :: number
-					if date then
-						key = "D" .. math.floor(at / DAY)
+	-- The series first, so its earliest occurrence is the first found; then the changed occurrences.
+	local function series()
+		local master = item.master
+		if master == nil then return end
+		local startProp = prop(master :: Component, "DTSTART")
+		local rrule = prop(master :: Component, "RRULE")
+		local hasDates = false
+		for _, p in (master :: Component).props do if p.name == "RDATE" then hasDates = true end end
+		if startProp == nil or (rrule == nil and not hasDates) then
+			single(master :: Component)
+			return
+		end
+		local st = timeOf(startProp :: Prop, item.timezones, default)
+		if st == nil then return end
+		local startTime = st :: Time
+		local zone = if startTime.date then default else startTime.zone
+		-- The series' length: DTEND keeps an exact duration, DURATION's days and weeks are nominal.
+		local exact, nominalDays, nominalSeconds = 0, 0, 0
+		local endProp, durationProp = prop(master :: Component, "DTEND"), prop(master :: Component, "DURATION")
+		local endTime: Time? = if endProp then timeOf(endProp :: Prop, item.timezones, default) else nil
+		if endTime then
+			if startTime.date then nominalDays = math.floor(((endTime :: Time).wall - startTime.wall) / DAY)
+			else exact = instantOf(endTime :: Time) - instantOf(startTime) end
+		elseif durationProp then
+			nominalDays, nominalSeconds = duration((durationProp :: Prop).value)
+		elseif startTime.date then
+			nominalDays = 1
+		end
+		local span = exact + nominalSeconds + (nominalDays + 2) * DAY
+		-- Wall-time window, widened for the zone's offset and the event's length.
+		local fromWall, toWall = from - span - DAY, to + DAY
+		local starts: {number} = {}
+		-- A rule in another calendar scale (RSCALE, RFC 7529) keeps only its first occurrence.
+		if rrule and not string.find(string.upper((rrule :: Prop).value), "RSCALE=", 1, true) then
+			local utcOf = function(wall: number): number return if startTime.utc or startTime.date then wall else toUtc(wall, zone) end
+			starts = expandRule((rrule :: Prop).value, startTime.wall, fromWall, toWall, math.huge, utcOf)
+		else
+			table.insert(starts, startTime.wall)
+		end
+		local excluded: {[string]: boolean} = {}
+		for _, p in (master :: Component).props do
+			if p.name == "RDATE" or p.name == "EXDATE" then
+				for _, raw in values(p) do
+					local wall, date, offset = parseWhen(string.match(raw, "^[^/]+") or raw)
+					if wall then
+						local key: string
+						local at = wall :: number
+						if date then
+							key = "D" .. math.floor(at / DAY)
+						else
+							local instant = if offset ~= nil then at - offset else toUtc(at, zoneOf(p.params.tzid, item.timezones, zone))
+							at = if startTime.date then instant else fromUtc(instant, zone)
+							key = tostring(instant)
+						end
+						if p.name == "EXDATE" then
+							excluded[key] = true
+						elseif at >= fromWall and at < toWall then
+							table.insert(starts, at)
+						end
+					end
+				end
+			end
+		end
+		local replaced: {[string]: boolean} = {}
+		for _, override in item.overrides do
+			local id = prop(override, "RECURRENCE-ID")
+			local key = if id then occurrenceKey(id :: Prop, item.timezones, zone) else nil
+			if key then replaced[key :: string] = true end
+		end
+		table.sort(starts)
+		local last: number? = nil
+		for _, wall in starts do
+			if wall ~= last then
+				last = wall
+				local instant = if startTime.date then nil else (if startTime.utc then wall else toUtc(wall, zone))
+				local key = if instant then tostring(instant) else "D" .. math.floor(wall / DAY)
+				local day = "D" .. math.floor(wall / DAY)
+				if not excluded[key] and not (excluded[day] == true) and not replaced[key] then
+					local finish: number
+					local endValue: any = nil
+					if startTime.date then
+						finish = toUtc(wall + nominalDays * DAY, default) + nominalSeconds
+						if endTime then endValue = isoDate(math.floor(wall / DAY) + nominalDays) end
+					elseif exact ~= 0 or endTime then
+						finish = (instant :: number) + exact
+						if endTime then
+							local et = endTime :: Time
+							endValue = timeJson(et, if et.utc then finish else fromUtc(finish, et.zone), (endProp :: Prop).params.tzid)
+						end
 					else
-						local instant = if offset ~= nil then at - offset else toUtc(at, zoneOf(p.params.tzid, item.timezones, zone))
-						at = if startTime.date then instant else fromUtc(instant, zone)
-						key = tostring(instant)
+						finish = toUtc(wall + nominalDays * DAY, zone) + nominalSeconds
 					end
-					if p.name == "EXDATE" then
-						excluded[key] = true
-						if not date then excluded["D" .. math.floor(at / DAY)] = excluded["D" .. math.floor(at / DAY)] or false end
-					elseif at >= fromWall and at < toWall then
-						table.insert(starts, at)
-					end
+					local recurrence = timeJson(startTime, wall, (startProp :: Prop).params.tzid)
+					emit(master :: Component, startProp :: Prop, startTime, wall, endValue, finish, recurrence)
 				end
 			end
 		end
 	end
-	local replaced: {[string]: boolean} = {}
-	for _, override in item.overrides do
-		local id = prop(override, "RECURRENCE-ID")
-		local t = if id then timeOf(id :: Prop, item.timezones, zone) else nil
-		if t then replaced[if (t :: Time).date then "D" .. math.floor((t :: Time).wall / DAY) else tostring(instantOf(t :: Time))] = true end
-	end
-	table.sort(starts)
-	local last: number? = nil
-	for _, wall in starts do
-		if wall ~= last then
-			last = wall
-			local instant = if startTime.date then nil else (if startTime.utc then wall else toUtc(wall, zone))
-			local key = if instant then tostring(instant) else "D" .. math.floor(wall / DAY)
-			local day = "D" .. math.floor(wall / DAY)
-			if not excluded[key] and not (excluded[day] == true) and not replaced[key] then
-				local finish: number
-				local endValue: any = nil
-				if startTime.date then
-					finish = toUtc(wall + nominalDays * DAY, default) + nominalSeconds
-					if endTime then endValue = isoDate(math.floor(wall / DAY) + nominalDays) end
-				elseif exact ~= 0 or endTime then
-					finish = (instant :: number) + exact
-					if endTime then
-						local et = endTime :: Time
-						endValue = timeJson(et, if et.utc then finish else fromUtc(finish, et.zone), (endProp :: Prop).params.tzid)
-					end
-				else
-					finish = toUtc(wall + nominalDays * DAY, zone) + nominalSeconds
-				end
-				local recurrence = timeJson(startTime, wall, (startProp :: Prop).params.tzid)
-				emit(master :: Component, startProp :: Prop, startTime, wall, endValue, finish, recurrence)
-			end
-		end
-	end
+	series()
+	for _, override in item.overrides do single(override) end
 end
 
 -- Discovery (RFC 6764, RFC 5397, RFC 4791 §6.2): the principal, its calendar home, then the home's
@@ -1200,7 +1212,9 @@ local PRINCIPAL = [[<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="D
 local HOME = [[<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-home-set/><C:calendar-user-address-set/><C:schedule-inbox-URL/></D:prop></D:propfind>]]
 local CALENDARS = [[<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><C:calendar-description/><C:supported-calendar-component-set/><CS:getctag/><D:sync-token/><A:calendar-color/><A:calendar-order/><D:current-user-privilege-set/><C:calendar-timezone/><C:calendar-timezone-id/></D:prop></D:propfind>]]
 
+-- A WebDAV address that names no principal is a fallback, used only when no other address names one.
 local function principal(operation: string): string
+	local fallback: string? = nil
 	for index, start in STARTS do
 		local target = start
 		for hop = 0, 3 do
@@ -1215,7 +1229,9 @@ local function principal(operation: string): string
 			elseif status == 207 then
 				local _, found = davReply(operation, response)
 				local href = if found[1] then hrefs(found[1].props["current-user-principal"])[1] else nil
-				return absolute(operation, href or target, target)
+				if href then return absolute(operation, href :: string, target) end
+				if fallback == nil then fallback = target end
+				break
 			elseif status == 401 or (status == 403 and index == 1 and hop == 0) or status == 429 or status >= 500 then
 				fail(operation, response, false, true)
 			else
@@ -1224,6 +1240,7 @@ local function principal(operation: string): string
 			end
 		end
 	end
+	if fallback then return fallback :: string end
 	return upstream(operation, SERVICE .. " has no CalDAV service at " .. table.concat(STARTS, ", "))
 end
 
@@ -1243,7 +1260,9 @@ local function discover(operation: string): Account
 	local _, entries = davReply(operation, await(dav("PROPFIND", home, "1", CALENDARS)))
 	local calendars: {Calendar} = {}
 	for _, entry in entries do
-		local href = absolute(operation, entry.href, home)
+		-- An entry on a host this connection may not reach is left out rather than failing discovery.
+		local reachable, resolved = pcall(absolute, operation, entry.href, home)
+		local href = if reachable then resolved :: string else home
 		if string.sub(href, -1) ~= "/" then href ..= "/" end
 		local kinds: {string} = {}
 		for _, kind in (if entry.props.resourcetype then entry.props.resourcetype.children else NONE) :: {Element} do table.insert(kinds, kind.name) end
@@ -1316,14 +1335,15 @@ local function chosen(operation: string, account: Account, href: any): {Calendar
 	error("calendar " .. string.sub(target, 1, 300) .. " is not one of the account's event calendars; use calendars.list")
 end
 
--- The calendar holding an event's href, which must name a resource directly inside it: one plain
--- segment, without dot segments or escapes that a server could read as another path.
+-- The calendar holding an event's href, which must name a resource directly inside it: one segment,
+-- without dot segments or the escapes a server could read as another path (%2F, %5C, %2E, %25).
 local function holder(operation: string, account: Account, href: any): (string, Calendar)
 	local target = absolute(operation, text(href, "href"), account.home)
 	for _, calendar in account.calendars do
 		local base = calendar.href :: string
 		local rest = string.sub(target, #base + 1)
-		if string.sub(target, 1, #base) == base and rest ~= "" and rest ~= "." and rest ~= ".." and not string.find(rest, "[/\\%%]") then
+		if string.sub(target, 1, #base) == base and rest ~= "" and rest ~= "." and rest ~= ".." and not string.find(rest, "[/\\]")
+			and not string.find(string.upper(rest), "%%2[FE5]") and not string.find(string.upper(rest), "%%5C") then
 			return target, calendar
 		end
 	end
@@ -1349,9 +1369,19 @@ end
 -- failing the whole list.
 local function collect(operation: string, account: Account, calendars: {Calendar}, from: number, to: number, zone: Zone?, expand: boolean): {Instance}
 	local found: {Instance} = {}
+	local function flag(base: Options, problem: any)
+		local flagged = table.clone(base) :: Options
+		flagged.error = "could not read this " .. (if base.href then "event" else "calendar") .. ": " .. string.sub(tostring(problem), 1, 200)
+		table.insert(found, {item = flagged, start = math.huge, finish = math.huge})
+	end
 	-- Floating times and dates may lie up to a day either side of their UTC reading.
 	local body = query(from - DAY, to + DAY)
 	batched(calendars, function(calendar: Calendar) return dav("REPORT", calendar.href, "1", body) end, function(calendar: Calendar, response: HttpResponse)
+		-- A calendar shared for free/busy only refuses the query; the other calendars still count.
+		if response.statusCode == 403 then
+			flag({calendar = calendar.href}, "HTTP 403 " .. tostring(condition(await(response.body:readPrefix(4096))) or "forbidden"))
+			return
+		end
 		local _, entries = davReply(operation, response)
 		local default = calendarZone(calendar, zone)
 		for _, entry in entries do
@@ -1360,31 +1390,30 @@ local function collect(operation: string, account: Account, calendars: {Calendar
 				local href = absolute(operation, entry.href, calendar.href)
 				local etag = if entry.props.getetag then trim(entry.props.getetag.text) else nil
 				local base = {href = href, etag = etag, calendar = calendar.href}
+				-- Each event expands on its own, so one that fails adds nothing but its error.
+				local own: {Instance} = {}
+				local item: Resource? = nil
 				local ok, problem = pcall(function(): any
-					local item = resource(operation, data.text, 207)
-					if expand then
-						instances(item, from, to, default, account.addresses, base, found)
-						return nil
-					end
-					local probe: {Instance} = {}
-					instances(item, from, to, default, account.addresses, base, probe)
-					local comp = item.master or item.overrides[1]
-					if comp ~= nil and #probe > 0 then
-						local object = summary(comp :: Component)
-						object.partstat = partstat(comp :: Component, account.addresses)
-						for key, value in base do object[key] = value end
-						local first = probe[1]
-						for _, candidate in probe do if candidate.start < first.start then first = candidate end end
-						table.insert(found, {item = object, start = first.start, finish = first.finish})
-						if #found > MAX_INSTANCES then error("instance limit") end
-					end
+					item = resource(operation, data.text, 207)
+					instances(item :: Resource, from, to, default, account.addresses, base, own, if expand then MAX_INSTANCES - #found + 1 else 1, not expand)
 					return nil
 				end)
-				if not ok then
+				if not ok and not expand and string.find(tostring(problem), "first found", 1, true) then ok = true end
+				if ok and not expand and #own > 0 then
+					-- A stored event appears once, with its summary fields and its first overlapping time.
+					local stored = item :: Resource
+					local comp = (stored.master or stored.overrides[1]) :: Component
+					local object = summary(comp)
+					object.partstat = partstat(comp, account.addresses)
+					for key, value in base do object[key] = value end
+					own = {{item = object, start = own[1].start, finish = own[1].finish}}
+				end
+				if ok then
+					for _, instance in own do table.insert(found, instance) end
+					if #found > MAX_INSTANCES then limit(operation, "instance limit") end
+				else
 					limit(operation, problem)
-					local flagged = table.clone(base) :: Options
-					flagged.error = "could not read this event: " .. string.sub(tostring(problem), 1, 200)
-					table.insert(found, {item = flagged, start = math.huge, finish = math.huge})
+					flag(base, problem)
 				end
 			end
 		end
@@ -1482,7 +1511,7 @@ function calendars.freeBusy(opts: Options): Options
 		end
 		assert(#selected <= MAX_CALENDARS, "name at most " .. MAX_CALENDARS .. " calendars")
 	else
-		selected = account.calendars
+		selected = chosen("calendars.freeBusy", account, nil)
 	end
 	local periods: {[string]: {{number}}} = {BUSY = {}, ["BUSY-TENTATIVE"] = {}}
 	for _, found in collect("calendars.freeBusy", account, selected, from, to, zone, true) do
@@ -1819,7 +1848,7 @@ local function alarms(value: any, tzids: {[string]: number}): {Component}
 	return found
 end
 
--- Replaces each named property (or the alarms) of comp; an empty array or false removes it.
+-- Replaces each named property (or the alarms) of comp, or removes them when removing.
 local function assign(comp: Component, values: Options, tzids: {[string]: number}, removing: boolean)
 	local keys: {string} = {}
 	for key in values do table.insert(keys, key) end
@@ -1936,14 +1965,8 @@ local function put(operation: string, href: string, calendar: Component, conditi
 end
 
 local function ifMatch(etag: string?): HttpHeaders
-	return if etag then {["If-Match"] = {etag :: string}} else {}
-end
-
--- The UTC instant (or day, for dates) a RECURRENCE-ID or EXDATE names, as a comparable key.
-local function occurrenceKey(p: Prop, timezones_: {[string]: Component}, zone: Zone): string?
-	local t = timeOf(p, timezones_, zone)
-	if t == nil then return nil end
-	return if (t :: Time).date then "D" .. math.floor((t :: Time).wall / DAY) else tostring(instantOf(t :: Time))
+	-- If-Match compares strongly, so a proxy-weakened W/"x" is sent as the "x" the server issued.
+	return if etag then {["If-Match"] = {(string.gsub(etag :: string, "^W/", ""))}} else {}
 end
 
 -- Copies share nothing with the original, so editing an override never changes its series.
@@ -1963,12 +1986,29 @@ local function master(calendar: Component): Component?
 	return nil
 end
 
+-- A caller's recurrence-id as it came from events.list, whose tzid may be any TZID the event
+-- defines (Outlook's Windows names), unlike the IANA names writes accept.
+local function idProp(value: any): Prop
+	local raw = if type(value) == "table" then value.value else value
+	local wall, date, offset = parseWhen(if type(raw) == "string" then raw else "")
+	assert(wall ~= nil, "recurrence-id must be a date, a date and time, or {value=..., tzid=...} from events.list")
+	local params: {[string]: string} = {}
+	if date then
+		params.value = "DATE"
+		return {name = "RECURRENCE-ID", params = params, value = compact(wall :: number, true)}
+	elseif offset ~= nil then
+		return {name = "RECURRENCE-ID", params = params, value = compact((wall :: number) - offset, false) .. "Z"}
+	end
+	if type(value) == "table" and value.tzid ~= nil then params.tzid = plain(text(value.tzid, "recurrence-id.tzid"), "recurrence-id.tzid") end
+	return {name = "RECURRENCE-ID", params = params, value = compact(wall :: number, false)}
+end
+
 -- The occurrence a caller's recurrence-id names: its override, created from the master when the
 -- series has no override for it yet. RECURRENCE-ID takes the form of the master's DTSTART.
 local function occurrence(operation: string, calendar: Component, value: any, create: boolean): (Component?, Prop)
 	local zones = tzTable(calendar)
 	local base = master(calendar)
-	local wanted = toProps("recurrence-id", value, {})[1]
+	local wanted = idProp(value)
 	local key = occurrenceKey(wanted, zones, UTC)
 	assert(key ~= nil, "recurrence-id must be a date or date-time")
 	for _, comp in vevents(calendar) do
@@ -2043,6 +2083,9 @@ local function shift(calendar: Component, before: Prop, after: Prop)
 	local zones = tzTable(calendar)
 	local old, new = timeOf(before, zones, UTC), timeOf(after, zones, UTC)
 	if old == nil or new == nil then return end
+	if (old :: Time).date ~= (new :: Time).date and (#vevents(calendar) > 1 or string.find(icalText(calendar), "\nEXDATE", 1, true)) then
+		error("a recurring event with exceptions cannot change between all-day and timed: delete it and create it again")
+	end
 	local sameZone = before.params.tzid == after.params.tzid and (old :: Time).date == (new :: Time).date and (old :: Time).utc == (new :: Time).utc
 	local delta = if sameZone then (new :: Time).wall - (old :: Time).wall else instantOf(new :: Time) - instantOf(old :: Time)
 	if delta == 0 then return end
@@ -2186,10 +2229,16 @@ if EVENT_WRITES then
 		end
 		local target = base :: Component
 		if args["recurrence-id"] ~= nil then target = (occurrence("events.update", vcalendar, args["recurrence-id"], true)) :: Component end
+		-- Attendees of an event created without invitations stay that way, or the server would
+		-- start emailing them (RFC 6638 §3.2.1.2).
+		local silent = organizer and set.attendee ~= nil and prop(target, "ATTENDEE") ~= nil and not scheduled(vcalendar)
 		local before = prop(target, "DTSTART")
 		local tzids: {[string]: number} = {}
 		assign(target, set, tzids, false)
 		assign(target, removing, tzids, true)
+		if silent then
+			for _, p in target.props do if p.name == "ATTENDEE" then setParam(p, "schedule-agent", "CLIENT") end end
+		end
 		if before and set.dtstart ~= nil and args["recurrence-id"] == nil and prop(target, "DTSTART") then
 			shift(vcalendar, before :: Prop, prop(target, "DTSTART") :: Prop)
 		end
@@ -2220,7 +2269,7 @@ if EVENT_WRITES then
 		local href, _, vcalendar, etag = fetch("events.delete", account, args.href, args.etag)
 		local base = master(vcalendar) or vevents(vcalendar)[1]
 		local organizer = base == nil or organizes(base :: Component, account.addresses)
-		if not send and organizer and scheduled(vcalendar) then
+		if not send and organizer and #account.addresses > 0 and scheduled(vcalendar) then
 			error("the server tells this event's attendees about changes, and RFC 6638 has no way to delete it silently: delete it with sendInvitations left on")
 		end
 		if args["recurrence-id"] ~= nil then
@@ -2341,9 +2390,16 @@ if CALENDAR_WRITES then
 			-- A server that will not say which calendar is the default has none to protect.
 			local reply = await(dav("PROPFIND", account.inbox :: string, "0", DEFAULT)) :: HttpResponse
 			local found: {Response} = {}
-			if reply.statusCode == 207 then found = select(2, davReply("calendars.delete", reply)) else reply.body:close() end
+			if reply.statusCode == 207 then
+				found = select(2, davReply("calendars.delete", reply))
+			elseif reply.statusCode == 403 or reply.statusCode == 404 then
+				reply.body:close()
+			else
+				fail("calendars.delete", reply, false)
+			end
 			local default = if found[1] then hrefs(found[1].props["schedule-default-calendar-URL"])[1] else nil
-			if default and absolute("calendars.delete", default :: string, account.inbox :: string) == calendar.href then
+			local defaultHref = if default then absolute("calendars.delete", default :: string, account.inbox :: string) else nil
+			if defaultHref and (defaultHref == calendar.href or defaultHref .. "/" == calendar.href) then
 				error("this is the account's default calendar, where invitations arrive; it cannot be deleted")
 			end
 		end

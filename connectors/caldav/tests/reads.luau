@@ -192,6 +192,9 @@ return {
 		outside(function() c.events.get({href = WORK .. ".."}) end, "read a dot segment")
 		outside(function() c.events.get({href = WORK .. "%2e%2e"}) end, "read an escaped dot segment")
 		outside(function() c.events.get({href = WORK .. "a%2Fb.ics"}) end, "read an escaped slash")
+		-- Other escapes name ordinary events, such as those Google names after an address.
+		routes["GET " .. WORK .. "abc%40google.com.ics"] = routes["GET " .. WORK .. "standup.ics"]
+		assert(c.events.get({href = WORK .. "abc%40google.com.ics"}).uid == "standup")
 		requests = {}
 		assert(not pcall(c.events.get, {href = "https://evil.example.com/dav/calendars/alice/work/standup.ics"}), "read another host")
 		for _, req in requests do assert(req.method == "PROPFIND", "read another host") end

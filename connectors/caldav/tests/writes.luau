@@ -52,9 +52,14 @@ local function build()
 			response("/dav/calendars/alice/work/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Work</d:displayname>"),
 			response("/dav/calendars/alice/shared/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:displayname>Team</d:displayname>"))},
 		["PROPFIND " .. HOME .. "inbox/"] = {207, multistatus(response("/dav/calendars/alice/inbox/",
-			"<c:schedule-default-calendar-URL><d:href>/dav/calendars/alice/work/</d:href></c:schedule-default-calendar-URL>"))},
+			"<c:schedule-default-calendar-URL><d:href>/dav/calendars/alice/work</d:href></c:schedule-default-calendar-URL>"))},
 		["GET " .. WORK .. "standup.ics"] = {200, series, {etag = {"\"s1\""}}},
 		["GET " .. WORK .. "review.ics"] = {200, invitation, {etag = {"\"r1\""}}},
+		["GET " .. WORK .. "outlook.ics"] = {200, ics({"BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VTIMEZONE", "TZID:Romance Standard Time",
+			"BEGIN:STANDARD", "DTSTART:16010101T030000", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0100", "RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10", "END:STANDARD",
+			"BEGIN:DAYLIGHT", "DTSTART:16010101T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0200", "RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3", "END:DAYLIGHT", "END:VTIMEZONE",
+			"BEGIN:VEVENT", "UID:outlook", "DTSTAMP:20261101T000000Z", "SUMMARY:Weekly", "DTSTART;TZID=Romance Standard Time:20261208T140000", "DURATION:PT1H",
+			"RRULE:FREQ=WEEKLY", "ORGANIZER:mailto:carol@example.com", "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alice@example.com", "END:VEVENT", "END:VCALENDAR"}), {etag = {"W/\"w1\""}}},
 		["GET " .. WORK .. "planning.ics"] = {200, ics({"BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:planning", "DTSTAMP:20261101T000000Z", "SUMMARY:Planning",
 			"DTSTART:20261209T090000Z", "DURATION:PT1H", "ORGANIZER:mailto:alice@example.com", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:dave@example.com", "END:VEVENT", "END:VCALENDAR"})},
 	}
@@ -240,6 +245,17 @@ return {
 		c.events.delete({href = WORK .. "review.ics", sendInvitations = false})
 		assert(writes[#writes].method == "DELETE" and writes[#writes].headers["Schedule-Reply"][1] == "F")
 		refused(function() c.events.delete({href = WORK .. "review.ics", ["recurrence-id"] = "2026-12-22T13:00:00Z", sendInvitations = false}) end, "without telling its organizer")
+
+		-- An Outlook occurrence is named with its own zone, as events.list returns it; a proxy-weakened
+		-- ETag goes back strong.
+		c.events.respond({href = WORK .. "outlook.ics", partstat = "DECLINED", ["recurrence-id"] = {value = "2026-12-15T14:00:00", tzid = "Romance Standard Time"}})
+		has(writes[#writes].body, "RECURRENCE-ID;TZID=Romance Standard Time:20261215T140000")
+		assert(writes[#writes].headers["If-Match"][1] == "\"w1\"", writes[#writes].headers["If-Match"][1])
+
+		-- New attendees of an event created without invitations stay without them.
+		c.events.update({href = WORK .. "standup.ics", set = {attendee = {{value = "mailto:bob@example.com"}, {value = "mailto:carol@example.com"}}}})
+		has(writes[#writes].body, "ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:bob@example.com")
+		has(writes[#writes].body, "ATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:carol@example.com")
 
 		-- Calendars.
 		writeStatus = 201

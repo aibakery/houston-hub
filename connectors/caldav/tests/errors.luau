@@ -58,8 +58,10 @@ return {
 		expect({"HTTP 429", "Retry-After: 30"}, true, 4)
 		replies["REPORT " .. BASE .. "/cal/work/"] = {503, string.rep("<p>Service Unavailable</p>", 200)}
 		expect({"HTTP 503", "Service Unavailable"}, true)
-		replies["REPORT " .. BASE .. "/cal/work/"] = {403, [[<d:error xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><c:supported-filter/></d:error>]]}
-		expect({"HTTP 403 (supported-filter)"}, false)
+		-- A calendar that refuses the query (shared for free/busy only) is flagged; the others still count.
+		replies["REPORT " .. BASE .. "/cal/work/"] = {403, [[<d:error xmlns:d="DAV:"><d:need-privileges/></d:error>]]}
+		local refused = c.events.list(range)
+		assert(#refused == 1 and refused[1].calendar == BASE .. "/cal/work/" and refused[1].href == nil and string.find(refused[1].error, "need-privileges", 1, true), json.encode(refused))
 		replies["REPORT " .. BASE .. "/cal/work/"] = {207, [[<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:href>/cal/work/a.ics</d:href><d:propstat><d:prop><c:calendar-data>BEGIN:VCALENDAR
 BEGIN:VEVENT
 END:VCALENDAR</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>]]}
@@ -68,6 +70,15 @@ END:VCALENDAR</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:
 		assert(#flagged == 1 and flagged[1].href == BASE .. "/cal/work/a.ics" and string.find(flagged[1].error, "invalid iCalendar data", 1, true) and #flagged[1].error < 300, json.encode(flagged))
 		replies["REPORT " .. BASE .. "/cal/work/"] = {207, [[<d:multistatus xmlns:d="DAV:"><d:response><d:href>https://other.example.com/cal/work/a.ics</d:href><d:propstat><d:prop><c:calendar-data xmlns:c="urn:ietf:params:xml:ns:caldav">x</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>]]}
 		expect({"pointed to other.example.com"}, false)
+
+		-- A WebDAV root that names no principal is passed over for the next address, and a calendar on a
+		-- host this connection may not reach is left out.
+		discovery()
+		replies["PROPFIND " .. BASE .. "/.well-known/caldav"] = {207, [[<d:multistatus xmlns:d="DAV:"><d:response><d:href>/</d:href><d:propstat><d:prop><d:current-user-principal/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response></d:multistatus>]]}
+		replies["PROPFIND " .. BASE .. "/"] = {207, PRINCIPAL}
+		replies["PROPFIND " .. BASE .. "/cal/"] = {207, (string.gsub(CALENDARS, "</d:multistatus>", [[<d:response><d:href>https://other.example.com/cal/x/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>]]))}
+		local fallback = c.calendars.list()
+		assert(#fallback.calendars == 1 and fallback.calendars[1].href == BASE .. "/cal/work/", json.encode(fallback))
 
 		-- A server that names no address for the account, and then one with no calendar at all.
 		local list = c.calendars.list()

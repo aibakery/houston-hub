@@ -158,6 +158,11 @@ return {
 		assert(table.concat(starts, " ") == "2026-03-27T08:00:00Z 2026-03-28T08:00:00Z 2026-03-29T07:00:00Z 2026-03-30T07:00:00Z 2026-03-31T07:00:00Z", json.encode(busy))
 		assert(#c.events.list({start = "2026-12-01T00:00:00Z", ["end"] = "2027-01-01T00:00:00Z"}) == 31, "a month of an Outlook series")
 
+		-- Stored events list once, however many occurrences the range holds.
+		serving = {"everyOtherDay"}
+		local stored = c.events.list({start = "2026-01-01T00:00:00Z", ["end"] = "2030-01-01T00:00:00Z", expand = false})
+		assert(#stored == 1 and stored[1].rrule == "FREQ=DAILY;INTERVAL=2" and stored[1].dtstart.value == "1997-09-02T09:00:00", json.encode(stored))
+
 		-- A series too dense for the range fails with the limit instead of returning part of it.
 		check(expand({"everyMinute"}, "2026-12-01T00:00:00", "2026-12-01T00:10:00").everyMinute, {"2026-12-01T00:00:00", "2026-12-01T00:01:00", "2026-12-01T00:02:00",
 			"2026-12-01T00:03:00", "2026-12-01T00:04:00", "2026-12-01T00:05:00", "2026-12-01T00:06:00", "2026-12-01T00:07:00", "2026-12-01T00:08:00", "2026-12-01T00:09:00"}, "everyMinute")
