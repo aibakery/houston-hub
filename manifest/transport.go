@@ -13,14 +13,11 @@ import (
 
 var headerRE = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 var ownedHeaders = map[string]bool{"host": true, "content-length": true, "transfer-encoding": true, "connection": true, "keep-alive": true, "te": true, "trailer": true, "upgrade": true, "proxy-authorization": true, "proxy-authenticate": true}
-var httpMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "REPORT", "MKCALENDAR"}
-var methods = func() map[string]bool {
-	set := map[string]bool{}
-	for _, method := range httpMethods {
-		set[method] = true
-	}
-	return set
-}()
+var httpMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+// webDAVMethods reach only rules that list them, so a rule without a method filter never forwards them.
+var webDAVMethods = []string{"PROPFIND", "REPORT", "MKCALENDAR"}
+var allMethods = slices.Concat(httpMethods, webDAVMethods)
 
 func ValidHeaderValue(s string) bool {
 	for _, r := range s {
@@ -315,7 +312,7 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 					return fmt.Errorf("duplicate match.%s", field)
 				}
 				seen[value] = true
-				if field == "method" && !methods[value] {
+				if field == "method" && !slices.Contains(allMethods, value) {
 					return fmt.Errorf("invalid HTTP method")
 				}
 				if field == "path" {
@@ -598,7 +595,7 @@ func (e *OriginDeniedError) Error() string { return "origin denied: " + e.Origin
 // A selected action's failure never falls through to another rule.
 func (rules ProxyRules) HTTPRecipe(method, rawURL string, caller http.Header) (HTTPRecipe, error) {
 	var out HTTPRecipe
-	if !methods[method] {
+	if !slices.Contains(allMethods, method) {
 		return out, fmt.Errorf("HTTP operation unavailable")
 	}
 	u, err := url.Parse(rawURL)
@@ -689,7 +686,7 @@ func escapedPath(u *url.URL) string {
 }
 
 func (m ProxyMatch) matchesRequest(method string, request requestSegments, caller http.Header) bool {
-	if m.Method != nil && !slices.Contains(m.Method, method) {
+	if m.Method == nil && !slices.Contains(httpMethods, method) || m.Method != nil && !slices.Contains(m.Method, method) {
 		return false
 	}
 	if len(m.OpaquePathParameters) > 0 {

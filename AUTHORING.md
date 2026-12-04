@@ -643,7 +643,8 @@ with a publisher-owned client, cannot be sent to a host a connection controls.
 Houston's egress still refuses private, loopback and link-local addresses.
 
 Methods are `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` and `OPTIONS`, plus
-WebDAV's `PROPFIND` and `REPORT` and CalDAV's `MKCALENDAR`.
+WebDAV's `PROPFIND` and `REPORT` and CalDAV's `MKCALENDAR`, which a rule matches only
+when its `method` lists them.
 Optional `method` and `path` arrays accept any listed value; different filter
 fields combine with AND. Omission leaves that filter unrestricted; empty arrays
 are invalid. Paths support exact paths, whole-segment `{id}` placeholders,
@@ -1353,12 +1354,15 @@ is no clock. `tz.toUtc(zone, "2026-12-07T09:00:00")` returns
 `"2026-12-07T08:00:00Z"` for `"Europe/Paris"`: a wall time skipped by a daylight
 saving change uses the offset before the gap, and a repeated one takes the first
 occurrence, as RFC 5545 specifies. `tz.toLocal(zone, instant)` returns the wall
-time with its offset, such as `"2026-07-01T08:00:00-04:00"`, from an RFC 3339
-instant. `tz.vtimezone(zone, fromUtc)` returns an iCalendar VTIMEZONE component
-valid from that instant, with yearly RRULE observances where the zone follows a
-rule. Zones are IANA names; Windows names, fixed offsets, fractional seconds and
-other formats raise `invalid_argument`. Results depend on the database shipped
-with the Houston release, not on the host.
+time with its offset, such as `"2026-07-01T08:00:00-04:00"`; before about 1900,
+local mean time offsets carry seconds (`+00:09:21`). Instants are
+`YYYY-MM-DDTHH:MM:SS` followed by `Z` or `±HH:MM`, without fractions.
+`tz.vtimezone(zone, fromUtc)` returns an iCalendar VTIMEZONE component valid from
+that instant, with yearly RRULE observances where the zone follows a rule; it
+lists 40 years of transitions, and a rule still in force then continues without
+end. Zones are IANA names, including `UTC` and `Etc/GMT+5`; Windows names and
+offsets such as `+01:00` raise `invalid_argument`. Results depend on the database
+shipped with the Houston release, not on the host.
 
 Production helpers should also validate provider-specific error envelopes and
 mutation confirmations, and catch malformed JSON where a structured error helps.

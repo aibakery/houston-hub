@@ -3,6 +3,7 @@ package manifest
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -115,7 +116,7 @@ func Schema() ([]byte, error) {
 	props("Field")["min_length"].(map[string]any)["minimum"] = 0
 	props("Field")["max_length"].(map[string]any)["minimum"] = 0
 
-	props("ProxyMatch")["method"].(map[string]any)["items"] = map[string]any{"type": "string", "enum": httpMethods}
+	props("ProxyMatch")["method"].(map[string]any)["items"] = map[string]any{"type": "string", "enum": slices.Clone(allMethods)}
 	props("ProxyMatch")["header"].(map[string]any)["additionalProperties"] = map[string]any{"oneOf": []any{map[string]any{"type": "string"}, map[string]any{"const": true}}}
 	props("ProxyMatch")["host"].(map[string]any)["description"] = "Hostnames with optional ports; HTTPS only. Leading *. matches subdomains, not the base host. A template such as {{config.host}} renders one exact origin per connection."
 
