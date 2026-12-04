@@ -23,6 +23,11 @@ writes report success or partial failure. Use sibling connectors for relevant
 provider or transport behavior, checking assumptions against the provider docs.
 Keep changes scoped to the requested connector and behavior.
 
+Prefer a provider's standard API when it supplies the needed capabilities. If MCP
+is the backend, follow AUTHORING.md's “Using MCP as a backend”: publish documented
+domain functions returning ordinary data, and keep tool discovery, tool names and
+protocol envelopes private to the implementation.
+
 Create or update the bundle's `houston.json`, Luau entrypoints, provider icon,
 short user-facing README, SETUP when needed, and Luau behavioral fixtures. Follow
 AUTHORING.md's “Documentation and recommended manifest layout”: use “your AI”,

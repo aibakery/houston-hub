@@ -1,15 +1,12 @@
 ---
-description: Let your AI use the Bump tools available to your account.
+description: Give your AI access to your and your friends' location information in Bump.
 ---
 
 # Bump
 
-Connect your Bump account so your AI can use the operations Bump makes available
-to you and combine their results with your other connections. Bump controls
-which operations and data your account can use, including any changes they can
-make.
+Let your AI find friends, check shared locations and activity, and explore profiles,
+visited places and travel history. Bump's location-sharing settings control what
+is visible. This connector reads information; it does not change your account or
+send messages.
 
-Access to Bump's MCP beta is required. This connector is intended for a private
-organization publication while testing the beta, even though its source is public.
-
-[Connect your Bump account](SETUP.md).
+Bump beta access is required. Connect your account once to get started.
