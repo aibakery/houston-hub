@@ -237,7 +237,7 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 local function header(headers: any, name: string): string?
 	for _, item in headers or {} do
 		if type(item) == "table" and type(item.name) == "string" and string.lower(item.name) == name then
-			return if type(item.value) == "string" then (string.gsub(item.value, "\r?\n[ \t]+", " ")) else item.value
+			return if type(item.value) == "string" then (string.gsub(item.value, "\r?\n([ \t])", "%1")) else item.value
 		end
 	end
 	return nil
@@ -555,7 +555,8 @@ local function compose(name: string, args: Options, replacing: string?): ({strin
 		local original = call(name, "GET", API .. "/messages/" .. url.segment(text(args.inReplyTo, "inReplyTo"), "inReplyTo") .. query(metadata, {"format", "metadataHeaders"}))
 		local headers = original.payload and original.payload.headers
 		threadId, inReplyTo = original.threadId, header(headers, "message-id")
-		references = if inReplyTo then table.concat({header(headers, "references") or "", inReplyTo}, " ") else nil
+		local previous = header(headers, "references")
+		references = if inReplyTo and previous then previous .. " " .. inReplyTo else inReplyTo
 		to = to or header(headers, "reply-to") or header(headers, "from")
 		if subject == nil then
 			local previous = header(headers, "subject") or ""
@@ -794,7 +795,7 @@ if houston.allows("drafts:create") then
 end
 if houston.allows("drafts:manage") then
 	reference.functions.updateDraft = {
-		description = "Replaces the draft's content without sending. Include every recipient, body and attachment you want to retain; never copy a truncated body. It stays in its conversation and keeps its subject when none is given; a new subject can start a new conversation, and inReplyTo moves it into that message's conversation. " .. COMPOSE,
+		description = "Replaces the draft's content without sending. Include every recipient, body and attachment you want to retain; never copy a truncated body. It stays in its conversation and keeps its subject when none is given. A new subject keeps the reply headers, which some mail apps follow, but Gmail starts a new conversation for it, so keep the subject to stay in the conversation. inReplyTo moves it into that message's conversation. " .. COMPOSE,
 		inputSchema = composeInput(true), outputSchema = draftRef, annotations = {readOnlyHint = false, openWorldHint = true},
 	}
 	function exports.updateDraft(input: any): any
