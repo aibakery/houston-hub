@@ -15,7 +15,6 @@ end
 
 return {
     scenario = {publisher = {client_id = "fixture-public-client"}, config = {}, auth_method = "oauth", auth_config = {}},
-    access = {tools = "execute"},
     configure = function()
         http = {request = function(req)
             assert(req.url == "https://mcp-beta.amo.co/mcp")

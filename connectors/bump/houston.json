@@ -4,18 +4,6 @@
   "description": "Let your AI use the Bump tools available to your account.",
   "files": ["connector.luau"],
   "icon": "icon.png",
-  "access": [
-    {
-      "name": "tools",
-      "label": "Bump tools",
-      "description": "Discover lists tool names and schemas. Execute lets your AI call every tool Bump makes available to your account, including tools that change data. This does not narrow Bump's OAuth permissions.",
-      "levels": [
-        {"value": "discover", "label": "Discover"},
-        {"value": "execute", "label": "Execute"}
-      ],
-      "default": "discover"
-    }
-  ],
   "publisher": {
     "client_id": {
       "type": "string",
