@@ -71,43 +71,41 @@ function exports.listTools(options: Object?): Object
 	end)
 end
 
-if houston.allows("tools:execute") then
-	help.functions.callTool = {
-		description = [[Calls a tool by its exact discovered name. Replace the example's REPLACE_WITH_DISCOVERED_NAME with a name returned by listTools and pass an object matching its inputSchema; omitted arguments become an empty object. May read or change data according to the selected tool. Returns the entire MCP result, preserving content blocks, structuredContent, isError and extension fields. Always inspect result.isError: true is a tool-reported failure, not success. HTTP and JSON-RPC failures raise errors. Interrupted calls may already have changed data; inspect the outcome before retrying. The connector never replays an ambiguous failure; Houston's native HTTP transport may retry explicit HTTP 429 rejections.]],
-		args = {"name", "arguments"},
-		inputSchema = {
-			type = "object",
-			properties = {name = {type = "string", minLength = 1}, arguments = {type = "object", additionalProperties = true}},
-			required = {"name"},
-			additionalProperties = false,
-			examples = {{name = "REPLACE_WITH_DISCOVERED_NAME", arguments = {}}},
+help.functions.callTool = {
+	description = [[Calls a tool by its exact discovered name. Replace the example's REPLACE_WITH_DISCOVERED_NAME with a name returned by listTools and pass an object matching its inputSchema; omitted arguments become an empty object. May read or change data according to the selected tool. Returns the entire MCP result, preserving content blocks, structuredContent, isError and extension fields. Always inspect result.isError: true is a tool-reported failure, not success. HTTP and JSON-RPC failures raise errors. Interrupted calls may already have changed data; inspect the outcome before retrying. The connector never replays an ambiguous failure; Houston's native HTTP transport may retry explicit HTTP 429 rejections.]],
+	args = {"name", "arguments"},
+	inputSchema = {
+		type = "object",
+		properties = {name = {type = "string", minLength = 1}, arguments = {type = "object", additionalProperties = true}},
+		required = {"name"},
+		additionalProperties = false,
+		examples = {{name = "REPLACE_WITH_DISCOVERED_NAME", arguments = {}}},
+	},
+	outputSchema = {
+		type = "object",
+		properties = {
+			content = {type = "array", items = {type = "object", additionalProperties = true}},
+			structuredContent = {type = "object", additionalProperties = true},
+			isError = {type = "boolean"},
 		},
-		outputSchema = {
-			type = "object",
-			properties = {
-				content = {type = "array", items = {type = "object", additionalProperties = true}},
-				structuredContent = {type = "object", additionalProperties = true},
-				isError = {type = "boolean"},
-			},
-			required = {"content"},
-			additionalProperties = true,
-		},
-		annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
-	}
-	function exports.callTool(name: string, arguments: Object?): Object
-		assert(type(name) == "string" and name ~= "", "name must be a nonempty string from listTools")
-		local params = {name = name, arguments = if arguments == nil then {} else object(arguments, "arguments")}
-		return mcp.withSession(ENDPOINT, function(client)
-			local result = object(client.request("tools/call", params), "Bump tools/call result")
-			array(result.content, "Bump tool content")
-			for _, block in result.content do
-				assert(type(object(block, "Bump content block").type) == "string", "Bump content block type is missing")
-			end
-			if result.structuredContent ~= nil then object(result.structuredContent, "Bump structuredContent") end
-			assert(result.isError == nil or type(result.isError) == "boolean", "Bump isError must be a boolean")
-			return result
-		end)
-	end
+		required = {"content"},
+		additionalProperties = true,
+	},
+	annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
+}
+function exports.callTool(name: string, arguments: Object?): Object
+	assert(type(name) == "string" and name ~= "", "name must be a nonempty string from listTools")
+	local params = {name = name, arguments = if arguments == nil then {} else object(arguments, "arguments")}
+	return mcp.withSession(ENDPOINT, function(client)
+		local result = object(client.request("tools/call", params), "Bump tools/call result")
+		array(result.content, "Bump tool content")
+		for _, block in result.content do
+			assert(type(object(block, "Bump content block").type) == "string", "Bump content block type is missing")
+		end
+		if result.structuredContent ~= nil then object(result.structuredContent, "Bump structuredContent") end
+		assert(result.isError == nil or type(result.isError) == "boolean", "Bump isError must be a boolean")
+		return result
+	end)
 end
 
 return exports

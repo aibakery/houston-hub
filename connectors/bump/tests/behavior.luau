@@ -1,7 +1,6 @@
 -- All tool names and data here are synthetic protocol fixtures, not Bump's inventory.
 return {
 	scenario = {publisher = {client_id = "fixture-client"}, config = {}, auth_method = "oauth", auth_config = {}},
-	access = {tools = "execute"},
 	configure = function()
 		requests = {}
 		payload = '{"tools":[]}'
