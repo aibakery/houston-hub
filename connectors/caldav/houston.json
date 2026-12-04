@@ -1,0 +1,153 @@
+{
+  "connection_label": [
+    {
+      "value": "{{auth.password.username}} on {{config.server}}"
+    }
+  ],
+  "schema_version": 2,
+  "name": "CalDAV",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "access": [
+    {
+      "name": "events",
+      "label": "Events",
+      "description": "Write lets your AI create, change and delete events and answer invitations. When an event has attendees, servers such as Fastmail and Nextcloud email them unless your AI asks for no invitations.",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    },
+    {
+      "name": "calendars",
+      "label": "Calendars",
+      "description": "Write lets your AI create calendars and delete them with all their events.",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    }
+  ],
+  "config": {
+    "server": {
+      "description": "Your CalDAV server's domain, without https:// or a path. Add :port if it doesn't use 443.",
+      "label": "Server",
+      "max_length": 253,
+      "order": 1,
+      "placeholder": "caldav.fastmail.com",
+      "required": true,
+      "type": "string"
+    },
+    "server_help": {
+      "type": "markdown",
+      "content": "Common servers:\n\n- **Fastmail**: `caldav.fastmail.com`, with an app password that has calendar access.\n- **Nextcloud**: your Nextcloud domain, with **Path** `/remote.php/dav`.\n- **Baïkal**: your domain, with **Path** `/dav.php`. Set Baïkal's WebDAV authentication to **Basic**.\n- **Zoho Calendar**: `calendar.zoho.com`, or your region's domain.\n- **mailbox.org**: `dav.mailbox.org`, with **Path** `/caldav/`.\n\nThe server must use HTTPS.",
+      "order": 2
+    },
+    "path": {
+      "description": "Only if your server isn’t found without it: the path of its CalDAV address.",
+      "label": "Path",
+      "max_length": 512,
+      "order": 3,
+      "placeholder": "/remote.php/dav",
+      "type": "string"
+    }
+  },
+  "auth": {
+    "password": {
+      "config": {
+        "username": {
+          "label": "Username",
+          "description": "Often your email address.",
+          "max_length": 256,
+          "order": 1,
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "label": "Password or app password",
+          "description": "Prefer an app password where your service offers one: you can revoke it on its own. Your AI uses it only for calendars.",
+          "order": 2,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "Username and password",
+      "type": "manual"
+    }
+  },
+  "proxy": [
+    {
+      "if": "{{ allows access.events \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "{{config.server}}"
+        ],
+        "method": [
+          "PUT",
+          "DELETE"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.password.username}}",
+          "password": "{{auth.password.password}}"
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.calendars \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "{{config.server}}"
+        ],
+        "method": [
+          "MKCALENDAR",
+          "DELETE"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.password.username}}",
+          "password": "{{auth.password.password}}"
+        }
+      }
+    },
+    {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "{{config.server}}"
+        ],
+        "method": [
+          "GET",
+          "PROPFIND",
+          "REPORT"
+        ]
+      },
+      "action": {
+        "basic_auth": {
+          "username": "{{auth.password.username}}",
+          "password": "{{auth.password.password}}"
+        }
+      }
+    }
+  ]
+}
