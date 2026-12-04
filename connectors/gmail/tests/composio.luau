@@ -22,5 +22,8 @@ return {
 		c.createDraft({inReplyTo = "o1", replyAll = true, text = "Noted"})
 		assert(requests[2] == API .. "/profile", "Composio's full Gmail grant reads the mailbox address from the profile: " .. requests[2])
 		assert(#requests == 3 and #responses == 0)
+		-- getProfile returns the address alone: the mailbox's counts are not part of every level.
+		responses = {'{"emailAddress":"reader@example.com","messagesTotal":120,"threadsTotal":80,"historyId":"9"}'}
+		assert(json.encode(c.getProfile()) == '{"emailAddress":"reader@example.com"}' and requests[4] == API .. "/profile", requests[4])
 	end,
 }

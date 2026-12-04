@@ -14,7 +14,7 @@ return {
 		local names = {}
 		for name in c do table.insert(names, name) end
 		table.sort(names)
-		assert(table.concat(names, ",") == "createDraft,sendMessage", "got " .. table.concat(names, ","))
+		assert(table.concat(names, ",") == "createDraft,getProfile,sendMessage", "got " .. table.concat(names, ","))
 
 		responses = {'{"id":"d1","message":{"id":"m1"}}', '{"id":"s1"}'}
 		assert(c.createDraft({to = "ana@example.com", subject = "Hello", text = "Hi Ana"}).id == "d1")
@@ -26,6 +26,17 @@ return {
 			local ok, err = pcall(operation, {inReplyTo = "o1", text = "Sounds good"})
 			assert(not ok and string.find(tostring(err), "needs Messages access set to Read", 1, true), tostring(err))
 		end
-		assert(#requests == 2 and #responses == 0, "a reply without Messages access reached Google")
+		for _, operation in {c.createDraft, c.sendMessage} do
+			local ok, err = pcall(operation, {forward = "o1", to = "bo@example.com"})
+			assert(not ok and string.find(tostring(err), "needs Messages access set to Read", 1, true), tostring(err))
+		end
+		assert(#requests == 2 and #responses == 0, "a reply or a forward without Messages access reached Google")
+
+		-- The connected address is available at every level. Google sign-in reads it from userinfo.
+		responses = {'{"id":"1","email":"me@example.com","verified_email":true}', '{"id":"1"}'}
+		assert(json.encode(c.getProfile()) == '{"emailAddress":"me@example.com"}' and requests[3].method == "GET" and requests[3].url == "https://www.googleapis.com/oauth2/v2/userinfo", requests[3].url)
+		local ok, err = pcall(c.getProfile)
+		assert(not ok and string.find(tostring(err), "Google returned no address", 1, true), tostring(err))
+		assert(not pcall(c.getProfile, {fields = "email"}) and #requests == 4 and #responses == 0)
 	end,
 }

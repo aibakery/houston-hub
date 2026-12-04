@@ -82,9 +82,19 @@ return {
 			table.insert(responses, {method = spec[2], url = "https://gmail.googleapis.com/upload/gmail/v1/users/me" .. spec[3] .. "?uploadType=multipart", response = spec[4], compose = true})
 			assert(fixture.example(spec[1]).id == (if spec[1] == "sendMessage" then "m2" else "d1"))
 		end
-		assert(#responses == 0 and #requests == 24)
+		-- The forward example reads the message it forwards, then sends it on; an updated draft
+		-- becomes a forward in a new conversation, so its old thread is not read.
+		for _, spec in {{"sendMessage", "POST", "/messages/send", '{"id":"m3"}'}, {"createDraft", "POST", "/drafts", '{"id":"d2"}'}, {"updateDraft", "PUT", "/drafts/d1", '{"id":"d1"}'}} do
+			expect("GET", "/messages/m1?format=full", json.encode(raw))
+			table.insert(responses, {method = spec[2], url = "https://gmail.googleapis.com/upload/gmail/v1/users/me" .. spec[3] .. "?uploadType=multipart", response = spec[4]})
+			assert(fixture.example(spec[1], 2).id == json.decode(spec[4]).id)
+			assert(string.find(requests[#requests].body, "Subject: Fwd: Plan\r\n", 1, true), "the forward example did not forward")
+		end
+		table.insert(responses, {method = "GET", url = "https://www.googleapis.com/oauth2/v2/userinfo", response = '{"id":"1","email":"me@example.com"}'})
+		assert(fixture.example("getProfile").emailAddress == "me@example.com")
+		assert(#responses == 0 and #requests == 31)
 		local count = 0
 		for _ in c do count += 1 end
-		assert(count == 22, "execute an example for every configured operation")
+		assert(count == 23, "execute an example for every configured operation")
 	end,
 }

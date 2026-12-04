@@ -13,7 +13,7 @@ return {
 		local names = {}
 		for name in c do table.insert(names, name) end
 		table.sort(names)
-		assert(table.concat(names, ",") == "createDraft,deleteDraft,getDraft,listDrafts,updateDraft", "got " .. table.concat(names, ","))
+		assert(table.concat(names, ",") == "createDraft,deleteDraft,getDraft,getProfile,listDrafts,updateDraft", "got " .. table.concat(names, ","))
 
 		responses = {'{"id":"d2","message":{"id":"m2","snippet":"Long draft","payload":{"mimeType":"text/plain","body":{"attachmentId":"body1","size":900000}}}}'}
 		local long = c.getDraft({id = "d2"})

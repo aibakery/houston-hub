@@ -259,12 +259,14 @@ local function limitBody(value: string, limit: number): (string, boolean)
 	return value, true
 end
 
+-- An attached email Gmail stores as a whole is one attachment, not parts of this message.
 local function collect(part: any, found: Options)
-	if type(part.parts) == "table" then
+	local body = part.body or {}
+	local email = part.mimeType == "message/rfc822" and type(body.attachmentId) == "string"
+	if type(part.parts) == "table" and not email then
 		for _, child in part.parts do collect(child, found) end
 		return
 	end
-	local body = part.body or {}
 	local disposition = string.lower(header(part.headers, "content-disposition") or "")
 	local attached = string.sub(disposition, 1, 10) == "attachment"
 	local filename = if type(part.filename) == "string" and part.filename ~= "" then part.filename else nil
@@ -427,10 +429,16 @@ local function addresses(value: any, field: string): string?
 	return table.concat(list, ", ")
 end
 
--- Appends one base64-encoded MIME part.
-local function part(out: {string}, contentType: string, data: string, disposition: string?)
-	table.insert(out, line("Content-Type", contentType) .. line("Content-Disposition", disposition) .. "Content-Transfer-Encoding: base64\r\n\r\n")
+-- Appends one base64-encoded MIME part. An inline image keeps the Content-ID its HTML refers to.
+local function part(out: {string}, contentType: string, data: string, disposition: string?, contentId: string?)
+	table.insert(out, line("Content-Type", contentType) .. line("Content-Disposition", disposition)
+		.. line("Content-ID", if contentId then "<" .. contentId .. ">" else nil) .. "Content-Transfer-Encoding: base64\r\n\r\n")
 	table.insert(out, base64.encode(data, {wrap = true}))
+end
+
+-- A file name as a Content-Disposition parameter; names outside plain ASCII use RFC 5987.
+local function named(filename: string): string
+	return if string.match(filename, "^[%w%.%-_ ()]+$") then "filename=\"" .. filename .. "\"" else "filename*=UTF-8''" .. url.encode(filename)
 end
 
 -- Returns the opening, separating and closing lines of a multipart body.
@@ -449,26 +457,98 @@ local function attachment(out: {string}, item: any)
 	local file = fs.open(path, "r")
 	local data = await(file:readAll())
 	await(file:close())
-	local name = if string.match(filename, "^[%w%.%-_ ()]+$") then "filename=\"" .. filename .. "\"" else "filename*=UTF-8''" .. url.encode(filename)
-	part(out, text(spec.mimeType or "application/octet-stream", "attachment mimeType"), data, "attachment; " .. name)
+	part(out, text(spec.mimeType or "application/octet-stream", "attachment mimeType"), data, "attachment; " .. named(filename))
 end
 
--- The mailbox's own address, which a reply to all leaves out. Google sign-in grants only narrow
--- Gmail scopes, none of which reads the profile, so it asks the userinfo endpoint instead.
+-- The mailbox's own address, which getProfile returns and a reply to all leaves out. Google
+-- sign-in grants only narrow Gmail scopes, none of which reads the profile, so it asks the
+-- userinfo endpoint instead.
 local function ownAddress(name: string): string
 	if auth.method == "oauth" then return call(name, "GET", "https://www.googleapis.com/oauth2/v2/userinfo").email or "" end
 	return call(name, "GET", API .. "/profile").emailAddress or ""
 end
 
+-- Text placed in an HTML body: its markup characters as entities, its line breaks kept.
+local function escaped(value: string): string
+	return (string.gsub((string.gsub(value, "[&<>\"]", {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ["\""] = "&quot;"})), "\r?\n", "<br>\n"))
+end
+
+-- A composed message is one byte string, which the runtime bounds at 8 MiB once base64 has made it
+-- a third larger. A forwarded original, bodies and attachments together, may take 5 MiB of it.
+local MAX_FORWARDED = 5 * 1024 * 1024
+
+-- The message a forward carries: its subject, the lines Gmail puts above a forwarded message as
+-- text and as HTML, its body in both forms (either may be empty) and its attachments' metadata.
+-- An HTML document's body only: its doctype, head and styles would otherwise apply to the note above it.
+local function bodyOf(html: string): string
+	local lower = string.lower(html)
+	local _, open = string.find(lower, "<body%f[%s>][^>]*>")
+	if not open then return html end
+	local close = string.match(lower, ".*()</body", open + 1) or #html + 1
+	return string.sub(html, open + 1, close - 1)
+end
+
+-- extra is the size of the caller's own attachments. The sizes Gmail reports are added up before
+-- any body or attachment is fetched.
+local function forwarded(name: string, id: any, extra: number): Options
+	local segment = url.segment(text(id, "forward"), "forward")
+	local raw = call(name, "GET", API .. "/messages/" .. segment .. "?format=full")
+	local found: Options = {attachments = {}}
+	collect(raw.payload or {}, found)
+	local size = extra
+	for _, list in {found["text/plain"] or {}, found["text/html"] or {}, found.attachments} do
+		for _, item in list do size += if type(item.size) == "number" then item.size else 0 end
+	end
+	assert(size <= MAX_FORWARDED, name .. " cannot forward this message: with all attachments it takes " .. string.format("%.1f", size / 1048576)
+		.. " MiB and a forward through Houston carries at most 5 MiB. Forward it from Gmail")
+	local plain, rich = message(raw, 0, "text"), message(raw, 0, "html")
+	local lines: {string} = {"---------- Forwarded message ---------"}
+	for _, field in {{"From", plain.from}, {"Date", plain.date}, {"Subject", plain.subject}, {"To", plain.to}, {"Cc", plain.cc}} :: {{any}} do
+		if type(field[2]) == "string" and field[2] ~= "" then table.insert(lines, field[1] .. ": " .. field[2]) end
+	end
+	local above = table.concat(lines, "\n")
+	return {id = segment, subject = plain.subject or "", text = plain.body, html = bodyOf(rich.body), attachments = plain.attachments,
+		above = "\n\n" .. above .. "\n\n", aboveHtml = "<br><br><div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">" .. escaped(above) .. "</div><br>"}
+end
+
 -- Builds the MIME message as pieces and returns them with the thread to post into. inReplyTo
 -- threads a reply to that message: recipients, subject and references default from the original.
--- Otherwise, replacing a draft keeps its thread, threading headers and, if omitted, subject:
--- Gmail moves a draft out of its conversation when an update leaves them out.
+-- forward quotes a message below the caller's note and carries its attachments, in a new
+-- conversation. Otherwise, replacing a draft keeps its thread, threading headers and, if omitted,
+-- subject: Gmail moves a draft out of its conversation when an update leaves them out.
 local function compose(name: string, args: Options, replacing: string?): ({string}, string?)
 	local known = {}
-	for _, field in {"to", "cc", "bcc", "replyTo", "from", "subject", "text", "html", "attachments", "inReplyTo", "replyAll"} do known[field] = true end
+	for _, field in {"to", "cc", "bcc", "replyTo", "from", "subject", "text", "html", "attachments", "inReplyTo", "replyAll", "forward"} do known[field] = true end
 	for key in args do assert(known[key], name .. " received an unknown option " .. key) end
 	local to, cc, subject, threadId, references, inReplyTo = addresses(args.to, "to"), addresses(args.cc, "cc"), args.subject, nil, nil, nil
+	local original: Options? = nil
+	local plain, rich = args.text, args.html
+	local attachments = if args.attachments == nil then {} else args.attachments
+	assert(type(attachments) == "table", "attachments must be an array")
+	if args.forward ~= nil then
+		assert(args.inReplyTo == nil, name .. " takes forward or inReplyTo, not both")
+		assert(args.replyAll ~= true, name .. " with forward takes no replyAll: give the recipients in to and cc")
+		assert(houston.allows("messages:read"), name .. " with forward needs Messages access set to Read, to read the message it forwards")
+		assert(to, name .. " with forward requires to")
+		assert(plain == nil or rich == nil, name .. " with forward takes text or html, not both")
+		local extra = 0
+		for _, item in attachments do
+			extra += await(fs.stat(text(if type(item) == "table" then item.path else item, "attachment path"))).size
+		end
+		local source = forwarded(name, args.forward, extra)
+		original = source
+		if subject == nil then
+			subject = if string.match(string.lower(source.subject), "^fwd?:") then source.subject else "Fwd: " .. source.subject
+		end
+		-- One body: HTML as soon as the note or the original is HTML, so nothing of either is lost.
+		if rich ~= nil or source.html ~= "" then
+			local note = if rich ~= nil then text(rich, "html") elseif plain ~= nil then escaped(text(plain, "text")) else ""
+			rich = note .. source.aboveHtml .. (if source.html ~= "" then source.html else escaped(source.text)) .. "</div>"
+			plain = nil
+		else
+			plain = (if plain ~= nil then text(plain, "text") else "") .. source.above .. source.text
+		end
+	end
 	if args.inReplyTo ~= nil then
 		assert(houston.allows("messages:read"), name .. " with inReplyTo needs Messages access set to Read, to read the message it answers")
 		local metadata = {format = "metadata", metadataHeaders = {"From", "Reply-To", "To", "Cc", "Subject", "Message-ID", "References"}}
@@ -492,10 +572,9 @@ local function compose(name: string, args: Options, replacing: string?): ({strin
 		end
 	end
 	assert(to, name .. " requires to (or inReplyTo)")
-	assert(args.text ~= nil or args.html ~= nil, name .. " requires text or html")
-	local attachments = if args.attachments == nil then {} else args.attachments
-	assert(type(attachments) == "table", "attachments must be an array")
-	if replacing and args.inReplyTo == nil then
+	assert(plain ~= nil or rich ~= nil, name .. " requires text or html")
+	local carried: {Options} = if original then original.attachments else {}
+	if replacing and args.inReplyTo == nil and args.forward == nil then
 		local current = call(name, "GET", API .. "/drafts/" .. replacing .. "?format=metadata").message or {}
 		local headers = current.payload and current.payload.headers
 		threadId, inReplyTo, references = current.threadId, header(headers, "in-reply-to"), header(headers, "references")
@@ -506,26 +585,32 @@ local function compose(name: string, args: Options, replacing: string?): ({strin
 		.. line("Reply-To", addresses(args.replyTo, "replyTo")) .. line("Subject", subject) .. line("In-Reply-To", inReplyTo)
 		.. line("References", references) .. "MIME-Version: 1.0\r\n"}
 	local open, between, close = multipart("mixed")
-	if #attachments > 0 then table.insert(out, open) end
-	if args.text ~= nil and args.html ~= nil then
+	local mixed = #attachments + #carried > 0
+	if mixed then table.insert(out, open) end
+	if plain ~= nil and rich ~= nil then
 		local first, second, last = multipart("alternative")
 		table.insert(out, first)
-		part(out, "text/plain; charset=UTF-8", text(args.text, "text"))
+		part(out, "text/plain; charset=UTF-8", text(plain, "text"))
 		table.insert(out, second)
-		part(out, "text/html; charset=UTF-8", text(args.html, "html"))
+		part(out, "text/html; charset=UTF-8", text(rich, "html"))
 		table.insert(out, last)
-	elseif args.html ~= nil then
-		part(out, "text/html; charset=UTF-8", text(args.html, "html"))
+	elseif rich ~= nil then
+		part(out, "text/html; charset=UTF-8", text(rich, "html"))
 	else
-		part(out, "text/plain; charset=UTF-8", text(args.text, "text"))
+		part(out, "text/plain; charset=UTF-8", text(plain, "text"))
 	end
-	if #attachments > 0 then
-		for _, item in attachments do
-			table.insert(out, between)
-			attachment(out, item)
-		end
-		table.insert(out, close)
+	for _, item in attachments do
+		table.insert(out, between)
+		attachment(out, item)
 	end
+	-- A forwarded message's attachments come from Gmail one at a time and go out as they were.
+	for _, item in carried do
+		table.insert(out, between)
+		local data = call(name, "GET", API .. "/messages/" .. (original :: Options).id .. "/attachments/" .. url.segment(text(item.id, "attachment id"), "attachment id")).data
+		part(out, if type(item.mimeType) == "string" and item.mimeType ~= "" then item.mimeType else "application/octet-stream", base64.decode(text(data, "attachment data")),
+			(if item.inline then "inline" else "attachment") .. (if item.filename then "; " .. named(item.filename) else ""), item.contentId)
+	end
+	if mixed then table.insert(out, close) end
 	return out, threadId
 end
 
@@ -578,6 +663,20 @@ local messageSchema = object({id = ID, threadId = ID, labelIds = STRINGS, snippe
 	attachments = {type = "array", items = object({id = ID, filename = STRING, mimeType = STRING, size = INTEGER, inline = {type = "boolean"}, contentId = STRING}, {"id", "inline"})},
 	headers = {oneOf = {{type = "array", items = object({name = STRING, value = STRING}, {"name", "value"})}, {type = "object", maxProperties = 0}} :: {Options}}}, {"labelIds", "body", "bodyTruncated", "attachments", "headers"})
 if houston.allows("messages:read") or houston.allows("drafts:manage") then reference.sections.reading = READ_OPTIONS end
+
+reference.functions.getProfile = {
+	description = "The connected mailbox's address: {emailAddress}. Available whatever the access.",
+	inputSchema = input({}, {}, {}), outputSchema = object({emailAddress = ID}, {"emailAddress"}),
+	annotations = {readOnlyHint = true, openWorldHint = true},
+}
+function exports.getProfile(input: any): Options
+	assert(next(options(input)) == nil, "getProfile received an unknown option")
+	local address = ownAddress("getProfile")
+	if type(address) ~= "string" or address == "" then
+		houston.fail({operation = "getProfile", layer = "upstream", retryable = false, message = "Google returned no address"})
+	end
+	return {emailAddress = address}
+end
 
 if houston.allows("messages:read") then
 	reference.functions.getMessage = {
@@ -656,17 +755,21 @@ if houston.allows("drafts:manage") then
 	end
 end
 
-local COMPOSE = "Builds MIME from plain fields; do not encode anything yourself. to, cc, bcc and replyTo accept an address or an array. from must be a Gmail send-as address; otherwise Gmail replaces it with the mailbox address, also the default. Supply to or inReplyTo, and nonempty text and/or html. Attachments read session files. Keep the encoded message under 8 MiB (about 5 MiB of attachments); share larger files from Drive. inReplyTo is a Gmail message ID and requires Messages Read: recipients, Re: subject and threading headers default from the original. replyAll=true also copies its To/Cc except yourself; explicit cc overrides that default."
+local COMPOSE = "Builds MIME from plain fields; do not encode anything yourself. to, cc, bcc and replyTo accept an address or an array. from must be a Gmail send-as address; otherwise Gmail replaces it with the mailbox address, also the default. Supply to or inReplyTo, and nonempty text and/or html. Attachments read session files. Keep the encoded message under 8 MiB (about 5 MiB of attachments); share larger files from Drive. inReplyTo is a Gmail message ID and requires Messages Read: recipients, Re: subject and threading headers default from the original. replyAll=true also copies its To/Cc except yourself; explicit cc overrides that default. forward is a Gmail message ID and also requires Messages Read: that message is quoted below your text or html, which is then optional (pass one, not both), its attachments go with it, and the subject defaults to Fwd: and its subject. to is required. A forward starts a new conversation. The forwarded message, its attachments and yours may take 5 MiB together; a larger forward is refused, to be made from Gmail. replyAll does not apply to a forward."
 local addressSchema = {oneOf = {ID, {type = "array", items = ID, minItems = 1}} :: {Options}}
 local composeProperties = {to = addressSchema, cc = addressSchema, bcc = addressSchema, replyTo = addressSchema, from = STRING,
-	subject = STRING, text = ID, html = ID, inReplyTo = ID, replyAll = {type = "boolean", default = false},
+	subject = STRING, text = ID, html = ID, inReplyTo = ID, replyAll = {type = "boolean", default = false}, forward = ID,
 	attachments = {type = "array", items = {oneOf = {ID, object({path = ID, filename = ID, mimeType = ID}, {"path"}, true)}}}}
 local function composeInput(update: boolean): Options
 	local properties = table.clone(composeProperties)
 	local example: Options = {to = "ana@example.com", subject = "Launch plan", text = "Please review the launch plan."}
 	if update then properties.id, example.id = ID, "d1" end
 	local schema = input(properties, if update then {"id"} else {}, example)
-	schema.allOf = {{anyOf = {{required = {"to"}}, {required = {"inReplyTo"}}}}, {anyOf = {{required = {"text"}}, {required = {"html"}}}}}
+	-- A forward reads the message it forwards, so it is documented only where that is allowed.
+	if houston.allows("messages:read") then
+		table.insert(schema.examples, {id = if update then "d1" else nil, forward = "m1", to = "bo@example.com", text = "For your information."})
+	end
+	schema.allOf = {{anyOf = {{required = {"to"}}, {required = {"inReplyTo"}}}}, {anyOf = {{required = {"text"}}, {required = {"html"}}, {required = {"forward"}}}}}
 	return schema
 end
 if houston.allows("drafts:create") or houston.allows("sending:send") then reference.sections.composing = COMPOSE end

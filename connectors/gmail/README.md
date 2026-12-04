@@ -12,13 +12,14 @@ may do in three separate areas:
   - **Organize**: also archive, mark read or unread, apply labels, and create,
     rename and delete labels.
 - **Drafts**
-  - **Create**: prepare new drafts and replies (with attachments) for you to
-    review and send from Gmail.
+  - **Create**: prepare new drafts, replies and forwards (with attachments) for
+    you to review and send from Gmail.
   - **Manage**: also read, edit and delete your drafts.
 - **Sending**
-  - **Send**: send new mail and replies (with attachments) from your address.
+  - **Send**: send new mail, replies and forwards (with attachments) from your
+    address.
 
 > Each area can be set to **None**. Agents can never delete mail or move it to
 > Trash or Spam. Deleted drafts are removed permanently. Gmail stores drafts as
-> messages, so Messages at Read can also show your drafts. Replying in a conversation
-> needs Messages at Read or above, so the agent can read the message it answers.
+> messages, so Messages at Read can also show your drafts. Replying to or forwarding
+> a message needs Messages at Read or above, so the agent can read that message.
