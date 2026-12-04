@@ -69,6 +69,8 @@ return {
 			{c.updateContactGroup, {resourceName = "contactGroups/1a2b"}},
 			{c.modifyContactGroupMembers, {resourceName = "people/c1", resourceNamesToAdd = {"people/c2"}}},
 			{c.copyOtherContactToMyContactsGroup, {resourceName = "people/c1"}},
+			{c.createContact, {}}, {c.createContact, {personFields = "names"}}, {c.createContact, {names = {}}},
+			{c.modifyContactGroupMembers, {resourceName = "contactGroups/1a2b"}}, {c.modifyContactGroupMembers, {resourceName = "contactGroups/1a2b", resourceNamesToAdd = {}}},
 		} :: {{any}} do
 			assert(not pcall(call[1], call[2]), "accepted " .. json.encode(call[2]))
 		end

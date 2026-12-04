@@ -148,11 +148,11 @@ end
 local WRITES = houston.allows("contacts:write")
 local OTHERS = houston.allows("other_contacts:read")
 local reference = {
-	text = "Google People API v1 for the connected account's Google Contacts. Call operations directly, without await: each takes one named options object with Google's camelCase fields and returns Google's JSON unchanged. Contacts and groups are named by Google's resourceName, such as people/c1234567890 or contactGroups/myContacts, as reads return it. Reads return the fields in personFields (readMask for searches); left out, the connector asks for names, emailAddresses, phoneNumbers, organizations, addresses, biographies, birthdays and memberships. Lists return one page: pass nextPageToken as pageToken until it is absent; empty lists are []. Use help({section='operationName'}) for a complete signature and example.",
+	text = "Google People API v1 for the connected account's Google Contacts. Call operations directly, without await: each takes one named options object with Google's camelCase fields and returns Google's JSON unchanged. Contacts and groups are named by Google's resourceName, such as people/c1234567890 or contactGroups/myContacts, as reads return it. Reads return the fields in personFields (readMask for searches); left out, the connector asks for names, emailAddresses, phoneNumbers, organizations, addresses, biographies, birthdays and memberships. Lists return one page: pass nextPageToken as pageToken, with the other options unchanged, until it is absent; empty lists are []. Use help({section='operationName'}) for a complete signature and example.",
 	functions = {} :: {[string]: any},
 	sections = {
 		errors = "No hidden paging or retries. Errors report the HTTP status, Google's message and reason, such as HTTP 404 (NOT_FOUND) for a contact that does not exist. HTTP 429 (RESOURCE_EXHAUSTED) and 5xx are retryable after a pause.",
-		search = "searchContacts searches your contacts (not Other contacts) by the start of names, nicknames, email addresses, phone numbers and organizations, and returns at most 30 results. Google refreshes its search index on request: the connector sends that refresh before each search, but a contact added or changed in the last minutes may still be missing; listContacts always reflects the latest changes.",
+		search = "searchContacts searches your contacts (not Other contacts) by the start of names, nicknames, email addresses, phone numbers and organizations, and returns at most 30 results. Google refreshes its search index on request: the connector sends that refresh before each search, but a contact added or changed in the last minutes may still be missing; listContacts always reflects the latest changes. A search that finds nothing does not prove a contact is missing: check listContacts before creating one.",
 	} :: {[string]: string},
 }
 if OTHERS then
@@ -208,8 +208,8 @@ local function input(properties: Options, required: {string}, ...: Options): Opt
 end
 
 -- resource names the collection whose resourceName the operation takes; warmup marks a search
--- whose index Google refreshes on an empty query.
-type DocumentedEndpoint = Endpoint & {inputSchema: Options, destructive: boolean?, resource: string?, warmup: boolean?}
+-- whose index Google refreshes on an empty query; some lists fields of which one must be given.
+type DocumentedEndpoint = Endpoint & {inputSchema: Options, destructive: boolean?, resource: string?, warmup: boolean?, some: {string}?}
 local ANA = "people/c1234567890"
 local endpoints: {[string]: DocumentedEndpoint} = {
 	listContacts = {method = "GET", path = "/people/me/connections", list = "connections", defaults = {personFields = PERSON_FIELDS},
@@ -236,7 +236,7 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 		inputSchema = input({pageSize = {type = "integer", minimum = 1, maximum = 1000, default = 30}, pageToken = PAGE_TOKEN, groupFields = GROUP_FIELDS}, {},
 			json.decode("{}"), {pageSize = 1000})},
 	getContactGroup = {method = "GET", path = "/contactGroups/{resourceName}", resource = "contactGroups", defaults = {maxMembers = 1000}, query = {"maxMembers", "groupFields"},
-		help = "One group with its members: {resourceName, etag, name, groupType, memberCount, memberResourceNames?}. memberResourceNames lists up to maxMembers people/... names; read them with getPeople.",
+		help = "One group with its members: {resourceName, etag, name, groupType, memberCount, memberResourceNames?}. memberResourceNames lists up to maxMembers people/... names; read them with getPeople, 200 at a time.",
 		inputSchema = input({resourceName = GROUP, maxMembers = {type = "integer", minimum = 0, default = 1000}, groupFields = GROUP_FIELDS}, {"resourceName"},
 			{resourceName = "contactGroups/myContacts"}, {resourceName = "contactGroups/1a2b3c", maxMembers = 0})},
 	listOtherContacts = {method = "GET", path = "/otherContacts", access = "other_contacts:read", list = "otherContacts", defaults = {readMask = OTHER_FIELDS},
@@ -250,11 +250,12 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 		inputSchema = input({query = ID, readMask = {type = "string", minLength = 1, default = OTHER_FIELDS, description = "Comma-separated: names, emailAddresses, phoneNumbers."},
 			pageSize = {type = "integer", minimum = 1, maximum = 30, default = 10}}, {"query"}, {query = "ana@"})},
 	createContact = {method = "POST", path = "/people:createContact", access = "contacts:write", body = true, defaults = {personFields = PERSON_FIELDS}, query = {"personFields"},
+		some = {"names", "emailAddresses", "phoneNumbers", "organizations"},
 		help = "Adds a contact to your contacts and returns it with its resourceName and etag. personFields chooses the fields returned.",
 		inputSchema = input(with(CONTACT, {personFields = FIELDS}), {},
 			{names = {{givenName = "Ana", familyName = "Silva"}}, emailAddresses = {{value = "ana@example.com", type = "work"}}, phoneNumbers = {{value = "+33 6 12 34 56 78", type = "mobile"}},
 				organizations = {{name = "Example Corp", title = "CTO"}}})},
-	updateContact = {method = "PATCH", path = "/people/{resourceName}:updateContact", resource = "people", access = "contacts:write", body = true,
+	updateContact = {method = "PATCH", path = "/people/{resourceName}:updateContact", resource = "people", access = "contacts:write", body = true, destructive = true,
 		defaults = {personFields = PERSON_FIELDS}, query = {"updatePersonFields", "personFields"}, required = {etag = "string", updatePersonFields = "string"},
 		help = "Replaces the fields named in updatePersonFields with the given ones and returns the contact. A field named but left out is cleared; a list such as emailAddresses is replaced whole, so send every entry to keep. etag is the one your last read returned. See help({section='writes'}).",
 		inputSchema = input(with(CONTACT, {resourceName = PERSON, etag = ID,
@@ -277,7 +278,8 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 	deleteContactGroup = {method = "DELETE", path = "/contactGroups/{resourceName}", resource = "contactGroups", access = "contacts:write", destructive = true,
 		help = "Deletes a group and returns {}. Its contacts stay in your contacts. System groups cannot be deleted.",
 		inputSchema = input({resourceName = GROUP}, {"resourceName"}, {resourceName = "contactGroups/1a2b3c"})},
-	modifyContactGroupMembers = {method = "POST", path = "/contactGroups/{resourceName}/members:modify", resource = "contactGroups", access = "contacts:write", body = true,
+	modifyContactGroupMembers = {method = "POST", path = "/contactGroups/{resourceName}/members:modify", resource = "contactGroups", access = "contacts:write", body = true, destructive = true,
+		some = {"resourceNamesToAdd", "resourceNamesToRemove"},
 		help = "Adds contacts to a group and removes others: up to 1000 names in all per call. Returns {notFoundResourceNames?, canNotRemoveLastContactGroupResourceNames?}: contacts that do not exist, and contacts that would be left in no group. Among system groups, only contactGroups/myContacts and contactGroups/starred accept new members.",
 		inputSchema = input({resourceName = GROUP, resourceNamesToAdd = {type = "array", items = PERSON}, resourceNamesToRemove = {type = "array", items = PERSON}}, {"resourceName"},
 			{resourceName = "contactGroups/1a2b3c", resourceNamesToAdd = {ANA}}, {resourceName = "contactGroups/starred", resourceNamesToRemove = {ANA}})},
@@ -288,6 +290,8 @@ local endpoints: {[string]: DocumentedEndpoint} = {
 			readMask = {type = "string", minLength = 1, description = "Comma-separated Person fields of the new contact to return; left out, Google returns only its resourceName and etag."}},
 			{"resourceName"}, {resourceName = "otherContacts/c1234567890"})},
 }
+
+local warmed: {[string]: boolean} = {}
 
 -- Turns a resourceName such as people/c1 into the path segment its operation takes.
 local function resource(name: string, value: any, collection: string): string
@@ -309,18 +313,37 @@ for name, endpoint in endpoints do
 	if endpoint.access == nil or houston.allows(endpoint.access) then
 		-- Body fields pass through to Google; the other operations refuse unknown options.
 		endpoint.inputSchema.additionalProperties = endpoint.body == true
+		if endpoint.some then
+			local choices = {}
+			for _, field in endpoint.some do table.insert(choices, {required = {field}}) end
+			endpoint.inputSchema.anyOf = choices
+		end
 		reference.functions[name] = {description = endpoint.help, inputSchema = endpoint.inputSchema,
 			annotations = {readOnlyHint = endpoint.method == "GET", destructiveHint = endpoint.destructive == true, openWorldHint = true}}
 		exports[name] = function(given: any): any
 			local args = options(given)
 			local collection = endpoint.resource
 			if collection then args.resourceName = resource(name, args.resourceName, collection) end
+			local some = endpoint.some
+			if some then
+				local present = false
+				for _, field in some do
+					local value = args[field]
+					present = present or (value ~= nil and not (type(value) == "table" and next(value) == nil))
+				end
+				assert(present, name .. " requires one of " .. table.concat(some, ", "))
+			end
 			if not endpoint.warmup then return invoke(name, endpoint, args) end
-			-- Google refreshes the search index when it receives an empty query; the input is checked first.
+			-- Google refreshes the search index when it receives an empty query: once per run and
+			-- search, after the input is checked.
 			local href = target(name, endpoint, args)
-			call(name, "GET", API .. endpoint.path .. "?query=&readMask=names")
+			if not warmed[name] then
+				call(name, "GET", API .. endpoint.path .. "?query=&readMask=names")
+				warmed[name] = true
+			end
 			local result = call(name, "GET", href)
-			if result.results == nil then result.results = json.decode("[]") end
+			local list = endpoint.list :: string
+			if result[list] == nil then result[list] = json.decode("[]") end
 			return result
 		end
 	end

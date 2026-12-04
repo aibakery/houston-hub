@@ -43,22 +43,23 @@ return {
 		sent(5, API .. "/people:batchGet?resourceNames=people%2Fc1&resourceNames=people%2Fc404&personFields=names")
 
 		-- A search refreshes Google's index with an empty query, then searches; no result is [].
-		responses = {"{}", '{"results":[{"person":{"resourceName":"people/c1"}}]}', "{}", "{}"}
+		responses = {"{}", '{"results":[{"person":{"resourceName":"people/c1"}}]}', "{}"}
 		assert(c.searchContacts({query = "ana", pageSize = 5}).results[1].person.resourceName == "people/c1")
 		sent(6, API .. "/people:searchContacts?query=&readMask=names")
 		sent(7, API .. "/people:searchContacts?query=ana&readMask=names%2CemailAddresses%2CphoneNumbers%2Corganizations%2Caddresses%2Cbiographies%2Cbirthdays%2Cmemberships&pageSize=5")
+		-- A run refreshes the index once.
 		local none = c.searchContacts({query = "zz", readMask = "names"})
 		assert(json.encode(none.results) == "[]", json.encode(none))
-		sent(9, API .. "/people:searchContacts?query=zz&readMask=names")
+		sent(8, API .. "/people:searchContacts?query=zz&readMask=names")
 
 		-- Groups: members are asked for by default.
 		responses = {'{"contactGroups":[{"resourceName":"contactGroups/myContacts","groupType":"SYSTEM_CONTACT_GROUP"}],"totalItems":1}', '{"resourceName":"contactGroups/1a2b","memberResourceNames":["people/c1"]}', '{"resourceName":"contactGroups/myContacts"}'}
 		assert(c.listContactGroups({pageSize = 1000}).contactGroups[1].groupType == "SYSTEM_CONTACT_GROUP")
-		sent(10, API .. "/contactGroups?pageSize=1000")
+		sent(9, API .. "/contactGroups?pageSize=1000")
 		assert(c.getContactGroup({resourceName = "contactGroups/1a2b"}).memberResourceNames[1] == "people/c1")
-		sent(11, API .. "/contactGroups/1a2b?maxMembers=1000")
+		sent(10, API .. "/contactGroups/1a2b?maxMembers=1000")
 		c.getContactGroup({resourceName = "contactGroups/myContacts", maxMembers = 0, groupFields = "name"})
-		sent(12, API .. "/contactGroups/myContacts?maxMembers=0&groupFields=name")
+		sent(11, API .. "/contactGroups/myContacts?maxMembers=0&groupFields=name")
 		assert(#responses == 0)
 
 		-- Invalid input never reaches Google, a search's refresh included.
