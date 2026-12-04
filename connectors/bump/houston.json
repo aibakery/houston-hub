@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "name": "Bump",
+  "description": "Let your AI use the Bump tools available to your account.",
+  "files": ["connector.luau"],
+  "icon": "icon.png",
+  "access": [
+    {
+      "name": "tools",
+      "label": "Bump tools",
+      "description": "Discover lists tool names and schemas. Execute lets your AI call every tool Bump makes available to your account, including tools that change data. This does not narrow Bump's OAuth permissions.",
+      "levels": [
+        {"value": "discover", "label": "Discover"},
+        {"value": "execute", "label": "Execute"}
+      ],
+      "default": "discover"
+    }
+  ],
+  "publisher": {
+    "client_id": {
+      "type": "string",
+      "label": "Bump OAuth client ID",
+      "description": "Register a public OAuth client with Bump for this publication's displayed callback URL. Use token_endpoint_auth_method none and PKCE S256.",
+      "required": true
+    }
+  },
+  "auth": {
+    "oauth": {
+      "type": "oauth2",
+      "label": "Connect with Bump",
+      "authorize_url": "https://mcp-beta.amo.co/oauth/authorize",
+      "token_url": "https://mcp-beta.amo.co/oauth/token",
+      "client_id": "{{publisher.client_id}}",
+      "client_auth": "none",
+      "pkce": "S256",
+      "scopes": [{"values": ["mcp"]}],
+      "authorize_params": {"resource": "https://mcp-beta.amo.co/mcp"},
+      "token_params": {"resource": "https://mcp-beta.amo.co/mcp"},
+      "refresh_params": {"resource": "https://mcp-beta.amo.co/mcp"}
+    }
+  },
+  "proxy": [
+    {
+      "match": {
+        "protocol": "http",
+        "host": ["mcp-beta.amo.co"],
+        "method": ["POST", "DELETE"],
+        "path": ["/mcp"]
+      },
+      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.oauth.access_token}}"}}}
+    }
+  ]
+}
