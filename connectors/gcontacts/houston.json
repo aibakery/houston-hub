@@ -1,0 +1,290 @@
+{
+  "connection_label": [
+    {
+      "if": "{{ isDefined auth.oauth }}",
+      "request": {
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.oauth.access_token}}"
+          }
+        },
+        "method": "GET",
+        "url": "https://www.googleapis.com/oauth2/v2/userinfo"
+      },
+      "select": "/email"
+    }
+  ],
+  "schema_version": 2,
+  "name": "Google Contacts",
+  "warning": "**Early access.** Google is still reviewing Houston's access to Google Contacts. Until it approves, only members of the Houston team can connect, and Google ends each connection after seven days: connect again to keep using it.",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "access": [
+    {
+      "name": "contacts",
+      "label": "Contacts",
+      "description": "Read lets agents list, search and read your contacts and contact groups. Write also lets them add, change and delete contacts, and create, rename and delete groups and change their members.",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    },
+    {
+      "name": "other_contacts",
+      "label": "Other contacts",
+      "description": "Read lets agents list and search the addresses Google saves when you exchange mail with people you have not added to your contacts. With Contacts at Write, they can also add one to your contacts.",
+      "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
+        {
+          "value": "read",
+          "label": "Read"
+        }
+      ],
+      "default": "read"
+    }
+  ],
+  "auth": {
+    "oauth": {
+      "type": "oauth2",
+      "label": "Connect with Google",
+      "brand": "google",
+      "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+      "token_url": "https://oauth2.googleapis.com/token",
+      "client_id": "{{publisher.client_id}}",
+      "client_secret": "{{publisher.client_secret}}",
+      "client_auth": "body",
+      "pkce": "S256",
+      "require_refresh": true,
+      "authorize_params": {
+        "access_type": "offline",
+        "include_granted_scopes": "false",
+        "prompt": "consent"
+      },
+      "scopes": [
+        {
+          "values": [
+            "https://www.googleapis.com/auth/userinfo.email"
+          ]
+        },
+        {
+          "if": "{{ is access.contacts \"read\" }}",
+          "values": [
+            "https://www.googleapis.com/auth/contacts.readonly"
+          ]
+        },
+        {
+          "if": "{{ is access.contacts \"write\" }}",
+          "values": [
+            "https://www.googleapis.com/auth/contacts"
+          ]
+        },
+        {
+          "if": "{{ is access.other_contacts \"read\" }}",
+          "values": [
+            "https://www.googleapis.com/auth/contacts.other.readonly"
+          ]
+        }
+      ],
+      "account": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/oauth2/v2/userinfo",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.oauth.access_token}}"
+          }
+        },
+        "label": "/email"
+      }
+    }
+  },
+  "publisher": {
+    "client_id": {
+      "type": "string",
+      "label": "Google OAuth client ID",
+      "required": true,
+      "order": 1
+    },
+    "client_secret": {
+      "type": "secret",
+      "label": "Google OAuth client secret",
+      "required": true,
+      "order": 2
+    }
+  },
+  "proxy": [
+    {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/people/me/connections",
+          "/v1/people/{resourceName}",
+          "/v1/people:batchGet",
+          "/v1/people:searchContacts",
+          "/v1/contactGroups",
+          "/v1/contactGroups/{resourceName}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.other_contacts \"read\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/otherContacts",
+          "/v1/otherContacts:search"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.contacts \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/people:createContact",
+          "/v1/contactGroups",
+          "/v1/contactGroups/{resourceName}/members:modify"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.contacts \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "PATCH"
+        ],
+        "path": [
+          "/v1/people/{resourceName}:updateContact"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.contacts \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/contactGroups/{resourceName}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ allows access.contacts \"write\" }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v1/people/{resourceName}:deleteContact",
+          "/v1/contactGroups/{resourceName}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (allows access.contacts \"write\") (allows access.other_contacts \"read\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "people.googleapis.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/otherContacts/{resourceName}:copyOtherContactToMyContactsGroup"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      }
+    }
+  ]
+}
