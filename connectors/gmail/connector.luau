@@ -259,12 +259,14 @@ local function limitBody(value: string, limit: number): (string, boolean)
 	return value, true
 end
 
+-- An attached email Gmail stores as a whole is one attachment, not parts of this message.
 local function collect(part: any, found: Options)
-	if type(part.parts) == "table" then
+	local body = part.body or {}
+	local email = part.mimeType == "message/rfc822" and type(body.attachmentId) == "string"
+	if type(part.parts) == "table" and not email then
 		for _, child in part.parts do collect(child, found) end
 		return
 	end
-	local body = part.body or {}
 	local disposition = string.lower(header(part.headers, "content-disposition") or "")
 	local attached = string.sub(disposition, 1, 10) == "attachment"
 	local filename = if type(part.filename) == "string" and part.filename ~= "" then part.filename else nil
@@ -477,20 +479,35 @@ local MAX_FORWARDED = 5 * 1024 * 1024
 
 -- The message a forward carries: its subject, the lines Gmail puts above a forwarded message as
 -- text and as HTML, its body in both forms (either may be empty) and its attachments' metadata.
-local function forwarded(name: string, id: any): Options
+-- An HTML document's body only: its doctype, head and styles would otherwise apply to the note above it.
+local function bodyOf(html: string): string
+	local lower = string.lower(html)
+	local _, open = string.find(lower, "<body%f[%s>][^>]*>")
+	if not open then return html end
+	local close = string.match(lower, ".*()</body", open + 1) or #html + 1
+	return string.sub(html, open + 1, close - 1)
+end
+
+-- extra is the size of the caller's own attachments. The sizes Gmail reports are added up before
+-- any body or attachment is fetched.
+local function forwarded(name: string, id: any, extra: number): Options
 	local segment = url.segment(text(id, "forward"), "forward")
 	local raw = call(name, "GET", API .. "/messages/" .. segment .. "?format=full")
-	local plain, rich = message(raw, 0, "text"), message(raw, 0, "html")
-	local size = #plain.body + #rich.body
-	for _, item in plain.attachments do size += if type(item.size) == "number" then item.size else 0 end
-	assert(size <= MAX_FORWARDED, name .. " cannot forward this message: with its attachments it takes " .. string.format("%.1f", size / 1048576)
+	local found: Options = {attachments = {}}
+	collect(raw.payload or {}, found)
+	local size = extra
+	for _, list in {found["text/plain"] or {}, found["text/html"] or {}, found.attachments} do
+		for _, item in list do size += if type(item.size) == "number" then item.size else 0 end
+	end
+	assert(size <= MAX_FORWARDED, name .. " cannot forward this message: with all attachments it takes " .. string.format("%.1f", size / 1048576)
 		.. " MiB and a forward through Houston carries at most 5 MiB. Forward it from Gmail")
+	local plain, rich = message(raw, 0, "text"), message(raw, 0, "html")
 	local lines: {string} = {"---------- Forwarded message ---------"}
 	for _, field in {{"From", plain.from}, {"Date", plain.date}, {"Subject", plain.subject}, {"To", plain.to}, {"Cc", plain.cc}} :: {{any}} do
 		if type(field[2]) == "string" and field[2] ~= "" then table.insert(lines, field[1] .. ": " .. field[2]) end
 	end
 	local above = table.concat(lines, "\n")
-	return {id = segment, subject = plain.subject or "", text = plain.body, html = rich.body, attachments = plain.attachments,
+	return {id = segment, subject = plain.subject or "", text = plain.body, html = bodyOf(rich.body), attachments = plain.attachments,
 		above = "\n\n" .. above .. "\n\n", aboveHtml = "<br><br><div class=\"gmail_quote\"><div dir=\"ltr\" class=\"gmail_attr\">" .. escaped(above) .. "</div><br>"}
 end
 
@@ -506,12 +523,19 @@ local function compose(name: string, args: Options, replacing: string?): ({strin
 	local to, cc, subject, threadId, references, inReplyTo = addresses(args.to, "to"), addresses(args.cc, "cc"), args.subject, nil, nil, nil
 	local original: Options? = nil
 	local plain, rich = args.text, args.html
+	local attachments = if args.attachments == nil then {} else args.attachments
+	assert(type(attachments) == "table", "attachments must be an array")
 	if args.forward ~= nil then
 		assert(args.inReplyTo == nil, name .. " takes forward or inReplyTo, not both")
+		assert(args.replyAll ~= true, name .. " with forward takes no replyAll: give the recipients in to and cc")
 		assert(houston.allows("messages:read"), name .. " with forward needs Messages access set to Read, to read the message it forwards")
 		assert(to, name .. " with forward requires to")
 		assert(plain == nil or rich == nil, name .. " with forward takes text or html, not both")
-		local source = forwarded(name, args.forward)
+		local extra = 0
+		for _, item in attachments do
+			extra += await(fs.stat(text(if type(item) == "table" then item.path else item, "attachment path"))).size
+		end
+		local source = forwarded(name, args.forward, extra)
 		original = source
 		if subject == nil then
 			subject = if string.match(string.lower(source.subject), "^fwd?:") then source.subject else "Fwd: " .. source.subject
@@ -549,10 +573,8 @@ local function compose(name: string, args: Options, replacing: string?): ({strin
 	end
 	assert(to, name .. " requires to (or inReplyTo)")
 	assert(plain ~= nil or rich ~= nil, name .. " requires text or html")
-	local attachments = if args.attachments == nil then {} else args.attachments
-	assert(type(attachments) == "table", "attachments must be an array")
 	local carried: {Options} = if original then original.attachments else {}
-	if replacing and args.inReplyTo == nil then
+	if replacing and args.inReplyTo == nil and args.forward == nil then
 		local current = call(name, "GET", API .. "/drafts/" .. replacing .. "?format=metadata").message or {}
 		local headers = current.payload and current.payload.headers
 		threadId, inReplyTo, references = current.threadId, header(headers, "in-reply-to"), header(headers, "references")
@@ -733,7 +755,7 @@ if houston.allows("drafts:manage") then
 	end
 end
 
-local COMPOSE = "Builds MIME from plain fields; do not encode anything yourself. to, cc, bcc and replyTo accept an address or an array. from must be a Gmail send-as address; otherwise Gmail replaces it with the mailbox address, also the default. Supply to or inReplyTo, and nonempty text and/or html. Attachments read session files. Keep the encoded message under 8 MiB (about 5 MiB of attachments); share larger files from Drive. inReplyTo is a Gmail message ID and requires Messages Read: recipients, Re: subject and threading headers default from the original. replyAll=true also copies its To/Cc except yourself; explicit cc overrides that default. forward is a Gmail message ID and also requires Messages Read: that message is quoted below your text or html, which is then optional (pass one, not both), its attachments go with it, and the subject defaults to Fwd: and its subject. to is required. A forward starts a new conversation. The forwarded message and its attachments may take 5 MiB together; a larger one is refused, to be forwarded from Gmail."
+local COMPOSE = "Builds MIME from plain fields; do not encode anything yourself. to, cc, bcc and replyTo accept an address or an array. from must be a Gmail send-as address; otherwise Gmail replaces it with the mailbox address, also the default. Supply to or inReplyTo, and nonempty text and/or html. Attachments read session files. Keep the encoded message under 8 MiB (about 5 MiB of attachments); share larger files from Drive. inReplyTo is a Gmail message ID and requires Messages Read: recipients, Re: subject and threading headers default from the original. replyAll=true also copies its To/Cc except yourself; explicit cc overrides that default. forward is a Gmail message ID and also requires Messages Read: that message is quoted below your text or html, which is then optional (pass one, not both), its attachments go with it, and the subject defaults to Fwd: and its subject. to is required. A forward starts a new conversation. The forwarded message, its attachments and yours may take 5 MiB together; a larger forward is refused, to be made from Gmail. replyAll does not apply to a forward."
 local addressSchema = {oneOf = {ID, {type = "array", items = ID, minItems = 1}} :: {Options}}
 local composeProperties = {to = addressSchema, cc = addressSchema, bcc = addressSchema, replyTo = addressSchema, from = STRING,
 	subject = STRING, text = ID, html = ID, inReplyTo = ID, replyAll = {type = "boolean", default = false}, forward = ID,

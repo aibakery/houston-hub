@@ -117,10 +117,62 @@ return {
 		assert(not ok and string.find(tostring(err), "at most 5 MiB", 1, true) and string.find(tostring(err), "Forward it from Gmail", 1, true), tostring(err))
 		assert(#requests == before + 1 and #responses == 0, "attachments of a message too large to forward were fetched")
 
+		-- The caller's own files count toward that limit.
+		original.payload.parts[2].body.size = 4 * 1024 * 1024
+		local big = fs.open("files/big.bin", "w")
+		big:write(string.rep("x", 2 * 1024 * 1024))
+		await(big:close())
+		responses = {json.encode(original)}
+		before = #requests
+		ok, err = pcall(c.sendMessage, {forward = "o1", to = "bo@example.com", attachments = {{path = "files/big.bin"}}})
+		assert(not ok and string.find(tostring(err), "at most 5 MiB", 1, true) and #requests == before + 1 and #responses == 0, tostring(err))
+
+		-- An attached email goes as one file and is not read as the message's own body.
+		local nested = {id = "o3", payload = {mimeType = "multipart/mixed", headers = {{name = "Subject", value = "Old thread"}}, parts = {
+			{mimeType = "text/plain", body = {data = encoded("Outer text")}},
+			{mimeType = "message/rfc822", filename = "old.eml", body = {attachmentId = "A3", size = 7},
+				parts = {{mimeType = "text/html", body = {data = encoded("<p>Inner</p>")}}}},
+		}}}
+		responses = {json.encode(nested), json.encode({size = 7, data = encoded("EMLDATA")}), '{"id":"s3"}'}
+		c.sendMessage({forward = "o3", to = "bo@example.com"})
+		assert(requests[#requests - 1].url == API .. "/messages/o3/attachments/A3", requests[#requests - 1].url)
+		mixed = parts(select(2, entity(select(2, uploaded(requests[#requests])))), "=_houston_mixed")
+		bodyHead, body = entity(mixed[1])
+		body = base64.decode(body)
+		assert(string.find(bodyHead, "text/plain", 1, true) and string.sub(body, -10) == "Outer text" and not string.find(body, "Inner", 1, true), body)
+		fileHead, fileBody = entity(mixed[2])
+		assert(string.find(fileHead, "Content-Type: message/rfc822", 1, true) and string.find(fileHead, 'filename="old.eml"', 1, true) and base64.decode(fileBody) == "EMLDATA", fileHead)
+
+		-- An HTML original that is a whole document gives only its body, so its head and styles
+		-- never reach the note above it.
+		local page = '<!DOCTYPE html><html><head><style>p{display:none}</style></head><BODY class="x"><p>Hi</p></BODY></html>'
+		local document = {id = "o4", payload = {mimeType = "text/html", headers = {{name = "Subject", value = "News"}}, body = {data = encoded(page)}}}
+		responses = {json.encode(document), '{"id":"s4"}'}
+		c.sendMessage({forward = "o4", to = "bo@example.com", text = "Note"})
+		body = base64.decode(select(2, entity(select(2, uploaded(requests[#requests])))))
+		assert(string.find(body, "Note", 1, true) == 1 and string.find(body, "<p>Hi</p></div>", 1, true), body)
+		assert(not string.find(body, "<style", 1, true) and not string.find(body, "DOCTYPE", 1, true) and not string.find(string.lower(body), "</body", 1, true), body)
+
+		-- A body Gmail stores as an attachment is not fetched once the sizes show the forward is too large.
+		document.payload.body = {attachmentId = "B1", size = 6 * 1024 * 1024}
+		responses = {json.encode(document)}
+		before = #requests
+		ok, err = pcall(c.sendMessage, {forward = "o4", to = "bo@example.com"})
+		assert(not ok and string.find(tostring(err), "at most 5 MiB", 1, true) and #requests == before + 1 and #responses == 0, tostring(err))
+
+		-- A draft updated into a forward leaves its conversation: the draft's thread is never read.
+		responses = {json.encode(plain), '{"id":"d1","message":{"id":"m1"}}'}
+		before = #requests
+		assert(c.updateDraft({id = "d1", forward = "o2", to = "ana@example.com"}).id == "d1")
+		assert(#requests == before + 2 and requests[before + 2].method == "PUT" and requests[before + 2].url == UPLOAD .. "/drafts/d1?uploadType=multipart", requests[#requests].url)
+		metadata, mime = uploaded(requests[before + 2])
+		assert(metadata.message.threadId == nil and not string.find(mime, "In-Reply-To", 1, true) and not string.find(mime, "References", 1, true), json.encode(metadata))
+
 		-- Invalid forwards never reach Google.
 		before = #requests
 		for _, args in {
 			{forward = "o1"}, {forward = "o1", to = "bo@example.com", inReplyTo = "o2"}, {forward = "o1", to = "bo@example.com", text = "a", html = "<p>a</p>"},
+			{forward = "o1", to = "bo@example.com", replyAll = true},
 			{forward = "o/1", to = "bo@example.com"}, {forward = "..", to = "bo@example.com"}, {forward = "", to = "bo@example.com"}, {forward = 5, to = "bo@example.com"},
 		} do
 			assert(not pcall(c.sendMessage, args), "accepted " .. json.encode(args))
