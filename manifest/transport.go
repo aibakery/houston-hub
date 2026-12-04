@@ -13,7 +13,14 @@ import (
 
 var headerRE = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 var ownedHeaders = map[string]bool{"host": true, "content-length": true, "transfer-encoding": true, "connection": true, "keep-alive": true, "te": true, "trailer": true, "upgrade": true, "proxy-authorization": true, "proxy-authenticate": true}
-var methods = map[string]bool{"GET": true, "HEAD": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true, "OPTIONS": true}
+var httpMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "REPORT", "MKCALENDAR"}
+var methods = func() map[string]bool {
+	set := map[string]bool{}
+	for _, method := range httpMethods {
+		set[method] = true
+	}
+	return set
+}()
 
 func ValidHeaderValue(s string) bool {
 	for _, r := range s {

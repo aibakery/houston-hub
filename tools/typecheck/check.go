@@ -66,6 +66,7 @@ local base64: {
 type ShaOptions = {encoding:("hex" | "base64" | "raw")?}
 type ShaDigest = ((Bytes,ShaOptions?)->string) & ((Reader,ShaOptions?)->Operation<string>)
 local sha: {sha1:ShaDigest,sha256:ShaDigest,sha512:ShaDigest} = nil :: any
+local tz: {toUtc:(string,string)->string,toLocal:(string,string)->string,vtimezone:(string,string)->string} = nil :: any
 type DbParam = string | number | boolean
 type DbQuery = {sql:string,params:({DbParam} | {[string]:DbParam})?,maxRows:number?,readOnly:boolean?}
 type DbResult = {columns:{string},rows:{{[string]:any}},truncated:boolean,affectedRows:number?,lastInsertId:number?}
