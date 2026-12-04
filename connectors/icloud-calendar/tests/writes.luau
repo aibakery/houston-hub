@@ -20,8 +20,8 @@ local function build()
 		["PROPFIND " .. HOME] = {207, multistatus(
 			response("/123456789/calendars/home/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>"),
 			response("/123456789/calendars/trips/", "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>"))},
-		["PROPFIND " .. HOME .. "inbox/"] = {207, multistatus(response("/123456789/calendars/inbox/",
-			"<c:schedule-default-calendar-URL><d:href>/123456789/calendars/home/</d:href></c:schedule-default-calendar-URL>"))},
+		["PROPFIND " .. ROOT .. "123456789/calendars/inbox/"] = {207, multistatus(response("/123456789/calendars/inbox/",
+			"<c:schedule-default-calendar-URL><d:href>https://caldav.icloud.com/123456789/calendars/home/</d:href></c:schedule-default-calendar-URL>"))},
 		["GET " .. HOME .. "home/7A1C.ics"] = {200, table.concat({"BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:7A1C", "DTSTAMP:20261201T000000Z",
 			"SUMMARY:Dîner", "DTSTART:20261208T190000Z", "DTEND:20261208T210000Z", "END:VEVENT", "END:VCALENDAR"}, "\r\n") .. "\r\n", {etag = {"\"C=1@U=2\""}}},
 	}

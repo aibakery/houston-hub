@@ -126,8 +126,7 @@
           "PROPFIND"
         ],
         "path": [
-          "/",
-          "/{dsid}/principal/"
+          "/"
         ]
       },
       "action": {
@@ -147,6 +146,7 @@
           "PROPFIND"
         ],
         "path": [
+          "/{dsid}/principal/",
           "/{dsid}/calendars/"
         ]
       },

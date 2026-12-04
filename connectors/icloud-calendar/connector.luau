@@ -1255,8 +1255,7 @@ local function discover(operation: string): Account
 		if string.match(string.lower(item), "^mailto:") then table.insert(addresses, address(item)) end
 	end
 	local inboxHref = hrefs(props["schedule-inbox-URL"])[1]
-	-- Like calendars, resolved against the home, so on iCloud it lands on the partition host.
-	local inbox = if inboxHref then absolute(operation, inboxHref, home) else nil
+	local inbox = if inboxHref then absolute(operation, inboxHref, principalHref) else nil
 	local _, entries = davReply(operation, await(dav("PROPFIND", home, "1", CALENDARS)))
 	local calendars: {Calendar} = {}
 	for _, entry in entries do
@@ -1319,6 +1318,14 @@ local function calendarZone(calendar: Calendar, override: Zone?): Zone
 	return UTC
 end
 
+-- Whether two addresses name the same collection or resource. Hosts may differ: iCloud names one
+-- calendar on both caldav.icloud.com and its partition host, and reach() already vetted both.
+local function samePath(a: string, b: string): boolean
+	local _, pathA = split(a)
+	local _, pathB = split(b)
+	return pathA == pathB or pathA .. "/" == pathB or pathA == pathB .. "/"
+end
+
 -- The account's calendars that a caller's href names, or all of them up to MAX_CALENDARS.
 local function chosen(operation: string, account: Account, href: any): {Calendar}
 	if href == nil then
@@ -1330,7 +1337,7 @@ local function chosen(operation: string, account: Account, href: any): {Calendar
 	local target = absolute(operation, text(href, "calendar"), account.home)
 	if string.sub(target, -1) ~= "/" then target ..= "/" end
 	for _, calendar in account.calendars do
-		if calendar.href == target then return {calendar} end
+		if samePath(calendar.href, target) then return {calendar} end
 	end
 	error("calendar " .. string.sub(target, 1, 300) .. " is not one of the account's event calendars; use calendars.list")
 end
@@ -1339,12 +1346,14 @@ end
 -- without dot segments or the escapes a server could read as another path (%2F, %5C, %2E, %25).
 local function holder(operation: string, account: Account, href: any): (string, Calendar)
 	local target = absolute(operation, text(href, "href"), account.home)
+	local _, path = split(target)
 	for _, calendar in account.calendars do
-		local base = calendar.href :: string
-		local rest = string.sub(target, #base + 1)
-		if string.sub(target, 1, #base) == base and rest ~= "" and rest ~= "." and rest ~= ".." and not string.find(rest, "[/\\]")
+		local origin, base = split(calendar.href)
+		local rest = string.sub(path, #base + 1)
+		if string.sub(path, 1, #base) == base and rest ~= "" and rest ~= "." and rest ~= ".." and not string.find(rest, "[/\\]")
 			and not string.find(string.upper(rest), "%%2[FE5]") and not string.find(string.upper(rest), "%%5C") then
-			return target, calendar
+			-- The request goes to the host that serves the calendar.
+			return "https://" .. origin .. path, calendar
 		end
 	end
 	error("href " .. string.sub(target, 1, 300) .. " is not an event in one of the account's calendars; use events.list")
@@ -2387,20 +2396,22 @@ if CALENDAR_WRITES then
 		local account = discover("calendars.delete")
 		local calendar = chosen("calendars.delete", account, text(args.href, "href"))[1]
 		if account.inbox then
-			-- A server that will not say which calendar is the default has none to protect.
+			-- A server with a scheduling inbox must say which calendar is the default before one is deleted;
+			-- one that names none in a readable inbox has none to protect.
 			local reply = await(dav("PROPFIND", account.inbox :: string, "0", DEFAULT)) :: HttpResponse
 			local found: {Response} = {}
 			if reply.statusCode == 207 then
 				found = select(2, davReply("calendars.delete", reply))
-			elseif reply.statusCode == 403 or reply.statusCode == 404 then
-				reply.body:close()
 			else
-				fail("calendars.delete", reply, false)
+				local snippet = await(reply.body:readPrefix(4096))
+				if reply.statusCode == 403 or reply.statusCode == 404 then
+					upstream("calendars.delete", SERVICE .. " would not say which calendar is the default (HTTP " .. reply.statusCode .. "), so none is deleted", reply.statusCode)
+				end
+				fail("calendars.delete", reply, false, nil, snippet)
 			end
 			local default = if found[1] then hrefs(found[1].props["schedule-default-calendar-URL"])[1] else nil
-			-- Resolved against the home, so on iCloud a default named on the generic host maps to the partition host.
-			local defaultHref = if default then absolute("calendars.delete", default :: string, account.home) else nil
-			if defaultHref and (defaultHref == calendar.href or defaultHref .. "/" == calendar.href) then
+			local defaultHref = if default then absolute("calendars.delete", default :: string, account.inbox :: string) else nil
+			if defaultHref and samePath(defaultHref, calendar.href) then
 				error("this is the account's default calendar, where invitations arrive; it cannot be deleted")
 			end
 		end

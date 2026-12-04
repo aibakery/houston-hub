@@ -43,6 +43,7 @@ return {
 			local p49 = "https://p49-caldav.icloud.com/123456789/calendars/"
 			route("PROPFIND", "https://caldav.icloud.com/", true)
 			route("PROPFIND", "https://caldav.icloud.com/123456789/principal/", true)
+			route("PROPFIND", "https://p49-caldav.icloud.com/123456789/principal/", true)
 			route("PROPFIND", p49, true)
 			route("PROPFIND", "https://caldav.icloud.com/123456789/calendars/", true)
 			for _, method in {"GET", "PROPFIND", "REPORT"} do
@@ -61,7 +62,6 @@ return {
 				{"PROPPATCH", p49 .. "home/"},
 				{"GET", p49 .. "home/sub/4f1c2a.ics"},
 				{"PROPFIND", "https://p49-caldav.icloud.com/"},
-				{"PROPFIND", "https://p49-caldav.icloud.com/123456789/principal/"},
 				{"PROPFIND", "https://p49-contacts.icloud.com/123456789/carddavhome/card/"},
 				{"REPORT", "https://contacts.icloud.com/123456789/carddavhome/card/"},
 				{"GET", "https://setup.icloud.com/setup/ws/1/accountLogin"},
