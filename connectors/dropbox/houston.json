@@ -87,7 +87,7 @@
       "type": "markdown",
       "if": "{{ is config.access_mode \"custom\" }}",
       "content": "Set existing folder paths to `read-only` or `read-write`. Rules include subfolders; the most specific rule wins. Other paths are blocked.",
-      "order": 2
+      "order": 3
     },
     "custom_limits_help": {
       "type": "markdown",
@@ -101,7 +101,7 @@
       "if": "{{ is config.access_mode \"custom\" }}",
       "label": "Folder access",
       "multiline": true,
-      "order": 3,
+      "order": 2,
       "required": true,
       "type": "string"
     }
