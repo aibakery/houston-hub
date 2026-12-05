@@ -19,8 +19,9 @@ may do in three separate areas:
   - **Send**: send new mail, replies and forwards (with attachments) from your
     address.
 
-The optional **Rate limits** card controls send attempts per 24 hours for each
-connection (100 by default). New messages, replies and forwards count; drafts do
+With Sending set to Send, the optional **Rate limits** card controls send attempts
+per 24 hours for the whole connection (100 by default) and independently for each
+Houston user (25 by default). Both budgets must have room. New messages, replies and forwards count; drafts do
 not. Failed attempts also count because Google may have accepted a message before
 a timeout. This safety budget is separate from Google's own quotas.
 

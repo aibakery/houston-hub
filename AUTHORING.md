@@ -195,46 +195,56 @@ older deployments still reject style elements.
 ### Optional connection rate limits
 
 Declare named counters in `houston.json` when a connector needs a configurable
-usage budget. Each entry in `rate_limits` supplies `label`, `description`, `min`,
-`max`, `default`, and `period_seconds` (integer seconds). For example:
+usage budget. Each entry in `rate_limits` supplies a `label`, optional `description`,
+`period_seconds` (integer seconds), and one or both of `connection` and `user`.
+Each scope declares its own integer `min`, `max`, and `default`. For example:
 
 ```json
 "rate_limits": {
   "sent_messages": {
     "label": "Messages sent",
-    "description": "Maximum send attempts per 24 hours for this connection.",
-    "min": 0,
-    "max": 10000,
-    "default": 100,
+    "description": "Maximum send attempts per 24 hours.",
+    "if": "{{ allows access.sending \"send\" }}",
+    "connection": {"min": 0, "max": 10000, "default": 100},
+    "user": {"min": 0, "max": 10000, "default": 25},
     "period_seconds": 86400
   }
 }
 ```
 
 In connector code, `houston.rateLimit.get("sent_messages")` reads the effective
-budget and `houston.rateLimit.consume("sent_messages", amount?)` atomically
-reserves a positive integer amount (default 1). Both return completed data,
-without `await`: `{name, limit, used, remaining, reset_at, period_seconds}`.
+budgets and `houston.rateLimit.consume("sent_messages", amount?)` atomically
+reserves a positive integer amount (default 1) in every declared scope. If either
+scope refuses, neither is charged. Both methods return completed data, without
+`await`: `{name, period_seconds, connection?, user?}`. Each present scope contains
+`{limit, used, remaining, reset_at}`; undeclared scopes are absent.
 `reset_at` is a UTC timestamp string, or `nil` before a window starts.
 An exhausted counter throws an error with code `rate_limited` and guidance
 about when to retry. Unknown names fail; a connector cannot create counters at
 runtime. These methods are unavailable during initialization or from caller
 scripts. Like other native operations, they count toward the invocation budget.
 
-Counters belong to a connection, so concurrent agents share the same budget.
-The window begins with its first successful consumption. Editing a limit or
+The connection budget is shared by every user and agent using that connection.
+The per-user threshold applies independently to each authenticated Houston user;
+all agents acting for that user share the same counter. Houston supplies the
+identity, and connector code cannot select or forge it.
+Each counter's window begins with its first successful consumption. Editing a limit or
 publishing a revised declaration does not require reconnecting or reset an
 active window. Zero blocks consumption when the declaration allows it.
-Connection configuration shows these optional controls in a folded card.
+Connection configuration shows these optional controls in a folded card. An
+optional `if` uses the existing predicate language with public `config` and
+`access` values to control visibility. It cannot read secrets, publisher settings,
+or authentication data. Visibility never disables enforcement or resets usage;
+changing a presentation-only setting does not require reconnecting.
 
 Validate inputs and prepare the operation first, then consume immediately before
 its side effect. Consumption is not refunded: provider timeouts can mean the
 operation succeeded. This API enforces only the operations that connector code
-charges, and separate calls are separate reservations. Use one counter per
-operation until an atomic multi-counter operation is needed. These budgets are
+charges, and calls for different names are separate reservations. These budgets are
 connector safety controls; provider quotas still apply independently.
 
-Conformance fixtures receive isolated counters initialized to manifest defaults.
+Conformance fixtures receive isolated counters initialized to manifest defaults,
+with one synthetic authenticated user and atomic charging of both scopes.
 They can use `get` and `consume` to verify charging and exhaustion without a
 database or live account.
 
