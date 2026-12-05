@@ -24,7 +24,7 @@
     {
       "name": "files",
       "label": "Files",
-      "description": "Find, read, download, upload and organize files and folders.",
+      "description": "Search, read and organize files and folders.",
       "levels": [
         {
           "value": "none",
@@ -44,7 +44,7 @@
     {
       "name": "sharing",
       "label": "Sharing",
-      "description": "Shared links, shared folders and files, and their members.",
+      "description": "Shared links, folders and members.",
       "levels": [
         {
           "value": "none",
@@ -64,7 +64,7 @@
     {
       "name": "file_requests",
       "label": "File requests",
-      "description": "Requests that let others upload files to your Dropbox.",
+      "description": "Collect uploads from other people.",
       "levels": [
         {
           "value": "none",
@@ -85,21 +85,31 @@
   "config": {
     "folder_policy": {
       "default": false,
-      "description": "Houston limits file operations to the folders you list; sharing, file requests and batch operations become unavailable.",
       "label": "Limit to folders",
       "order": 1,
       "type": "boolean"
     },
+    "folder_policy_help": {
+      "type": "markdown",
+      "if": "{{ is config.folder_policy true }}",
+      "content": "Houston enforces these folder limits; Dropbox grants broader app permissions. Sharing, file requests and batch operations are unavailable in this mode.",
+      "order": 2
+    },
     "path_access": {
       "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
-      "description": "Give each folder read-only or read-write. read-write folders also need Write for Files. Unlisted folders are denied, and the most specific rule wins.",
       "format": "json",
       "if": "{{ is config.folder_policy true }}",
-      "label": "Folder access JSON",
+      "label": "Folder access",
       "multiline": true,
-      "order": 2,
+      "order": 3,
       "required": true,
       "type": "string"
+    },
+    "path_access_help": {
+      "type": "markdown",
+      "if": "{{ is config.folder_policy true }}",
+      "content": "Choose **Read** or **Write** for **Files**, then set existing folder paths to `read-only` or `read-write`. Rules include subfolders; the most specific rule wins. Other paths are blocked. File changes also require **Write** for **Files**.",
+      "order": 4
     }
   },
   "auth": {
