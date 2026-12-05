@@ -186,6 +186,9 @@ func BundlePath(s string) bool {
 var errReauthorizeOutsideConfig = errors.New("reauthorize_on_change is only valid on config fields")
 
 func (m *Manifest) Validate() error {
+	if err := m.validateRateLimits(); err != nil {
+		return err
+	}
 	if m.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("schema_version must be %d", SchemaVersion)
 	}
@@ -843,6 +846,17 @@ func checkPresence(data []byte) error {
 	if e := d.Decode(&root); e != nil {
 		return e
 	}
+	if limits, ok := root["rate_limits"].(map[string]any); ok {
+		for name, raw := range limits {
+			if limit, ok := raw.(map[string]any); ok {
+				for _, field := range []string{"label", "min", "max", "default", "period_seconds"} {
+					if _, ok := limit[field]; !ok {
+						return fmt.Errorf("rate_limits.%s.%s is required", name, field)
+					}
+				}
+			}
+		}
+	}
 	var walk func(any, string) error
 	walk = func(v any, p string) error {
 		switch x := v.(type) {
@@ -850,7 +864,7 @@ func checkPresence(data []byte) error {
 			// Dictionary keys (including a valid HTTP header named "if") are
 			// declarations, not predicate properties. Their values still recurse.
 			parts := strings.Split(p, ".")
-			dictionary := p == "manifest.config" || p == "manifest.publisher" || p == "manifest.auth" ||
+			dictionary := p == "manifest.rate_limits" || p == "manifest.config" || p == "manifest.publisher" || p == "manifest.auth" ||
 				p == "manifest.proxy[].match.header" || p == "manifest.proxy[].action.headers.set" ||
 				p == "manifest.proxy[].action.query" || p == "manifest.connection_label[].request.headers" || p == "manifest.connection_label[].request.body" ||
 				len(parts) == 4 && parts[1] == "auth" && (parts[3] == "config" || parts[3] == "setup_params") ||

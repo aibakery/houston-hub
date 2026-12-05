@@ -19,6 +19,11 @@ may do in three separate areas:
   - **Send**: send new mail, replies and forwards (with attachments) from your
     address.
 
+The optional **Rate limits** card controls send attempts per 24 hours for each
+connection (100 by default). New messages, replies and forwards count; drafts do
+not. Failed attempts also count because Google may have accepted a message before
+a timeout. This safety budget is separate from Google's own quotas.
+
 > Each area can be set to **None**. Agents can never delete mail or move it to
 > Trash or Spam. Deleted drafts are removed permanently. Gmail stores drafts as
 > messages, so Messages at Read can also show your drafts. Replying to or forwarding

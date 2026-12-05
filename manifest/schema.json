@@ -932,6 +932,17 @@
           },
           "type": "object"
         },
+        "rate_limits": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RateLimit"
+          },
+          "description": "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting.",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "type": "object"
+        },
         "schema_version": {
           "const": 2
         },
@@ -1287,6 +1298,46 @@
       },
       "required": [
         "protocol"
+      ],
+      "type": "object"
+    },
+    "RateLimit": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "description": {
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "max": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "period_seconds": {
+          "maximum": 31536000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "min",
+        "max",
+        "default",
+        "period_seconds"
       ],
       "type": "object"
     },

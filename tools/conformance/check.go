@@ -162,7 +162,7 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 		if err := call(ctx, binary, "connector-host", input, &discovery); err != nil || discovery.Type != "result" {
 			return fmt.Errorf("fixture %s initialization failed", name)
 		}
-		if err := call(ctx, binary, "connector-fixture", map[string]any{"action": "run", "source": source, "input": input}, &output); err != nil {
+		if err := call(ctx, binary, "connector-fixture", map[string]any{"action": "run", "source": source, "input": input, "rate_limits": m.RateLimits}, &output); err != nil {
 			return fmt.Errorf("fixture %s behavior: %w", name, err)
 		}
 		if output.Type != "result" {
