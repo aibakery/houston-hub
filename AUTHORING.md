@@ -1217,6 +1217,14 @@ access matrix how much of it.
 - Levels run from least to most access, and each level includes the ones before
   it. `none`, when present, comes first. Rows have 2 to 4 levels, and a manifest
   at most 32 rows. Every row needs a `default`, which new connections start from.
+- A row may declare `if`, using the same predicates as config fields. For
+  example, `{{ or (is config.mode "read") (is config.mode "write") }}` shows
+  a row only in those modes. Conditional rows must include `none`: when the
+  condition is false, Houston hides the row and resolves its access to `none`,
+  even if submitted or saved access requested more. Scopes, proxy rules and
+  connector code receive that effective level. Switching back in the setup form
+  leaves the row at `none` until the user chooses otherwise. Config fields and
+  access rows resolve in dependency order; dependency cycles are rejected.
 - Use `none`, `read` and `write` with the labels None, Read and Write. Add an
   intermediate level only for a real step, such as `draft` (label Draft) between
   read and write for mail. Capabilities that are not steps of one ladder, such as

@@ -90,6 +90,7 @@ func Schema() ([]byte, error) {
 	props("AccessRow")["levels"].(map[string]any)["minItems"] = 2
 	props("AccessRow")["levels"].(map[string]any)["maxItems"] = MaxAccessLevels
 	props("AccessRow")["levels"].(map[string]any)["description"] = "Levels from least to most access; none, when present, comes first."
+	props("AccessRow")["if"].(map[string]any)["description"] = "Optional predicate. When false, the row is hidden and resolves to none, regardless of submitted or saved access. Requires a none level."
 	props("AuthMethod")["setup_url"].(map[string]any)["description"] = "Manual methods only: a literal HTTPS link where people create the credential."
 	props("AuthMethod")["setup_params"].(map[string]any)["description"] = "Manual methods only: query parameter to access row; the link carries each row's level except none."
 	props("Manifest")["warning"].(map[string]any)["description"] = "Markdown notice shown prominently wherever people set up or review this connector, such as a pending provider approval that affects their experience."

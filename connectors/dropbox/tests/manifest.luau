@@ -9,12 +9,16 @@ return {
 				{mode = "read", scopes = fileScopes},
 				{mode = "write", scopes = m.concat(fileScopes, {"files.content.write"})},
 				{mode = "custom", scopes = m.concat(fileScopes, {"files.content.write"})},
+				{mode = "custom", access = {sharing = "write", file_requests = "write"}, scopes = m.concat(fileScopes, {"files.content.write"})},
 				{mode = "write", access = {sharing = "write", file_requests = "write"}, scopes = allScopes},
 				{mode = "read", access = {sharing = "read", file_requests = "read"}, scopes = m.concat(fileScopes, {"sharing.read", "file_requests.read"})},
 			} do
 				local publisher = {client_id = "publisher-key", client_secret = "publisher-secret"}
 				local r, err = m.resolve(publisher, {access_mode = case.mode}, nil, method, case.access)
 				assert(not err, tostring(err))
+				if case.mode == "custom" then
+					assert(r.Access.sharing == "none" and r.Access.file_requests == "none", "Custom must disable optional access even when previously enabled")
+				end
 				if not (m.equal(r.Scopes, case.scopes)) then
 					m.fail("access=%s scopes %s", case.access and json.encode(case.access) or "default", r.Scopes)
 				end

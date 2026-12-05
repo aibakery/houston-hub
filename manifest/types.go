@@ -111,6 +111,8 @@ type AccessRow struct {
 	Description string   `json:"description,omitempty"`
 	Levels      []Option `json:"levels"`
 	Default     string   `json:"default"`
+	// If controls availability. Inactive rows are hidden and resolve to none.
+	If string `json:"if,omitempty"`
 }
 
 // Rank returns the position of level in the row's order, or -1 when undeclared.

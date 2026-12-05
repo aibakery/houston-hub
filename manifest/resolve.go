@@ -38,8 +38,11 @@ type Inputs struct {
 
 type Resolved struct {
 	Context Context
-	// Access holds every row's level; drafts fill missing rows with defaults.
-	Access          map[string]string
+	// Access holds effective levels. Inactive rows resolve to none; drafts use
+	// defaults only for active rows whose levels were not submitted.
+	Access map[string]string
+	// InactiveAccess identifies rows omitted from the setup controls.
+	InactiveAccess  map[string]bool
 	PublicConfig    map[string]any
 	PublisherFields []FormField
 	ConfigFields    []FormField
@@ -74,6 +77,34 @@ func (m *Manifest) fieldOrder(source string) ([]string, error) {
 	if source == "publisher" {
 		fields = m.Publisher
 	}
+	qualified := map[string]Field{}
+	for name, field := range fields {
+		qualified[source+"."+name] = field
+	}
+	order, err := orderFields(qualified)
+	if err != nil {
+		return nil, fmt.Errorf("%s %w", source, err)
+	}
+	for i, ref := range order {
+		order[i] = strings.TrimPrefix(ref, source+".")
+	}
+	return order, nil
+}
+
+// connectionInputOrder resolves config fields and access rows together, so
+// conditions can depend on either without observing unresolved or stale values.
+func (m *Manifest) connectionInputOrder() ([]string, error) {
+	fields := map[string]Field{}
+	for name, field := range m.Config {
+		fields["config."+name] = field
+	}
+	for i, row := range m.Access {
+		fields["access."+row.Name] = Field{If: row.If, Order: -MaxInteger + int64(i)}
+	}
+	return orderFields(fields)
+}
+
+func orderFields(fields map[string]Field) ([]string, error) {
 	done := map[string]bool{}
 	out := []string{}
 	for len(out) < len(fields) {
@@ -88,7 +119,7 @@ func (m *Manifest) fieldOrder(source string) ([]string, error) {
 			}
 			ok := true
 			for _, r := range refs {
-				if strings.HasPrefix(r, source+".") && !done[strings.TrimPrefix(r, source+".")] {
+				if _, dependency := fields[r]; dependency && !done[r] {
 					ok = false
 				}
 			}
@@ -97,7 +128,7 @@ func (m *Manifest) fieldOrder(source string) ([]string, error) {
 			}
 		}
 		if len(ready) == 0 {
-			return nil, fmt.Errorf("%s field dependency cycle", source)
+			return nil, fmt.Errorf("field dependency cycle")
 		}
 		sort.Slice(ready, func(i, j int) bool {
 			a, b := fields[ready[i]], fields[ready[j]]
@@ -149,45 +180,12 @@ func (m *Manifest) resolveFields(source string, fields map[string]Field, input m
 	result := []FormField{}
 	var first error
 	for _, k := range order {
-		f := fields[k]
-		active, e := EvaluatePredicate(f.If, *c)
-		ref := source + "." + k
-		if e != nil {
-			c.Errors[ref] = e
-			if first == nil {
-				first = e
-			}
-			continue
+		field, err := resolveField(source, k, fields[k], input, c)
+		if field != nil {
+			result = append(result, *field)
 		}
-		if !active {
-			continue
-		}
-		result = append(result, FormField{Source: source, Name: k, Field: f})
-		if f.Type == "markdown" {
-			continue
-		}
-		v, present := input[k]
-		if !present && f.Default != nil {
-			v = f.Default
-			present = true
-		}
-		if e := ValidateValue(f, v); e != nil {
-			err := fmt.Errorf("%s: %w", ref, e)
-			c.Errors[ref] = err
-			if first == nil {
-				first = err
-			}
-			continue
-		}
-		if present {
-			switch source {
-			case "publisher":
-				c.Publisher[k] = v
-			case "config":
-				c.Config[k] = v
-			default:
-				c.Auth[c.SelectedAuth][k] = v
-			}
+		if first == nil {
+			first = err
 		}
 	}
 	if strict {
@@ -196,9 +194,46 @@ func (m *Manifest) resolveFields(source string, fields map[string]Field, input m
 	return result, nil
 }
 
-// Resolve validates a saved candidate, which must hold a level for every access
-// row. Retained inactive values are accepted but remain absent from all reference
-// contexts. OAuth tokens are lifecycle-owned; call RequireCredentials before
+func resolveField(source, name string, field Field, input map[string]any, c *Context) (*FormField, error) {
+	ref := source + "." + name
+	active, err := EvaluatePredicate(field.If, *c)
+	if err != nil {
+		c.Errors[ref] = err
+		return nil, err
+	}
+	if !active {
+		return nil, nil
+	}
+	view := &FormField{Source: source, Name: name, Field: field}
+	if field.Type == "markdown" {
+		return view, nil
+	}
+	value, present := input[name]
+	if !present && field.Default != nil {
+		value, present = field.Default, true
+	}
+	if err := ValidateValue(field, value); err != nil {
+		err = fmt.Errorf("%s: %w", ref, err)
+		c.Errors[ref] = err
+		return view, err
+	}
+	if present {
+		switch source {
+		case "publisher":
+			c.Publisher[name] = value
+		case "config":
+			c.Config[name] = value
+		default:
+			c.Auth[c.SelectedAuth][name] = value
+		}
+	}
+	return view, nil
+}
+
+// Resolve validates a saved candidate, which must hold a level for every active
+// access row. Inactive access resolves to none. Retained inactive config values
+// are accepted but remain absent from reference contexts. OAuth tokens are
+// lifecycle-owned; call RequireCredentials before
 // native header preparation.
 func (m *Manifest) Resolve(in Inputs) (*Resolved, error) {
 	return m.resolve(in, false, false)
@@ -230,31 +265,69 @@ func (m *Manifest) ResolveHosted(in Inputs, draft bool) (*Resolved, error) {
 	return projected.resolve(in, draft, true)
 }
 
-// resolveAccess records every row's level. Only drafts fall back to defaults,
-// so saved connections never gain access from a default they did not choose.
-func (m *Manifest) resolveAccess(input map[string]string, c *Context, draft bool) (map[string]string, error) {
-	levels := map[string]string{}
-	for name := range input {
-		if _, ok := m.AccessRow(name); !ok {
-			return nil, fmt.Errorf("undeclared access row %s", name)
+func (m *Manifest) resolveConnectionInputs(in Inputs, r *Resolved, draft bool) error {
+	if err := checkInputs(m.Config, in.Config); err != nil {
+		return err
+	}
+	for name, level := range in.Access {
+		row, ok := m.AccessRow(name)
+		if !ok {
+			return fmt.Errorf("undeclared access row %s", name)
+		}
+		if row.Rank(level) < 0 {
+			return fmt.Errorf("access.%s has no level %q", name, level)
 		}
 	}
-	for _, row := range m.Access {
-		level, ok := input[row.Name]
+	order, err := m.connectionInputOrder()
+	if err != nil {
+		return err
+	}
+	c := &r.Context
+	r.Access, r.InactiveAccess = map[string]string{}, map[string]bool{}
+	r.ConfigFields = []FormField{}
+	var first error
+	for _, ref := range order {
+		source, name, _ := strings.Cut(ref, ".")
+		if source == "config" {
+			field, err := resolveField(source, name, m.Config[name], in.Config, c)
+			if field != nil {
+				r.ConfigFields = append(r.ConfigFields, *field)
+			}
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		row, _ := m.AccessRow(name)
+		active, err := EvaluatePredicate(row.If, *c)
+		if err != nil {
+			c.Errors[ref] = err
+			if first == nil {
+				first = err
+			}
+		}
+		level, ok := in.Access[name]
+		if !active || err != nil {
+			level, ok = "none", true
+			r.InactiveAccess[name] = true
+		}
 		if !ok && draft {
 			level, ok = row.Default, true
 		}
 		if !ok {
-			return nil, fmt.Errorf("access.%s requires a level", row.Name)
+			return fmt.Errorf("access.%s requires a level", name)
 		}
 		resolved, ok := row.level(level)
 		if !ok {
-			return nil, fmt.Errorf("access.%s has no level %q", row.Name, level)
+			return fmt.Errorf("access.%s has no level %q", name, level)
 		}
-		levels[row.Name] = level
-		c.Access[row.Name] = resolved
+		r.Access[name] = level
+		c.Access[name] = resolved
 	}
-	return levels, nil
+	if !draft {
+		return first
+	}
+	return nil
 }
 
 // level returns a declared level with the levels it includes.
@@ -283,7 +356,7 @@ func (m *Manifest) AccessLevels(levels map[string]string) map[string]AccessLevel
 }
 
 func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) {
-	publisher, config, auth, selected := in.Publisher, in.Config, in.Auth, in.Method
+	publisher, auth, selected := in.Publisher, in.Auth, in.Method
 	r := &Resolved{Context: Context{Publisher: map[string]any{}, Access: map[string]AccessLevel{}, Config: map[string]any{}, Auth: map[string]map[string]any{}, SelectedAuth: selected, Errors: map[string]error{}}, PublicConfig: map[string]any{}}
 	c := &r.Context
 	var e error
@@ -293,11 +366,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			return r, e
 		}
 	}
-	if r.Access, e = m.resolveAccess(in.Access, c, draft); e != nil {
-		return r, e
-	}
-	r.ConfigFields, e = m.resolveFields("config", m.Config, config, c, !draft)
-	if e != nil {
+	if e = m.resolveConnectionInputs(in, r, draft); e != nil {
 		return r, e
 	}
 	eligible := 0
@@ -514,6 +583,12 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 			for _, r := range refs {
 				mark(r)
 			}
+		}
+	}
+	for _, row := range m.Access {
+		refs, _ := PredicateReferences(row.If)
+		for _, ref := range refs {
+			mark(ref)
 		}
 	}
 	for len(all) > 0 {
