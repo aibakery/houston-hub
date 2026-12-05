@@ -23,6 +23,16 @@
     }
   ],
   "schema_version": 2,
+  "rate_limits": {
+    "sent_messages": {
+      "label": "Messages sent",
+      "description": "Maximum send attempts per 24 hours across this connection and separately for each Houston user. Includes new mail, replies and forwards; failed attempts also count. Drafts do not count. These are Houston safety limits, separate from Google's quotas.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "connection": {"min": 0, "max": 10000, "default": 100},
+      "user": {"min": 0, "max": 10000, "default": 25},
+      "period_seconds": 86400
+    }
+  },
   "name": "Gmail",
   "verification_key": "f8f70b3e9c1ae4e9b94e4cabb680db1c7ac85847721986fa399925cfdc79b980",
   "warning": "**Pending Google approval.** Google is still reviewing Houston's access to Gmail. Until Google approves it, you will see a *Google hasn't verified this app* screen while connecting with Google: select **Advanced**, then continue to Houston.",

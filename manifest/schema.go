@@ -93,6 +93,17 @@ func Schema() ([]byte, error) {
 	props("AuthMethod")["setup_url"].(map[string]any)["description"] = "Manual methods only: a literal HTTPS link where people create the credential."
 	props("AuthMethod")["setup_params"].(map[string]any)["description"] = "Manual methods only: query parameter to access row; the link carries each row's level except none."
 	props("Manifest")["warning"].(map[string]any)["description"] = "Markdown notice shown prominently wherever people set up or review this connector, such as a pending provider approval that affects their experience."
+	props("Manifest")["rate_limits"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String()}
+	props("Manifest")["rate_limits"].(map[string]any)["maxProperties"] = 64
+	props("Manifest")["rate_limits"].(map[string]any)["description"] = "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting."
+	props("RateLimit")["label"].(map[string]any)["minLength"] = 1
+	props("RateLimit")["if"].(map[string]any)["description"] = "Presentation-only predicate over public config and access. Hidden budgets remain enforced."
+	def("RateLimit")["anyOf"] = []any{map[string]any{"required": []string{"connection"}}, map[string]any{"required": []string{"user"}}}
+	for _, field := range []string{"min", "max", "default"} {
+		props("RateLimitBounds")[field].(map[string]any)["minimum"] = 0
+	}
+	props("RateLimit")["period_seconds"].(map[string]any)["minimum"] = 1
+	props("RateLimit")["period_seconds"].(map[string]any)["maximum"] = MaxRateLimitPeriodSeconds
 	props("Manifest")["connection_label"].(map[string]any)["description"] = "Optional presentation rules. The first matching rule is the only source; absent, empty or failed results show no label. Rules never alter authorization or connection readiness."
 	props("ConnectionLabelRule")["value"].(map[string]any)["description"] = "Literal or template using public connection config or selected auth fields; secrets and publisher fields are forbidden."
 	props("ConnectionLabelRequest")["url"].(map[string]any)["description"] = "HTTPS URL with a literal scheme and optional public connection references. Publisher credentials require a publisher-controlled recipient."
