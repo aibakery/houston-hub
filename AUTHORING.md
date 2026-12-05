@@ -192,6 +192,54 @@ older deployments still reject style elements.
 
 ## Execution and waiting
 
+### Optional connection rate limits
+
+Declare named counters in `houston.json` when a connector needs a configurable
+usage budget. Each entry in `rate_limits` supplies `label`, `description`, `min`,
+`max`, `default`, and `period_seconds` (integer seconds). For example:
+
+```json
+"rate_limits": {
+  "sent_messages": {
+    "label": "Messages sent",
+    "description": "Maximum send attempts per 24 hours for this connection.",
+    "min": 0,
+    "max": 10000,
+    "default": 100,
+    "period_seconds": 86400
+  }
+}
+```
+
+In connector code, `houston.rateLimit.get("sent_messages")` reads the effective
+budget and `houston.rateLimit.consume("sent_messages", amount?)` atomically
+reserves a positive integer amount (default 1). Both return completed data,
+without `await`: `{name, limit, used, remaining, reset_at, period_seconds}`.
+`reset_at` is a UTC timestamp string, or `nil` before a window starts.
+An exhausted counter throws an error with code `rate_limited` and guidance
+about when to retry. Unknown names fail; a connector cannot create counters at
+runtime. These methods are unavailable during initialization or from caller
+scripts. Like other native operations, they count toward the invocation budget.
+
+Counters belong to a connection, so concurrent agents share the same budget.
+The window begins with its first successful consumption. Editing a limit or
+publishing a revised declaration does not require reconnecting or reset an
+active window. Zero blocks consumption when the declaration allows it.
+Connection configuration shows these optional controls in a folded card.
+
+Validate inputs and prepare the operation first, then consume immediately before
+its side effect. Consumption is not refunded: provider timeouts can mean the
+operation succeeded. This API enforces only the operations that connector code
+charges, and separate calls are separate reservations. Use one counter per
+operation until an atomic multi-counter operation is needed. These budgets are
+connector safety controls; provider quotas still apply independently.
+
+Conformance fixtures receive isolated counters initialized to manifest defaults.
+They can use `get` and `consume` to verify charging and exhaustion without a
+database or live account.
+
+### Waiting for native operations
+
 Each exported operation runs in a fresh connector VM and returns completed plain
 data. Connectors and caller scripts share `http.request`, `fs`, `json`, `stream`,
 `gzip`, `zip`, `multipart`, `url`, `base64`, `sha`, `tz`, `await`, and `awaitAll`. A request starts immediately and its operation settles

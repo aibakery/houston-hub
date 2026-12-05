@@ -86,7 +86,8 @@ local fs: {
 } = nil :: any
 local json: {encode:(any)->string,decode:((Bytes)->any) & ((Reader)->Operation<any>),jq:(any,string)->any} = nil :: any
 -- allows checks space-separated row:level requirements, all of which must hold.
-local houston: {fail:(any)->never,seal:(any)->string,unseal:(string)->any,allows:(string)->boolean} = nil :: any
+type RateLimitUsage = {name:string,limit:number,used:number,remaining:number,reset_at:string?,period_seconds:number}
+local houston: {fail:(any)->never,seal:(any)->string,unseal:(string)->any,allows:(string)->boolean,rateLimit:{get:(string)->RateLimitUsage,consume:(string,number?)->RateLimitUsage}} = nil :: any
 local require: (string)->any = nil :: any
 `
 

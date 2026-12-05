@@ -624,6 +624,9 @@ local function submit(name: string, method: string, path: string, args: Options,
 		.. "\r\n--=_houston_upload\r\nContent-Type: message/rfc822\r\n\r\n"}
 	table.move(mime, 1, #mime, 2, body)
 	table.insert(body, "\r\n--=_houston_upload--\r\n")
+	-- Reserve immediately before the send attempt. Provider failures are not refunded:
+	-- a timeout can still mean Google accepted the message.
+	if not draft then houston.rateLimit.consume("sent_messages") end
 	return decode(name, await(http.request({method = method, url = UPLOAD .. path .. "?uploadType=multipart",
 		headers = {["Content-Type"] = {"multipart/related; boundary=\"=_houston_upload\""}}, body = table.concat(body)})))
 end
