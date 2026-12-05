@@ -1,7 +1,6 @@
 return {
 	scenario = {publisher = {client_id = "fixture-app-key", client_secret = "fixture-private-secret"}, auth_method = "oauth", auth_config = {}},
-	access = {files = "write"},
-	config = {folder_policy = true, path_access = '{"/Reports":"read-only","/Incoming":"read-write","/Incoming/Approved":"read-only","/Équipe":"read-write","/Incoming/k":"read-only"}'},
+	config = {access_mode = "custom", path_access = '{"/Reports":"read-only","/Incoming":"read-write","/Incoming/Approved":"read-only","/Équipe":"read-write","/Incoming/k":"read-only"}'},
 	configure = function()
 		requests, responses, metadataOverride = {}, {}, nil
 		fs = fixture.files()

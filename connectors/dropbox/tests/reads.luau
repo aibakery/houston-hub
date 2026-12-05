@@ -1,5 +1,7 @@
 return {
 	scenario = {publisher = {client_id = "fixture-app-key", client_secret = "fixture-private-secret"}, auth_method = "oauth", auth_config = {}},
+	config = {access_mode = "read"},
+	access = {sharing = "read", file_requests = "read"},
 	configure = function()
 		requests, responses = {}, {}
 		fs = fixture.files()

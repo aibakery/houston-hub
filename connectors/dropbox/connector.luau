@@ -393,7 +393,8 @@ local help: Options = {
 }
 local exports: {[string]: any} = {help = help}
 local policy: any = nil
-if config.folder_policy then
+assert(config.access_mode == "read" or config.access_mode == "write" or config.access_mode == "custom", "Choose file access before using Dropbox")
+if config.access_mode == "custom" then
 	policy = require("lib/policy.luau")(config.path_access, function(path: string): Options?
 		local response = await(http.request({method = "POST", url = API .. "files/get_metadata",
 			headers = {["Content-Type"] = {"application/json"}}, body = json.encode({path = path, include_deleted = true})}))
@@ -423,7 +424,10 @@ local function enabled(name: string, endpoint: Endpoint): boolean
 	local supported = policy == nil or (policy.supports(if name == "statFile" then "getMetadata" else name)
 		and (policy.writable or endpoint.access ~= "files:write")
 		and (auth.scopes == nil or table.find(auth.scopes, "files.metadata.read") ~= nil))
-	return supported and (endpoint.access == nil or houston.allows(endpoint.access)) and (auth.scopes == nil or table.find(auth.scopes, endpoint.scope) ~= nil)
+	local allowed = if endpoint.access == "files:read" then true
+		elseif endpoint.access == "files:write" then config.access_mode ~= "read"
+		else endpoint.access == nil or houston.allows(endpoint.access)
+	return supported and allowed and (auth.scopes == nil or table.find(auth.scopes, endpoint.scope) ~= nil)
 end
 
 for name, endpoint in endpoints do

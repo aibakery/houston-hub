@@ -1,8 +1,7 @@
 return {
-	-- Files is at Write, but no folder is read-write, so no write is exported.
+	-- Custom requests write scope, but read-only rules must still exclude writes.
 	scenario = {publisher = {client_id = "fixture-app-key", client_secret = "fixture-private-secret"}, auth_method = "oauth", auth_config = {}},
-	access = {files = "write"},
-	config = {folder_policy = true, path_access = '{"/Reports":"read-only","/Incoming":"read-only"}'},
+	config = {access_mode = "custom", path_access = '{"/Reports":"read-only","/Incoming":"read-only"}'},
 	configure = function()
 		requests = {}
 		http = {request = function(req)

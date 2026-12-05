@@ -2,36 +2,18 @@ return {
 	contract = function(m)
 		-- TestDropboxScopesAndRoutes
 		do
-			local readScopes = {
-				"account_info.read",
-				"files.metadata.read",
-				"files.content.read",
-				"sharing.read",
-				"file_requests.read",
-			}
-			local writeScopes = { "files.content.write", "sharing.write", "file_requests.write" }
+			local fileScopes = {"account_info.read", "files.metadata.read", "files.content.read"}
+			local allScopes = m.concat(fileScopes, {"sharing.read", "file_requests.read", "files.content.write", "sharing.write", "file_requests.write"})
 			local method = "oauth"
-			-- The default and full matrices request exactly the v1 Read-only and Read and write scopes.
-			for _, case in
-				{
-					{ access = nil, scopes = readScopes },
-					{ access = { files = "write", sharing = "write", file_requests = "write" }, scopes = m.concat(readScopes, writeScopes) },
-					{ access = { files = "none", sharing = "none", file_requests = "none" }, scopes = { "account_info.read" } },
-					{
-						access = { files = "write", sharing = "none", file_requests = "read" },
-						scopes = {
-							"account_info.read",
-							"files.metadata.read",
-							"files.content.read",
-							"file_requests.read",
-							"files.content.write",
-						},
-					},
-					{ access = { files = "none", sharing = "write" }, scopes = { "account_info.read", "sharing.read", "file_requests.read", "sharing.write" } },
-				}
-			do
-				local publisher = { client_id = "publisher-key", client_secret = "publisher-secret" }
-				local r, err = m.resolve(publisher, {}, nil, method, case.access)
+			for _, case in {
+				{mode = "read", scopes = fileScopes},
+				{mode = "write", scopes = m.concat(fileScopes, {"files.content.write"})},
+				{mode = "custom", scopes = m.concat(fileScopes, {"files.content.write"})},
+				{mode = "write", access = {sharing = "write", file_requests = "write"}, scopes = allScopes},
+				{mode = "read", access = {sharing = "read", file_requests = "read"}, scopes = m.concat(fileScopes, {"sharing.read", "file_requests.read"})},
+			} do
+				local publisher = {client_id = "publisher-key", client_secret = "publisher-secret"}
+				local r, err = m.resolve(publisher, {access_mode = case.mode}, nil, method, case.access)
 				assert(not err, tostring(err))
 				if not (m.equal(r.Scopes, case.scopes)) then
 					m.fail("access=%s scopes %s", case.access and json.encode(case.access) or "default", r.Scopes)
@@ -52,10 +34,27 @@ return {
 				})
 			end
 		end
+		-- File access must be chosen explicitly; no old inputs may broaden access on upgrade.
+		do
+			local publisher = {client_id = "publisher-key", client_secret = "publisher-secret"}
+			for _, config in {{}, {access_mode = "invalid"}, {access_mode = ""}} do
+				local _, err = m.resolve(publisher, config, nil, "oauth")
+				assert(err ~= nil, "unselected or invalid file access was accepted")
+			end
+			for _, mode in {"read", "write", "custom"} do
+				local r, err = m.resolve(publisher, {access_mode = mode}, nil, "oauth")
+				assert(not err, tostring(err))
+				local folderInput = false
+				for _, field in r.ConnectionFields do
+					if field.name == "path_access" then folderInput = true end
+				end
+				assert(folderInput == (mode == "custom"), "folder rules must follow Custom file access")
+			end
+		end
 		-- TestDropboxPublisherClient
 		do
 			local publisher = { client_id = "publisher-key", client_secret = "publisher-secret" }
-			local r, err = m.resolve(publisher, nil, nil, "oauth")
+			local r, err = m.resolve(publisher, {access_mode = "read"}, nil, "oauth")
 			assert(not err, tostring(err))
 			local client, err = m.render(m.raw.auth["oauth"].client_id, r.Context)
 			if
@@ -75,7 +74,7 @@ return {
 				local inputs = table.clone(publisher)
 				inputs[missing] = nil
 				do
-					local _, err = m.resolve(inputs, nil, nil, "oauth")
+					local _, err = m.resolve(inputs, {access_mode = "read"}, nil, "oauth")
 					if err == nil then
 						m.fail("missing %s accepted", missing)
 					end
