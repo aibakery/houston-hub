@@ -186,9 +186,6 @@ func BundlePath(s string) bool {
 var errReauthorizeOutsideConfig = errors.New("reauthorize_on_change is only valid on config fields")
 
 func (m *Manifest) Validate() error {
-	if err := m.validateRateLimits(); err != nil {
-		return err
-	}
 	if m.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("schema_version must be %d", SchemaVersion)
 	}
@@ -298,6 +295,9 @@ func (m *Manifest) Validate() error {
 	}
 
 	labelUsed := map[string]bool{}
+	if err := m.validateRateLimits(labelUsed); err != nil {
+		return err
+	}
 	if err := m.validateConnectionLabels(labelUsed); err != nil {
 		return err
 	}
@@ -849,9 +849,18 @@ func checkPresence(data []byte) error {
 	if limits, ok := root["rate_limits"].(map[string]any); ok {
 		for name, raw := range limits {
 			if limit, ok := raw.(map[string]any); ok {
-				for _, field := range []string{"label", "min", "max", "default", "period_seconds"} {
+				for _, field := range []string{"label", "period_seconds"} {
 					if _, ok := limit[field]; !ok {
 						return fmt.Errorf("rate_limits.%s.%s is required", name, field)
+					}
+				}
+				for _, scope := range []string{"connection", "user"} {
+					if bounds, ok := limit[scope].(map[string]any); ok {
+						for _, field := range []string{"min", "max", "default"} {
+							if _, ok := bounds[field]; !ok {
+								return fmt.Errorf("rate_limits.%s.%s.%s is required", name, scope, field)
+							}
+						}
 					}
 				}
 			}

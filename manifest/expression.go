@@ -461,6 +461,9 @@ func (m *Manifest) validatePredicate(s, phase string, used map[string]bool) erro
 			return e
 		}
 		isAuth := strings.HasPrefix(n.ref, "auth.")
+		if phase == "rate_limit" && (!strings.HasPrefix(n.ref, "config.") && !strings.HasPrefix(n.ref, "access.") || f.Type == "secret") {
+			return fmt.Errorf("rate limit visibility requires public config or access values")
+		}
 		if m.oauthFact(n.ref) {
 			return fmt.Errorf("OAuth facts are known only after authorization and cannot be used in predicates")
 		}

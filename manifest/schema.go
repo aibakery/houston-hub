@@ -97,8 +97,10 @@ func Schema() ([]byte, error) {
 	props("Manifest")["rate_limits"].(map[string]any)["maxProperties"] = 64
 	props("Manifest")["rate_limits"].(map[string]any)["description"] = "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting."
 	props("RateLimit")["label"].(map[string]any)["minLength"] = 1
+	props("RateLimit")["if"].(map[string]any)["description"] = "Presentation-only predicate over public config and access. Hidden budgets remain enforced."
+	def("RateLimit")["anyOf"] = []any{map[string]any{"required": []string{"connection"}}, map[string]any{"required": []string{"user"}}}
 	for _, field := range []string{"min", "max", "default"} {
-		props("RateLimit")[field].(map[string]any)["minimum"] = 0
+		props("RateLimitBounds")[field].(map[string]any)["minimum"] = 0
 	}
 	props("RateLimit")["period_seconds"].(map[string]any)["minimum"] = 1
 	props("RateLimit")["period_seconds"].(map[string]any)["maximum"] = MaxRateLimitPeriodSeconds

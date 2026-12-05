@@ -13,8 +13,9 @@
 
    Leave a row on **None** to turn it off. Gmail stores drafts as messages, so
    Messages at Read can also show your drafts.
-2. Optionally expand **Rate limits** to change the maximum send attempts per
-   24 hours (100 by default, from 0 to 10,000). Zero blocks sending. Drafts do not
+2. With Sending set to Send, optionally expand **Rate limits** to change the
+   maximum send attempts per 24 hours: 100 for the whole connection and 25 for
+   each Houston user by default. Each value can range from 0 to 10,000; zero blocks sending. Drafts do not
    count; failed send attempts do. This is separate from Google's quotas.
 3. Choose an available sign-in option and select **Connect Gmail**.
 4. Choose your Google account and approve access. With Connect with Google, if

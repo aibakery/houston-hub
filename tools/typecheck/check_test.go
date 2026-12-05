@@ -38,8 +38,8 @@ func TestRuntimeIOContracts(t *testing.T) {
 		name, source string
 		bad          bool
 	}{
-		{"rate limit usage", `local usage=houston.rateLimit.consume("messages",3); local remaining:number=usage.remaining; local period:number=houston.rateLimit.get("messages").period_seconds; return remaining,period`, false},
-		{"rate limit default amount", `local usage=houston.rateLimit.consume("messages"); local limit:number=usage.limit; return limit`, false},
+		{"rate limit usage", `local usage=houston.rateLimit.consume("messages",3); local remaining:number=if usage.connection then usage.connection.remaining else 0; local period:number=houston.rateLimit.get("messages").period_seconds; return remaining,period`, false},
+		{"rate limit default amount", `local usage=houston.rateLimit.consume("messages"); local limit:number=if usage.user then usage.user.limit else 0; return limit`, false},
 		{"rate limit amount type", `return houston.rateLimit.consume("messages","three")`, true},
 		{"rate limit result is completed", `return await(houston.rateLimit.get("messages"))`, true},
 		{"response reader", `local res = await(http.request({method="GET",url="https://example.com",headers={accept={"application/json"}}})); local status:number=res.statusCode; local bytes:string=await(res.body:readAll()); return bytes`, false},

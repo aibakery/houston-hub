@@ -1303,18 +1303,55 @@
     },
     "RateLimit": {
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "connection"
+          ]
+        },
+        {
+          "required": [
+            "user"
+          ]
+        }
+      ],
       "properties": {
-        "default": {
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "type": "integer"
+        "connection": {
+          "$ref": "#/$defs/RateLimitBounds"
         },
         "description": {
+          "type": "string"
+        },
+        "if": {
+          "description": "Presentation-only predicate over public config and access. Hidden budgets remain enforced.",
           "type": "string"
         },
         "label": {
           "minLength": 1,
           "type": "string"
+        },
+        "period_seconds": {
+          "maximum": 31536000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "user": {
+          "$ref": "#/$defs/RateLimitBounds"
+        }
+      },
+      "required": [
+        "label",
+        "period_seconds"
+      ],
+      "type": "object"
+    },
+    "RateLimitBounds": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
         },
         "max": {
           "maximum": 9007199254740991,
@@ -1325,19 +1362,12 @@
           "maximum": 9007199254740991,
           "minimum": 0,
           "type": "integer"
-        },
-        "period_seconds": {
-          "maximum": 31536000,
-          "minimum": 1,
-          "type": "integer"
         }
       },
       "required": [
-        "label",
         "min",
         "max",
-        "default",
-        "period_seconds"
+        "default"
       ],
       "type": "object"
     },
