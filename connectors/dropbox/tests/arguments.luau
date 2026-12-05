@@ -1,6 +1,7 @@
 return {
 	scenario = {publisher = {client_id = "fixture-app-key", client_secret = "fixture-private-secret"}, auth_method = "oauth"},
-	access = {files = "write", sharing = "write", file_requests = "write"},
+	config = {access_mode = "write"},
+	access = {sharing = "write", file_requests = "write"},
 	configure = function()
 		requests = {}
 		http = {request = function(req)

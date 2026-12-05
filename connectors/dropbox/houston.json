@@ -22,29 +22,10 @@
   "icon": "icon.svg",
   "access": [
     {
-      "name": "files",
-      "label": "Files",
-      "description": "Find, read, download, upload and organize files and folders.",
-      "levels": [
-        {
-          "value": "none",
-          "label": "None"
-        },
-        {
-          "value": "read",
-          "label": "Read"
-        },
-        {
-          "value": "write",
-          "label": "Write"
-        }
-      ],
-      "default": "read"
-    },
-    {
       "name": "sharing",
+      "if": "{{ or (is config.access_mode \"read\") (is config.access_mode \"write\") }}",
       "label": "Sharing",
-      "description": "Shared links, shared folders and files, and their members.",
+      "description": "Shared links, folders and members.",
       "levels": [
         {
           "value": "none",
@@ -59,12 +40,13 @@
           "label": "Write"
         }
       ],
-      "default": "read"
+      "default": "none"
     },
     {
       "name": "file_requests",
+      "if": "{{ or (is config.access_mode \"read\") (is config.access_mode \"write\") }}",
       "label": "File requests",
-      "description": "Requests that let others upload files to your Dropbox.",
+      "description": "Collect uploads from other people.",
       "levels": [
         {
           "value": "none",
@@ -79,23 +61,41 @@
           "label": "Write"
         }
       ],
-      "default": "read"
+      "default": "none"
     }
   ],
   "config": {
-    "folder_policy": {
-      "default": false,
-      "description": "Houston limits file operations to the folders you list; sharing, file requests and batch operations become unavailable.",
-      "label": "Limit to folders",
-      "order": 1,
-      "type": "boolean"
+    "access_mode": {
+      "type": "string",
+      "label": "Files",
+      "display": "segmented",
+      "options": [{"value": "read", "label": "Read"}, {"value": "write", "label": "Write"}, {"value": "custom", "label": "Custom"}],
+      "required": true,
+      "order": 1
+    },
+    "read_help": {
+      "type": "markdown",
+      "if": "{{ is config.access_mode \"read\" }}",
+      "content": "Your AI can search, read and download files. Changes to files are unavailable.",
+      "order": 2
+    },
+    "write_help": {
+      "type": "markdown",
+      "if": "{{ is config.access_mode \"write\" }}",
+      "content": "Your AI can read and change files, including uploading, moving and deleting.",
+      "order": 2
+    },
+    "custom_help": {
+      "type": "markdown",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "content": "Set existing folder paths to `read-only` or `read-write`. Rules include subfolders; the most specific rule wins. Other paths are blocked.",
+      "order": 3
     },
     "path_access": {
       "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
-      "description": "Give each folder read-only or read-write. read-write folders also need Write for Files. Unlisted folders are denied, and the most specific rule wins.",
       "format": "json",
-      "if": "{{ is config.folder_policy true }}",
-      "label": "Folder access JSON",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "label": "Folder access",
       "multiline": true,
       "order": 2,
       "required": true,
@@ -132,7 +132,7 @@
           ]
         },
         {
-          "if": "{{ allows access.files \"read\" }}",
+          "if": "{{ isDefined config.access_mode }}",
           "values": [
             "files.metadata.read",
             "files.content.read"
@@ -151,7 +151,7 @@
           ]
         },
         {
-          "if": "{{ allows access.files \"write\" }}",
+          "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
           "values": [
             "files.content.write"
           ]

@@ -3,7 +3,7 @@ return {
 		m.authentication({
 			{
 				auth = {},
-				config = {},
+				config = {access_mode = "read"},
 				endpoint = { "POST", "https://api.dropboxapi.com/2/files/list_folder" },
 				expected = "Bearer synthetic-oauth-token",
 				header = "Authorization",

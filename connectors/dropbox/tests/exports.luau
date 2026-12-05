@@ -19,8 +19,8 @@ return {
 				},
 				-- Rows gate exports even when the token holds broader scopes.
 				{
-					scopes = { "account_info.read", "files.metadata.read", "files.content.read", "file_requests.read", "file_requests.write", "sharing.read" },
-					access = { files = "none", sharing = "none", file_requests = "write" },
+					scopes = { "account_info.read", "file_requests.read", "file_requests.write", "sharing.read" },
+					access = { sharing = "none", file_requests = "write" },
 					exports = {
 						"createFileRequest",
 						"deleteFileRequest",
@@ -34,8 +34,8 @@ return {
 				},
 			}
 		do
-			local access = case.access or { files = "write", sharing = "write", file_requests = "write" }
-			local result, err = m.exports({}, "oauth", case.scopes, nil, access)
+			local access = case.access or { sharing = "write", file_requests = "write" }
+			local result, err = m.exports({access_mode = "write"}, "oauth", case.scopes, nil, access)
 			assert(result and not err, tostring(err))
 			if #case.exports == 0 then
 				assert(

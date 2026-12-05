@@ -215,6 +215,14 @@ func (m *Manifest) Validate() error {
 	if err := m.validateAccess(); err != nil {
 		return err
 	}
+	for _, row := range m.Access {
+		if err := m.validatePredicate(row.If, "access", used); err != nil {
+			return fmt.Errorf("access.%s.if: %w", row.Name, err)
+		}
+	}
+	if _, err := m.connectionInputOrder(); err != nil {
+		return err
+	}
 	for source, fields := range map[string]map[string]Field{"publisher": m.Publisher, "config": m.Config} {
 		for n, f := range fields {
 			if !nameRE.MatchString(n) {
@@ -360,6 +368,9 @@ func (m *Manifest) validateAccess() error {
 		}
 		if !levels[row.Default] {
 			return fmt.Errorf("access.%s: default must be one of its levels", row.Name)
+		}
+		if row.If != "" && !levels["none"] {
+			return fmt.Errorf("access.%s: conditional rows require a none level", row.Name)
 		}
 	}
 	if m.native() && (len(m.Access) > 1 || len(m.Access) == 1 && m.Access[0].Rank("read") < 0) {

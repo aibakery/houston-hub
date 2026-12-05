@@ -9,6 +9,10 @@
         "description": {
           "type": "string"
         },
+        "if": {
+          "description": "Optional predicate. When false, the row is hidden and resolves to none, regardless of submitted or saved access. Requires a none level.",
+          "type": "string"
+        },
         "label": {
           "type": "string"
         },
