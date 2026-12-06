@@ -5,12 +5,12 @@ folders contain Luau bundles and short documentation for people. Agents learn th
 callable interface through the connector's pure `help()`, never through README or SETUP. Publishing follows the
 settings declared in `houston.json`; see
 [Publish a Connector on Houston Hub](#publish-a-connector-on-houston-hub).
-For a shorter overview, see [Build a connector](https://ok-houston.com/docs/connectors).
+For a shorter overview, see [Build a connector](https://okhouston.com/docs/connectors).
 When working in this repository, use the
 [connector-creation skill](.agents/skills/houston-connector/SKILL.md) for the workflow
 and shared coding recommendations. For the standalone runtime authoring skill,
 install the
-[houston-connector skill](https://ok-houston.com/docs/connectors/SKILL.md) as
+[houston-connector skill](https://okhouston.com/docs/connectors/SKILL.md) as
 `.claude/skills/houston-connector/SKILL.md`.
 
 Start with the [Fastmail](connectors/fastmail/connector.luau) and
