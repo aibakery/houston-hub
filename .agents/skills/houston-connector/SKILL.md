@@ -66,7 +66,7 @@ and mutation behavior accurately. Match positional bindings and schemas to the
 actual signature, and provide realistic examples that fixtures can execute.
 Use PostgreSQL's help records and fixtures as a working example with a runtime
 that supports structured help; consult the
-[runtime help contract](https://ok-houston.com/docs/connectors/SKILL.md)
+[runtime help contract](https://okhouston.com/docs/connectors/SKILL.md)
 for the full metadata format.
 
 ## Verify the real behavior
