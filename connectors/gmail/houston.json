@@ -26,7 +26,7 @@
   "rate_limits": {
     "sent_messages": {
       "label": "Messages sent",
-      "description": "Maximum send attempts per 24 hours across this connection and separately for each Houston user. Includes new mail, replies and forwards; failed attempts also count. Drafts do not count. These are Houston safety limits, separate from Google's quotas.",
+      "description": "Failed sends count. Drafts don’t.",
       "if": "{{ allows access.sending \"send\" }}",
       "connection": {"min": 0, "max": 10000, "default": 100},
       "user": {"min": 0, "max": 10000, "default": 25},

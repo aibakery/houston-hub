@@ -203,7 +203,7 @@ Each scope declares its own integer `min`, `max`, and `default`. For example:
 "rate_limits": {
   "sent_messages": {
     "label": "Messages sent",
-    "description": "Maximum send attempts per 24 hours.",
+    "description": "Failed sends count. Drafts don’t.",
     "if": "{{ allows access.sending \"send\" }}",
     "connection": {"min": 0, "max": 10000, "default": 100},
     "user": {"min": 0, "max": 10000, "default": 25},
@@ -211,6 +211,18 @@ Each scope declares its own integer `min`, `max`, and `default`. For example:
   }
 }
 ```
+
+Keep setup easy to scan. Use a short label naming what is counted, such as
+**Messages sent**. Omit `description` unless there is a detail people need to make
+a decision; when needed, use one short sentence or two brief clauses. Gmail is
+the reference: **Failed sends count. Drafts don’t.**
+
+Houston already shows the time window, **Everyone** and **Per user** inputs, and
+their current values. Bounds and defaults are available on demand. Do not repeat
+these in the description, explain the scope model, or add runtime/implementation
+details. Put complete counting rules, provider-quota differences, and examples in
+README/SETUP documentation. Apply the same concise-copy rule to other setup fields.
+Use `if` to hide irrelevant controls—for example, send limits in read-only mode.
 
 In connector code, `houston.rateLimit.get("sent_messages")` reads the effective
 budgets and `houston.rateLimit.consume("sent_messages", amount?)` atomically
