@@ -936,6 +936,17 @@
           },
           "type": "object"
         },
+        "rate_limits": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RateLimit"
+          },
+          "description": "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting.",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "type": "object"
+        },
         "schema_version": {
           "const": 2
         },
@@ -1291,6 +1302,76 @@
       },
       "required": [
         "protocol"
+      ],
+      "type": "object"
+    },
+    "RateLimit": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "connection"
+          ]
+        },
+        {
+          "required": [
+            "user"
+          ]
+        }
+      ],
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/RateLimitBounds"
+        },
+        "description": {
+          "type": "string"
+        },
+        "if": {
+          "description": "Presentation-only predicate over public config and access. Hidden budgets remain enforced.",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "period_seconds": {
+          "maximum": 31536000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "user": {
+          "$ref": "#/$defs/RateLimitBounds"
+        }
+      },
+      "required": [
+        "label",
+        "period_seconds"
+      ],
+      "type": "object"
+    },
+    "RateLimitBounds": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "default"
       ],
       "type": "object"
     },

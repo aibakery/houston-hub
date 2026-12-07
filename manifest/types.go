@@ -25,6 +25,7 @@ type Manifest struct {
 	VerificationKey string                `json:"verification_key,omitempty"`
 	Files           []string              `json:"files"`
 	Access          []AccessRow           `json:"access,omitempty"`
+	RateLimits      map[string]RateLimit  `json:"rate_limits,omitempty"`
 	Config          map[string]Field      `json:"config,omitempty"`
 	Publisher       map[string]Field      `json:"publisher,omitempty"`
 	Auth            map[string]AuthMethod `json:"auth,omitempty"`

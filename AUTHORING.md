@@ -192,6 +192,76 @@ older deployments still reject style elements.
 
 ## Execution and waiting
 
+### Optional connection rate limits
+
+Declare named counters in `houston.json` when a connector needs a configurable
+usage budget. Each entry in `rate_limits` supplies a `label`, optional `description`,
+`period_seconds` (integer seconds), and one or both of `connection` and `user`.
+Each scope declares its own integer `min`, `max`, and `default`. For example:
+
+```json
+"rate_limits": {
+  "sent_messages": {
+    "label": "Messages sent",
+    "description": "Failed sends count. Drafts don’t.",
+    "if": "{{ allows access.sending \"send\" }}",
+    "connection": {"min": 0, "max": 10000, "default": 100},
+    "user": {"min": 0, "max": 10000, "default": 25},
+    "period_seconds": 86400
+  }
+}
+```
+
+Keep setup easy to scan. Use a short label naming what is counted, such as
+**Messages sent**. Omit `description` unless there is a detail people need to make
+a decision; when needed, use one short sentence or two brief clauses. Gmail is
+the reference: **Failed sends count. Drafts don’t.**
+
+Houston already shows the time window, **Everyone** and **Per user** inputs, and
+their current values. Bounds and defaults are available on demand. Do not repeat
+these in the description, explain the scope model, or add runtime/implementation
+details. Put complete counting rules, provider-quota differences, and examples in
+README/SETUP documentation. Apply the same concise-copy rule to other setup fields.
+Use `if` to hide irrelevant controls—for example, send limits in read-only mode.
+
+In connector code, `houston.rateLimit.get("sent_messages")` reads the effective
+budgets and `houston.rateLimit.consume("sent_messages", amount?)` atomically
+reserves a positive integer amount (default 1) in every declared scope. If either
+scope refuses, neither is charged. Both methods return completed data, without
+`await`: `{name, period_seconds, connection?, user?}`. Each present scope contains
+`{limit, used, remaining, reset_at}`; undeclared scopes are absent.
+`reset_at` is a UTC timestamp string, or `nil` before a window starts.
+An exhausted counter throws an error with code `rate_limited` and guidance
+about when to retry. Unknown names fail; a connector cannot create counters at
+runtime. These methods are unavailable during initialization or from caller
+scripts. Like other native operations, they count toward the invocation budget.
+
+The connection budget is shared by every user and agent using that connection.
+The per-user threshold applies independently to each authenticated Houston user;
+all agents acting for that user share the same counter. Houston supplies the
+identity, and connector code cannot select or forge it.
+Each counter's window begins with its first successful consumption. Editing a limit or
+publishing a revised declaration does not require reconnecting or reset an
+active window. Zero blocks consumption when the declaration allows it.
+Connection configuration shows these optional controls in a folded card. An
+optional `if` uses the existing predicate language with public `config` and
+`access` values to control visibility. It cannot read secrets, publisher settings,
+or authentication data. Visibility never disables enforcement or resets usage;
+changing a presentation-only setting does not require reconnecting.
+
+Validate inputs and prepare the operation first, then consume immediately before
+its side effect. Consumption is not refunded: provider timeouts can mean the
+operation succeeded. This API enforces only the operations that connector code
+charges, and calls for different names are separate reservations. These budgets are
+connector safety controls; provider quotas still apply independently.
+
+Conformance fixtures receive isolated counters initialized to manifest defaults,
+with one synthetic authenticated user and atomic charging of both scopes.
+They can use `get` and `consume` to verify charging and exhaustion without a
+database or live account.
+
+### Waiting for native operations
+
 Each exported operation runs in a fresh connector VM and returns completed plain
 data. Connectors and caller scripts share `http.request`, `fs`, `json`, `stream`,
 `gzip`, `zip`, `multipart`, `url`, `base64`, `sha`, `tz`, `await`, and `awaitAll`. A request starts immediately and its operation settles
