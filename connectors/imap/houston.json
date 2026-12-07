@@ -1,43 +1,66 @@
 {
-  "connection_label": [
-    {
-      "value": "{{config.username}}"
-    }
-  ],
-  "schema_version": 2,
-  "name": "IMAP",
-  "files": [
-    "connector.luau"
-  ],
-  "icon": "icon.svg",
   "access": [
     {
-      "name": "data",
-      "label": "Access",
-      "description": "Draft lets agents create, update and delete drafts for you to review and send, without changing any other mail. This connector never sends email.",
+      "default": "read",
+      "description": "Draft prepares mail for review; Write also organizes messages and folders.",
+      "label": "Mailbox",
       "levels": [
         {
-          "value": "read",
-          "label": "Read"
+          "label": "Read",
+          "value": "read"
         },
         {
-          "value": "draft",
-          "label": "Draft"
+          "label": "Draft",
+          "value": "draft"
         },
         {
-          "value": "write",
-          "label": "Write"
+          "label": "Write",
+          "value": "write"
         }
       ],
-      "default": "read"
+      "name": "data"
+    },
+    {
+      "default": "none",
+      "description": "Allow your AI to send messages and drafts through your mail provider.",
+      "label": "Sending",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Send",
+          "value": "send"
+        }
+      ],
+      "name": "sending"
     }
   ],
   "config": {
+    "ca_certificate": {
+      "description": "For private servers: the issuing authority’s PEM certificate. Required for certificate-only verification.",
+      "format": "pem",
+      "label": "CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 7,
+      "placeholder": "-----BEGIN CERTIFICATE-----",
+      "type": "string"
+    },
     "host": {
+      "description": "Your provider’s incoming mail server, using TLS.",
       "label": "IMAP server",
       "order": 2,
       "required": true,
       "type": "string"
+    },
+    "password": {
+      "description": "Use an app password if your provider requires one.",
+      "label": "Password or app password",
+      "order": 5,
+      "required": true,
+      "type": "secret"
     },
     "port": {
       "default": 993,
@@ -47,21 +70,77 @@
       "order": 3,
       "type": "integer"
     },
-    "username": {
-      "label": "Username",
-      "order": 4,
+    "save_sent": {
+      "default": true,
+      "description": "Turn off if your provider already saves sent mail, to avoid duplicate copies.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Save a copy in Sent",
+      "order": 14,
+      "type": "boolean"
+    },
+    "smtp_ca_certificate": {
+      "description": "Optional for a private server. SMTP always verifies the certificate and host name.",
+      "format": "pem",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 13,
+      "type": "string"
+    },
+    "smtp_host": {
+      "description": "Your provider’s outgoing mail server, for example smtp.mail.ovh.net for OVH MX Plan in Europe.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP server",
+      "order": 8,
       "required": true,
       "type": "string"
     },
-    "password": {
-      "label": "Password or app password",
-      "order": 5,
-      "required": true,
+    "smtp_password": {
+      "description": "Leave empty to use your IMAP password.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP password or app password",
+      "order": 12,
       "type": "secret"
+    },
+    "smtp_port": {
+      "default": 465,
+      "description": "Use 465 with TLS or 587 with STARTTLS, unless your provider specifies another port.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP port",
+      "maximum": 65535,
+      "minimum": 1,
+      "order": 10,
+      "type": "integer"
+    },
+    "smtp_security": {
+      "default": "tls",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP encryption",
+      "options": [
+        {
+          "label": "TLS (usually port 465)",
+          "value": "tls"
+        },
+        {
+          "label": "STARTTLS (usually port 587)",
+          "value": "starttls"
+        }
+      ],
+      "order": 9,
+      "required": true,
+      "type": "string"
+    },
+    "smtp_username": {
+      "description": "Leave empty to use your IMAP username.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP username",
+      "order": 11,
+      "type": "string"
     },
     "tls_mode": {
       "default": "verify-full",
-      "description": "How Houston checks who the server is. Every mode encrypts the connection. Use the recommended mode for production data.",
+      "description": "Keep certificate and host-name verification for production mail.",
       "label": "TLS mode",
       "options": [
         {
@@ -81,34 +160,91 @@
       "required": true,
       "type": "string"
     },
-    "ca_certificate": {
-      "description": "The PEM certificate of the authority that signed your server's certificate, or the server's own self-signed certificate. Required with “Verify certificate only”. With the recommended mode, Houston then trusts only this authority instead of public ones.",
-      "format": "pem",
-      "label": "CA certificate",
-      "max_length": 65536,
-      "multiline": true,
-      "order": 7,
-      "placeholder": "-----BEGIN CERTIFICATE-----",
+    "username": {
+      "description": "Usually your full email address.",
+      "label": "Username",
+      "order": 4,
+      "required": true,
       "type": "string"
     }
   },
+  "connection_label": [
+    {
+      "value": "{{config.username}}"
+    }
+  ],
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Email (IMAP/SMTP)",
   "proxy": [
     {
-      "match": {
-        "protocol": "imap"
-      },
       "action": {
         "connection": {
           "host": "{{config.host}}",
-          "port": "{{config.port}}",
-          "user": "{{config.username}}",
           "password": "{{config.password}}",
+          "port": "{{config.port}}",
           "tls": {
-            "mode": "{{config.tls_mode}}",
-            "ca": "{{config.ca_certificate}}"
-          }
+            "ca": "{{config.ca_certificate}}",
+            "mode": "{{config.tls_mode}}"
+          },
+          "user": "{{config.username}}"
+        },
+        "smtp": {
+          "connection": {
+            "host": "{{config.smtp_host}}",
+            "password": "{{config.smtp_password || config.password}}",
+            "port": "{{config.smtp_port}}",
+            "tls": {
+              "ca": "{{config.smtp_ca_certificate}}",
+              "mode": "verify-full"
+            },
+            "user": "{{config.smtp_username || config.username}}"
+          },
+          "if": "{{ allows access.sending \"send\" }}",
+          "mode": "{{config.smtp_security}}"
         }
+      },
+      "match": {
+        "protocol": "imap"
       }
     }
-  ]
+  ],
+  "rate_limits": {
+    "mailbox_operations": {
+      "connection": {
+        "default": 600,
+        "max": 100000,
+        "min": 0
+      },
+      "description": "Reads, downloads, drafts and organization; sending also counts when it accesses the mailbox.",
+      "label": "Mailbox operations",
+      "optional": true,
+      "period_seconds": 3600,
+      "user": {
+        "default": 300,
+        "max": 100000,
+        "min": 0
+      }
+    },
+    "sent_messages": {
+      "connection": {
+        "default": 100,
+        "max": 10000,
+        "min": 0
+      },
+      "description": "Each message or draft submitted for sending counts once. Saving or editing a draft does not count.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Send attempts",
+      "optional": true,
+      "period_seconds": 3600,
+      "user": {
+        "default": 25,
+        "max": 10000,
+        "min": 0
+      }
+    }
+  },
+  "schema_version": 2
 }

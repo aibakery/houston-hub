@@ -5,12 +5,13 @@ import (
 	"strings"
 )
 
-// RateLimit declares optional connection and per-user budgets. Connector code
+// RateLimit declares connection and per-user budgets. Connector code
 // consumes both atomically before performing the corresponding operation.
 type RateLimit struct {
 	Label         string           `json:"label"`
 	Description   string           `json:"description,omitempty"`
 	If            string           `json:"if,omitempty"`
+	Optional      bool             `json:"optional,omitempty"`
 	PeriodSeconds int64            `json:"period_seconds"`
 	Connection    *RateLimitBounds `json:"connection,omitempty"`
 	User          *RateLimitBounds `json:"user,omitempty"`

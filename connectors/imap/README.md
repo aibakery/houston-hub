@@ -1,17 +1,36 @@
 ---
-description: Give agents access to any IMAP mailbox to find, read, and organize email and prepare drafts, read-only unless you allow changes.
+description: Let your AI read, organize and draft email, with optional sending through your mail provider.
 ---
 
-# IMAP
+# Email (IMAP/SMTP)
 
-Let agents search and read mail and download attachments from an IMAP mailbox.
-Reading never marks messages as read on **Read** connections.
+Connect your mailbox so your AI can find messages, read conversations and download
+attachments. Reading leaves unread messages unread.
 
-- **Draft** also lets agents create, update and delete drafts for you to
-  review and send. Updating a draft moves its previous version to Trash.
-- **Write** also permits flagging, moving and trashing mail, and creating
-  folders. Providers may empty Trash automatically.
+- **Read** searches and reads mail.
+- **Draft** also prepares and edits drafts for your review.
+- **Write** also organizes messages and folders.
+- **Sending** separately allows sending messages, replies and saved drafts.
 
-> This connector never sends email or permanently deletes messages.
+IMAP is enough for reading, organizing and drafts. SMTP settings appear only when
+you allow sending. Messages go through your provider’s authenticated outgoing
+server using your mailbox credentials.
 
-[Connect your mailbox](SETUP.md).
+Mailbox activity and send attempts have separate limits. Defaults are **600
+mailbox operations and 100 send attempts per connection per hour**, with **300
+mailbox operations and 25 send attempts per user per hour**. You can change the
+amounts and periods, or turn either limit off. Your provider’s limits still apply.
+Providers may also limit traffic by source IP, so several Houston connections can
+share a provider quota.
+
+## Advanced
+
+Houston can save a copy in Sent; turn this off if your provider already does so.
+Sending a draft moves it to Trash after the provider accepts it. Draft editing
+also moves the previous version to Trash. Providers may empty Trash automatically.
+
+A send interrupted before confirmation may already have succeeded. Check with
+your provider before repeating it. A Sent-copy or draft-cleanup problem after
+confirmation does not mean delivery failed.
+
+[Prepare your mailbox](SETUP.md).

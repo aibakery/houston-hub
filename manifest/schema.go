@@ -96,7 +96,9 @@ func Schema() ([]byte, error) {
 	props("Manifest")["warning"].(map[string]any)["description"] = "Markdown notice shown prominently wherever people set up or review this connector, such as a pending provider approval that affects their experience."
 	props("Manifest")["rate_limits"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String()}
 	props("Manifest")["rate_limits"].(map[string]any)["maxProperties"] = 64
-	props("Manifest")["rate_limits"].(map[string]any)["description"] = "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting."
+	props("Manifest")["rate_limits"].(map[string]any)["description"] = "Connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting."
+	props("RateLimit")["optional"].(map[string]any)["description"] = "Allow users to disable this budget. Budgets are enabled by default."
+	props("RateLimit")["period_seconds"].(map[string]any)["description"] = "Default window duration in seconds; users may edit it from 1 second to 365 days. Existing windows retain their reset time."
 	props("RateLimit")["label"].(map[string]any)["minLength"] = 1
 	props("RateLimit")["if"].(map[string]any)["description"] = "Presentation-only predicate over public config and access. Hidden budgets remain enforced."
 	def("RateLimit")["anyOf"] = []any{map[string]any{"required": []string{"connection"}}, map[string]any{"required": []string{"user"}}}
@@ -122,7 +124,7 @@ func Schema() ([]byte, error) {
 	for _, nk := range [][2]string{{"Manifest", "config"}, {"Manifest", "publisher"}, {"Manifest", "auth"}, {"AuthMethod", "config"}} {
 		props(nk[0])[nk[1]].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String()}
 	}
-	for _, n := range []string{"Field", "AuthMethod", "ScopeGroup", "Proxy", "HeaderValue", "ConnectionLabelRule"} {
+	for _, n := range []string{"Field", "AuthMethod", "ScopeGroup", "Proxy", "HeaderValue", "ConnectionLabelRule", "SMTPSubmission"} {
 		props(n)["if"].(map[string]any)["pattern"] = `^\s*\{\{.+\}\}\s*$`
 	}
 	props("Field")["min_length"].(map[string]any)["minimum"] = 0
@@ -153,6 +155,10 @@ func Schema() ([]byte, error) {
 	}
 	def("Proxy")["allOf"] = []any{
 		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "imap")}},
+			"else": map[string]any{"properties": map[string]any{"action": forbid("smtp")}},
+		},
+		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "http")}},
 			"then": map[string]any{"properties": map[string]any{"match": map[string]any{"required": []string{"host"}}, "action": forbid("connection")}},
 			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": map[string]any{"required": []string{"connection"}, "properties": map[string]any{"headers": false, "query": false, "rewrite": false, "basic_auth": false}}}},
@@ -163,6 +169,8 @@ func Schema() ([]byte, error) {
 			"else": map[string]any{"properties": map[string]any{"action": map[string]any{"properties": map[string]any{"connection": map[string]any{"required": []string{"database"}}}}}},
 		},
 	}
+	props("SMTPSubmission")["connection"] = map[string]any{"allOf": []any{props("SMTPSubmission")["connection"], forbid("database")}}
+	props("SMTPSubmission")["mode"].(map[string]any)["description"] = "tls for implicit TLS (default port 465), or starttls for mandatory STARTTLS (default port 587); a public setting template is allowed."
 
 	props("AuthMethod")["refresh_response"] = map[string]any{"allOf": []any{props("AuthMethod")["refresh_response"], forbid("facts", "label")}}
 
