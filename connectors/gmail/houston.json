@@ -25,8 +25,8 @@
   "schema_version": 2,
   "rate_limits": {
     "sent_messages": {
-      "label": "Messages sent",
-      "description": "Failed sends count. Drafts don’t.",
+      "label": "Send attempts",
+      "description": "Drafts don’t count.",
       "if": "{{ allows access.sending \"send\" }}",
       "connection": {"min": 0, "max": 10000, "default": 100},
       "user": {"min": 0, "max": 10000, "default": 25},
@@ -35,7 +35,6 @@
   },
   "name": "Gmail",
   "verification_key": "f8f70b3e9c1ae4e9b94e4cabb680db1c7ac85847721986fa399925cfdc79b980",
-  "warning": "**Pending Google approval.** Google is still reviewing Houston's access to Gmail. Until Google approves it, you will see a *Google hasn't verified this app* screen while connecting with Google: select **Advanced**, then continue to Houston.",
   "files": [
     "connector.luau"
   ],
@@ -44,7 +43,7 @@
     {
       "name": "messages",
       "label": "Messages",
-      "description": "Read lets agents search and read your mail, threads, attachments and labels. Organize also lets them archive, mark read or unread, apply labels, and create, rename and delete labels. Agents can never delete mail.",
+      "description": "Read mail and attachments. Organize also allows archiving and label changes.",
       "levels": [
         {
           "value": "none",
@@ -64,7 +63,7 @@
     {
       "name": "drafts",
       "label": "Drafts",
-      "description": "Create lets agents write new drafts for you to review and send in Gmail. Manage also lets them read, edit and delete your drafts. Houston never sends a draft, even though Google's permission for Manage mentions sending.",
+      "description": "Create drafts for review. Manage also allows reading, editing and deleting drafts.",
       "levels": [
         {
           "value": "none",
@@ -84,7 +83,7 @@
     {
       "name": "sending",
       "label": "Sending",
-      "description": "Send lets agents send new mail, replies and forwards from your address.",
+      "description": "Send messages, replies and forwards.",
       "levels": [
         {
           "value": "none",
@@ -108,7 +107,7 @@
       "api_key": "{{publisher.composio_api_key}}",
       "app": "gmail",
       "auth_config_id": "{{publisher.composio_auth_config_id}}",
-      "description": "Composio requires full Gmail access. Houston limits its use to the access level you select.",
+      "description": "Composio requests full Gmail access; your AI uses only the access you choose.",
       "label": "Connect with Composio",
       "order": 2,
       "type": "composio"
@@ -134,6 +133,7 @@
       "client_auth": "body",
       "client_id": "{{publisher.client_id}}",
       "client_secret": "{{publisher.client_secret}}",
+      "description": "Google verification is pending. On the warning screen, choose Advanced, then continue to Houston.",
       "label": "Connect with Google",
       "order": 1,
       "pkce": "S256",
