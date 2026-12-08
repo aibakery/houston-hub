@@ -93,7 +93,7 @@ func TestDatabaseTLSSettingsValidate(t *testing.T) {
 		{`{"mode":"verify-ca"}`, ""},
 		{`{"mode":"{{config.tls_mode}}"}`, tlsFields},
 		{`{"mode":"{{config.mode}}"}`, `,"mode":{"type":"string","label":"Mode","options":[{"value":"require","label":"Require"}]}`},
-		{`{"mode":"{{config.mode}}"}`, `,"mode":{"type":"string","label":"Mode","default":"require","if":"{{ isDefined config.host }}","options":[{"value":"require","label":"Require"}]}`},
+		{`{"mode":"{{config.mode}}"}`, `,"mode":{"type":"string","label":"Mode","if":"{{ isDefined config.host }}","options":[{"value":"require","label":"Require"}]}`},
 	} {
 		if _, err := Parse(tlsManifest(c[0], c[1])); err == nil {
 			t.Fatalf("accepted TLS %s with fields %s", c[0], c[1])

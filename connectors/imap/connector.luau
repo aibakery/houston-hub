@@ -13,11 +13,12 @@ end
 local function command(name: string, args: Options): any
 	args.command = name
 	if name == "send" or name == "sendDraft" then
-		if name == "sendDraft" or args.inReplyTo ~= nil or config.save_sent then
+		local saveSent = config.save_sent ~= false
+		if name == "sendDraft" or args.inReplyTo ~= nil or saveSent then
 			houston.rateLimit.consume("mailbox_operations")
 		end
 		houston.rateLimit.consume("sent_messages")
-		args.saveSent = config.save_sent == true
+		args.saveSent = saveSent
 	else
 		houston.rateLimit.consume("mailbox_operations")
 	end

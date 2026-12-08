@@ -1,17 +1,19 @@
 # Prepare your mailbox
 
-Enable IMAP with your provider and create an app password if required. Have your
-IMAP server name and mailbox credentials ready. No developer application is
-needed. IMAP uses implicit TLS, usually port **993**.
+Enable IMAP with your mail provider. Use an app password if required.
 
-To allow sending, also find your provider’s SMTP server. SMTP supports verified
-TLS, usually port **465**, or required STARTTLS, usually port **587**. It can use
-the same credentials as IMAP or separate credentials.
-
-Use the dedicated Gmail or Fastmail connector for those services. This connector
-uses password authentication; it cannot connect to a mailbox that requires OAuth.
+For Gmail or Fastmail, use their dedicated connector.
 
 ## Advanced
+
+This connector uses password authentication; it cannot connect to a mailbox
+that requires OAuth.
+
+Standard settings use verified TLS: IMAP on port **993**, SMTP on port **465**,
+the same login for both, and a copy saved in Sent. Enable **Custom server
+settings** to change these. Turning it off restores these standard settings.
+For SMTP STARTTLS, choose **STARTTLS** and leave the custom SMTP port empty to
+use **587**. Enable **Use different SMTP credentials** only for a separate login.
 
 For a private server, provide its issuing authority’s PEM certificate (or the
 server’s own self-signed certificate). Never paste a private key. The certificate

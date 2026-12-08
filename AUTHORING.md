@@ -824,6 +824,8 @@ An IMAP action may additionally declare `smtp` with `mode` (`tls` or `starttls`)
 `connection` (the same host, port, user, password and TLS shape, without a
 database), and an optional `if` predicate. SMTP uses implicit TLS on port 465 or
 mandatory STARTTLS on port 587 by default; it never falls back to plaintext.
+An unset or inactive SMTP mode setting defaults to `tls`. An unset or inactive
+port setting uses 465 for `tls` or 587 for `starttls`.
 The manifest must declare a separate `sending` access row with `none` and `send`
 levels. Houston resolves SMTP settings only when sending is allowed and the
 predicate holds. Make SMTP config fields conditional on the same permission so
@@ -838,9 +840,14 @@ and needs `tls.ca`; `require` encrypts without checking the certificate. With an
 IP address as the host, `verify-full` matches only an IP subject alternative
 name. `tls.ca` holds PEM certificates that replace the public authorities. To
 let a connection choose, reference a string config field that is required or has
-a default, has no `if`, and offers only those modes, and an optional multiline
+a default while active and offers only those modes, and an optional multiline
 field with `"format": "pem"`, which the form validates. A mode that can be
 `verify-ca` needs `tls.ca`; see the [PostgreSQL manifest](connectors/postgres/houston.json).
+Conditional TLS mode fields use `verify-full` while inactive. Unset optional or
+inactive port fields use the protocol default: PostgreSQL 5432, MySQL 3306,
+ClickHouse 8443, Redis 6379 or IMAP 993. These defaults apply only to absent
+settings; invalid active values and prerequisite errors still block resolution.
+Use conditional fields to reveal custom ports and certificates when needed.
 
 `http.request({url, method, headers?, body?, timeoutMs?})` returns an operation
 whose result has `statusCode`, `headers`, and a body Reader. All headers use

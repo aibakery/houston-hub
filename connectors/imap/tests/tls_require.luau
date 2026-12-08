@@ -1,6 +1,6 @@
 -- TLS mode require encrypts without checking the certificate, so it needs no CA certificate.
 return {
-	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "imap.example.com", username = "ada@example.com", password = "fixture-password", tls_mode = "require"}},
+	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {custom_settings = true, host = "imap.example.com", username = "ada@example.com", password = "fixture-password", tls_mode = "require"}},
 	configure = function()
 		requests = {}
 		imap = {command = function(request)

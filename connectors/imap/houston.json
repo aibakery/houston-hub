@@ -41,73 +41,88 @@
     "ca_certificate": {
       "description": "For private servers: the issuing authority’s PEM certificate. Required for certificate-only verification.",
       "format": "pem",
-      "label": "CA certificate",
+      "if": "{{ and (is config.custom_settings true) (or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\")) }}",
+      "label": "IMAP CA certificate",
       "max_length": 65536,
       "multiline": true,
-      "order": 7,
+      "order": 8,
       "placeholder": "-----BEGIN CERTIFICATE-----",
       "type": "string"
     },
+    "custom_settings": {
+      "default": false,
+      "description": "Change ports, certificate verification, SMTP credentials or Sent copies.",
+      "label": "Custom server settings",
+      "order": 5,
+      "type": "boolean"
+    },
     "host": {
-      "description": "Your provider’s incoming mail server, using TLS.",
+      "description": "Your provider’s incoming mail server. Uses TLS on port 993 by default.",
       "label": "IMAP server",
-      "order": 2,
+      "order": 1,
       "required": true,
       "type": "string"
     },
     "password": {
       "description": "Use an app password if your provider requires one.",
       "label": "Password or app password",
-      "order": 5,
+      "order": 3,
       "required": true,
       "type": "secret"
     },
     "port": {
       "default": 993,
-      "label": "Port",
+      "if": "{{ is config.custom_settings true }}",
+      "label": "IMAP port",
       "maximum": 65535,
       "minimum": 1,
-      "order": 3,
+      "order": 6,
       "type": "integer"
     },
     "save_sent": {
       "default": true,
       "description": "Turn off if your provider already saves sent mail, to avoid duplicate copies.",
-      "if": "{{ allows access.sending \"send\" }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
       "label": "Save a copy in Sent",
-      "order": 14,
+      "order": 15,
       "type": "boolean"
     },
     "smtp_ca_certificate": {
       "description": "Optional for a private server. SMTP always verifies the certificate and host name.",
       "format": "pem",
-      "if": "{{ allows access.sending \"send\" }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
       "label": "SMTP CA certificate",
       "max_length": 65536,
       "multiline": true,
-      "order": 13,
+      "order": 14,
       "type": "string"
     },
+    "smtp_custom_credentials": {
+      "default": false,
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "label": "Use different SMTP credentials",
+      "order": 11,
+      "type": "boolean"
+    },
     "smtp_host": {
-      "description": "Your provider’s outgoing mail server, for example smtp.mail.ovh.net for OVH MX Plan in Europe.",
+      "description": "Your provider’s outgoing mail server. Uses TLS on port 465 and your mailbox login by default.",
       "if": "{{ allows access.sending \"send\" }}",
       "label": "SMTP server",
-      "order": 8,
+      "order": 4,
       "required": true,
       "type": "string"
     },
     "smtp_password": {
       "description": "Leave empty to use your IMAP password.",
-      "if": "{{ allows access.sending \"send\" }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) (is config.smtp_custom_credentials true) }}",
       "label": "SMTP password or app password",
-      "order": 12,
+      "order": 13,
       "type": "secret"
     },
     "smtp_port": {
-      "default": 465,
-      "description": "Use 465 with TLS or 587 with STARTTLS, unless your provider specifies another port.",
-      "if": "{{ allows access.sending \"send\" }}",
-      "label": "SMTP port",
+      "description": "Leave empty for 465 with TLS or 587 with STARTTLS.",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "label": "Custom SMTP port",
       "maximum": 65535,
       "minimum": 1,
       "order": 10,
@@ -115,7 +130,7 @@
     },
     "smtp_security": {
       "default": "tls",
-      "if": "{{ allows access.sending \"send\" }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
       "label": "SMTP encryption",
       "options": [
         {
@@ -133,15 +148,16 @@
     },
     "smtp_username": {
       "description": "Leave empty to use your IMAP username.",
-      "if": "{{ allows access.sending \"send\" }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) (is config.smtp_custom_credentials true) }}",
       "label": "SMTP username",
-      "order": 11,
+      "order": 12,
       "type": "string"
     },
     "tls_mode": {
       "default": "verify-full",
       "description": "Keep certificate and host-name verification for production mail.",
-      "label": "TLS mode",
+      "if": "{{ is config.custom_settings true }}",
+      "label": "IMAP certificate verification",
       "options": [
         {
           "label": "Verify certificate and host name (recommended)",
@@ -156,14 +172,14 @@
           "value": "require"
         }
       ],
-      "order": 6,
+      "order": 7,
       "required": true,
       "type": "string"
     },
     "username": {
       "description": "Usually your full email address.",
       "label": "Username",
-      "order": 4,
+      "order": 2,
       "required": true,
       "type": "string"
     }

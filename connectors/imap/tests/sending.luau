@@ -1,6 +1,6 @@
 return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {
-		host = "imap.example.com", username = "ada@example.com", password = "fixture-password", smtp_host = "smtp.example.com", save_sent = false,
+		host = "imap.example.com", username = "ada@example.com", password = "fixture-password", smtp_host = "smtp.example.com", custom_settings = true, save_sent = false,
 	}},
 	access = {data = "read", sending = "send"},
 	configure = function()

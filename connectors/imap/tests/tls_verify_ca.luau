@@ -12,7 +12,7 @@ Q89QH7BqdNjwVmDoqTu8
 -----END CERTIFICATE-----
 ]]
 return {
-	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "203.0.113.7", username = "ada@example.com", password = "fixture-password", tls_mode = "verify-ca", ca_certificate = CA}},
+	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {custom_settings = true, host = "203.0.113.7", username = "ada@example.com", password = "fixture-password", tls_mode = "verify-ca", ca_certificate = CA}},
 	configure = function()
 		requests = {}
 		imap = {command = function(request)

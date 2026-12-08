@@ -43,8 +43,8 @@ func ParseCertificates(text string) ([]*x509.Certificate, error) {
 }
 
 // validateTLS accepts literals, or one whole reference to a nonsecret setting
-// the form validates: an always-set choice among TLSModes and a pem-formatted
-// CA. A mode that can be verify-ca must come with a CA.
+// the form validates: a choice among TLSModes with a value while active and a
+// pem-formatted CA. A mode that can be verify-ca must come with a CA.
 func (m *Manifest) validateTLS(t TLS, used map[string]bool) error {
 	modes := []string{t.Mode}
 	if templated(t.Mode) {
@@ -52,8 +52,8 @@ func (m *Manifest) validateTLS(t TLS, used map[string]bool) error {
 		if err != nil {
 			return err
 		}
-		if f.Type != "string" || f.If != "" || !f.Required && f.Default == nil || len(f.Options) == 0 {
-			return fmt.Errorf("a TLS mode reference requires an unconditional string field with options and a value")
+		if f.Type != "string" || !f.Required && f.Default == nil || len(f.Options) == 0 {
+			return fmt.Errorf("a TLS mode reference requires a string field with options and a value while active")
 		}
 		modes = modes[:0]
 		for _, o := range f.Options {
@@ -96,11 +96,14 @@ func (m *Manifest) tlsSetting(value string, used map[string]bool) (Field, error)
 	return m.reference(parts[0].refs[0])
 }
 
-// resolve renders the connection's TLS settings. An unset CA setting means the
-// public certificate authorities.
+// resolve renders the connection's TLS settings. Inactive mode settings use
+// full verification; an unset CA setting means the public certificate authorities.
 func (t TLS) resolve(c Context) (mode, ca string, err error) {
 	if mode, err = RenderString(t.Mode, c); err != nil {
-		return "", "", err
+		if !errors.Is(err, errUnresolved) {
+			return "", "", err
+		}
+		mode = "verify-full"
 	}
 	if !slices.Contains(TLSModes, mode) {
 		return "", "", fmt.Errorf("invalid TLS mode")
