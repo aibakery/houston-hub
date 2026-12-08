@@ -14,7 +14,6 @@ return {
 		target = resolve("send")
 		assert(target.SMTP.Mode == "tls" and target.SMTP.Connection.Port == 465)
 		assert(target.SMTP.Connection.User == config.username and target.SMTP.Connection.Password == config.password)
-		config.custom_settings = true
 		config.port = 1993
 		config.smtp_security = "starttls"
 		target = resolve("send")
@@ -30,10 +29,8 @@ return {
 		config.smtp_custom_credentials = false
 		target = resolve("send")
 		assert(target.SMTP.Connection.User == config.username and target.SMTP.Connection.Password == config.password)
-		config.custom_settings = false
-		target = resolve("send")
-		assert(target.Port == 993 and target.TLSMode == "verify-full")
-		assert(target.SMTP.Mode == "tls" and target.SMTP.Connection.Port == 465)
+		assert(target.Port == 1993 and target.TLSMode == "verify-full")
+		assert(target.SMTP.Mode == "starttls" and target.SMTP.Connection.Port == 2525)
 		assert(target.SMTP.Connection.Password == config.password, "inactive custom credentials must not reach SMTP")
 		target = resolve("draft")
 		assert(target.SMTP == nil, "revoked sending must not resolve retained SMTP settings")

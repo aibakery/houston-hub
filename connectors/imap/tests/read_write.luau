@@ -1,6 +1,6 @@
 -- Organize connections add the changes; trash is a move to the trash role.
 return {
-	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {custom_settings = true, host = "imap.example.com", port = 1993, username = "ada@example.com", password = "fixture-password"}},
+	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "imap.example.com", port = 1993, username = "ada@example.com", password = "fixture-password"}},
 	access = {sending = "organize"},
 	configure = function()
 		requests = {}

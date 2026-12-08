@@ -513,9 +513,16 @@ bounds, `required`, and `order` drive validation and forms. The public JSON sche
 is generated from the shared `manifest` package. Unknown fields,
 duplicate keys, explicit null, and malformed references are errors.
 
+Use `"advanced": true` for optional controls and settings with sensible defaults.
+Houston groups them in a collapsed **Advanced** section after the main inputs.
+Expanding or collapsing it only changes presentation: values, defaults and
+validation still apply. Required fields without a value and errors reveal the
+section. Use `if` separately for fields that apply only to a selected mode or
+access level. Fields depending on access appear after the access selector.
+
 Presentation blocks use `{"type":"markdown","content":"Static **Markdown**",
 "if":"{{ is config.mode \"custom\" }}","order":2}` in the same field maps.
-Only `type`, `content`, `if` and `order` are accepted; content must be nonempty.
+Only `type`, `content`, `if`, `order` and `advanced` are accepted; content must be nonempty.
 They follow dependency and presentation order but have no input or runtime value.
 Do not submit, reset, template-reference or persist them. Content is never
 interpolated. Houston renders it with the shared safe documentation renderer;

@@ -27,22 +27,16 @@
   ],
   "config": {
     "ca_certificate": {
+      "advanced": true,
       "description": "For private servers: the issuing authority’s PEM certificate. Required for certificate-only verification.",
       "format": "pem",
-      "if": "{{ and (is config.custom_settings true) (or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\")) }}",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
       "label": "IMAP CA certificate",
       "max_length": 65536,
       "multiline": true,
       "order": 8,
       "placeholder": "-----BEGIN CERTIFICATE-----",
       "type": "string"
-    },
-    "custom_settings": {
-      "default": false,
-      "description": "Change ports, certificate verification, SMTP credentials or Sent copies.",
-      "label": "Custom server settings",
-      "order": 5,
-      "type": "boolean"
     },
     "host": {
       "description": "TLS on port 993 by default.",
@@ -58,8 +52,8 @@
       "type": "secret"
     },
     "port": {
+      "advanced": true,
       "default": 993,
-      "if": "{{ is config.custom_settings true }}",
       "label": "IMAP port",
       "maximum": 65535,
       "minimum": 1,
@@ -67,17 +61,19 @@
       "type": "integer"
     },
     "save_sent": {
+      "advanced": true,
       "default": true,
       "description": "Turn off if your provider already saves sent mail, to avoid duplicate copies.",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "if": "{{ allows access.sending \"send\" }}",
       "label": "Save a copy in Sent",
       "order": 15,
       "type": "boolean"
     },
     "smtp_ca_certificate": {
+      "advanced": true,
       "description": "Optional for a private server. SMTP always verifies the certificate and host name.",
       "format": "pem",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "if": "{{ allows access.sending \"send\" }}",
       "label": "SMTP CA certificate",
       "max_length": 65536,
       "multiline": true,
@@ -85,8 +81,9 @@
       "type": "string"
     },
     "smtp_custom_credentials": {
+      "advanced": true,
       "default": false,
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "if": "{{ allows access.sending \"send\" }}",
       "label": "Use different SMTP credentials",
       "order": 11,
       "type": "boolean"
@@ -100,15 +97,17 @@
       "type": "string"
     },
     "smtp_password": {
+      "advanced": true,
       "description": "Leave empty to use your IMAP password.",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) (is config.smtp_custom_credentials true) }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.smtp_custom_credentials true) }}",
       "label": "SMTP password or app password",
       "order": 13,
       "type": "secret"
     },
     "smtp_port": {
+      "advanced": true,
       "description": "Leave empty for 465 with TLS or 587 with STARTTLS.",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "if": "{{ allows access.sending \"send\" }}",
       "label": "Custom SMTP port",
       "maximum": 65535,
       "minimum": 1,
@@ -116,8 +115,9 @@
       "type": "integer"
     },
     "smtp_security": {
+      "advanced": true,
       "default": "tls",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) }}",
+      "if": "{{ allows access.sending \"send\" }}",
       "label": "SMTP encryption",
       "options": [
         {
@@ -134,16 +134,17 @@
       "type": "string"
     },
     "smtp_username": {
+      "advanced": true,
       "description": "Leave empty to use your IMAP username.",
-      "if": "{{ and (allows access.sending \"send\") (is config.custom_settings true) (is config.smtp_custom_credentials true) }}",
+      "if": "{{ and (allows access.sending \"send\") (is config.smtp_custom_credentials true) }}",
       "label": "SMTP username",
       "order": 12,
       "type": "string"
     },
     "tls_mode": {
+      "advanced": true,
       "default": "verify-full",
       "description": "Keep certificate and host-name verification for production mail.",
-      "if": "{{ is config.custom_settings true }}",
       "label": "IMAP certificate verification",
       "options": [
         {

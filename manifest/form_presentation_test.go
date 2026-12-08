@@ -1,6 +1,7 @@
 package manifest
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -8,6 +9,67 @@ import (
 
 func presentationManifest(fields string) []byte {
 	return []byte(`{"schema_version":2,"name":"Form","files":["main.luau"],"config":{` + fields + `},"proxy":[{"match":{"protocol":"http","host":["example.com"]},"action":{}}]}`)
+}
+
+func TestAdvancedFieldsKeepValuesAndValidation(t *testing.T) {
+	m, err := Parse([]byte(`{"schema_version":2,"name":"Advanced","files":["main.luau"],
+		"publisher":{"region":{"type":"string","label":"Region","advanced":true,"default":"eu"}},
+		"config":{"port":{"type":"integer","label":"Port","advanced":true,"default":993,"minimum":1},"help":{"type":"markdown","content":"Extra settings","advanced":true}},
+		"auth":{"key":{"type":"manual","label":"Key","config":{"token":{"type":"secret","label":"Token","advanced":true,"required":true}}}},
+		"proxy":[{"match":{"protocol":"http","host":["example.com"]},"action":{"headers":{"set":{"Region":"{{publisher.region}}","Authorization":"{{auth.key.token}}"}}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := Inputs{Method: "key", Auth: map[string]any{"token": "private"}}
+	r, err := m.Resolve(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PublicConfig["port"] != json.Number("993") || r.Context.Publisher["region"] != "eu" || r.Context.Auth["key"]["token"] != "private" {
+		t.Fatalf("advanced defaults/credentials lost: %#v", r.Context)
+	}
+	for _, fields := range [][]FormField{r.PublisherFields, r.ConfigFields, r.AuthFields} {
+		for _, f := range fields {
+			if !f.Field.Advanced {
+				t.Fatalf("advanced placement lost for %s.%s", f.Source, f.Name)
+			}
+		}
+	}
+	in.Config = map[string]any{"port": 1993}
+	r, err = m.Resolve(in)
+	if err != nil || r.PublicConfig["port"] != 1993 {
+		t.Fatalf("advanced override lost: %v, %v", r, err)
+	}
+	in.Config["port"] = 0
+	if _, err := m.Resolve(in); err == nil {
+		t.Fatal("advanced field skipped validation")
+	}
+}
+
+func TestAccessDependentFieldPlacement(t *testing.T) {
+	m, err := Parse([]byte(`{"schema_version":2,"name":"Placement","files":["main.luau"],
+		"access":[{"name":"data","label":"Access","default":"read","levels":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}]}],
+		"config":{"host":{"type":"string","label":"Host"},"writer":{"type":"boolean","label":"Writer","if":"{{ allows access.data \"write\" }}","default":true},"destination":{"type":"string","label":"Destination","if":"{{ is config.writer true }}"}},
+		"proxy":[{"match":{"protocol":"http","host":["example.com"]},"action":{}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range []string{"read", "write"} {
+		r, err := m.ResolveDraft(Inputs{Access: map[string]string{"data": level}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]bool{}
+		for _, f := range r.ConnectionFields {
+			seen[f.Name] = true
+			if f.AfterAccess != (f.Name != "host") {
+				t.Fatalf("field does not follow its controlling access: %#v", f)
+			}
+		}
+		if !seen["host"] || seen["destination"] != (level == "write") || seen["writer"] != (level == "write") {
+			t.Fatalf("access visibility: %v", seen)
+		}
+	}
 }
 
 func TestMarkdownPresentationResolution(t *testing.T) {

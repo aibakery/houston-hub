@@ -84,6 +84,7 @@ type Field struct {
 	MinLength   *int64   `json:"min_length,omitempty"`
 	MaxLength   *int64   `json:"max_length,omitempty"`
 	Order       int64    `json:"order,omitempty"`
+	Advanced    bool     `json:"advanced,omitempty"`
 	Display     string   `json:"display,omitempty"`
 	Multiline   bool     `json:"multiline,omitempty"`
 	Format      string   `json:"format,omitempty"`

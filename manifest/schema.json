@@ -715,6 +715,10 @@
         }
       ],
       "properties": {
+        "advanced": {
+          "description": "Place this field in the collapsed Advanced section. Presentation only: defaults, validation and saved values still apply.",
+          "type": "boolean"
+        },
         "content": {
           "type": "string"
         },

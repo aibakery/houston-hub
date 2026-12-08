@@ -128,6 +128,7 @@ func Schema() ([]byte, error) {
 		props(n)["if"].(map[string]any)["pattern"] = `^\s*\{\{.+\}\}\s*$`
 	}
 	props("Field")["min_length"].(map[string]any)["minimum"] = 0
+	props("Field")["advanced"].(map[string]any)["description"] = "Place this field in the collapsed Advanced section. Presentation only: defaults, validation and saved values still apply."
 	props("Field")["max_length"].(map[string]any)["minimum"] = 0
 
 	props("ProxyMatch")["method"].(map[string]any)["items"] = map[string]any{"type": "string", "enum": slices.Clone(allMethods)}

@@ -100,7 +100,7 @@ func validateField(f Field) error {
 			return fmt.Errorf("markdown content required")
 		}
 		if f.Label != "" || f.Description != "" || f.Placeholder != "" || f.Required || f.Default != nil || f.Options != nil || f.Minimum != nil || f.Maximum != nil || f.MinLength != nil || f.MaxLength != nil || f.Display != "" || f.Multiline || f.Format != "" || f.ReauthorizeOnChange != nil {
-			return fmt.Errorf("markdown accepts only content, if and order")
+			return fmt.Errorf("markdown accepts only content, if, order and advanced")
 		}
 		return nil
 	}
@@ -959,7 +959,7 @@ func checkPresence(data []byte) error {
 			t, _ := f["type"].(string)
 			if t == "markdown" {
 				for key := range f {
-					if key != "type" && key != "content" && key != "if" && key != "order" {
+					if key != "type" && key != "content" && key != "if" && key != "order" && key != "advanced" {
 						return fmt.Errorf("markdown does not accept %s", key)
 					}
 				}

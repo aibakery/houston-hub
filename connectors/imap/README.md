@@ -15,8 +15,8 @@ Each level adds access: Read leaves unread messages unread; Draft prepares and
 edits drafts; Organize manages messages and folders; Send sends mail.
 IMAP is enough for reading, organizing and drafts.
 
-Turning off **Custom server settings** restores the default ports, verified TLS,
-shared mailbox login and Sent copies.
+**Advanced** contains custom ports, certificate settings, SMTP credentials and
+Sent-copy preferences.
 
 OAuth and IMAP STARTTLS on port 143 are not supported. SMTP supports TLS and
 STARTTLS and always verifies the certificate and host name.
