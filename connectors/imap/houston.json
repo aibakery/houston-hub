@@ -57,14 +57,13 @@
       "type": "boolean"
     },
     "host": {
-      "description": "Your provider’s incoming mail server. Uses TLS on port 993 by default.",
+      "description": "TLS on port 993 by default.",
       "label": "IMAP server",
       "order": 1,
       "required": true,
       "type": "string"
     },
     "password": {
-      "description": "Use an app password if your provider requires one.",
       "label": "Password or app password",
       "order": 3,
       "required": true,
@@ -105,7 +104,7 @@
       "type": "boolean"
     },
     "smtp_host": {
-      "description": "Your provider’s outgoing mail server. Uses TLS on port 465 and your mailbox login by default.",
+      "description": "TLS on port 465 with your mailbox login by default.",
       "if": "{{ allows access.sending \"send\" }}",
       "label": "SMTP server",
       "order": 4,
