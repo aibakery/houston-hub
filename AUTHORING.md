@@ -826,8 +826,9 @@ database), and an optional `if` predicate. SMTP uses implicit TLS on port 465 or
 mandatory STARTTLS on port 587 by default; it never falls back to plaintext.
 An unset or inactive SMTP mode setting defaults to `tls`. An unset or inactive
 port setting uses 465 for `tls` or 587 for `starttls`.
-The manifest must declare a separate `sending` access row with `none` and `send`
-levels. Houston resolves SMTP settings only when sending is allowed and the
+The manifest must declare a `sending` access row. It can combine mailbox access
+as `read` / `draft` / `send`, or use `none` / `send` alongside a mailbox row.
+Houston resolves SMTP settings only when `send` is selected and the
 predicate holds. Make SMTP config fields conditional on the same permission so
 read and draft connections need no outgoing-server credentials. Keep secrets in
 the manifest; connector arguments cannot override transport credentials or hosts.
@@ -1370,8 +1371,9 @@ its route carries the matching `allows` gate. Records without `access` are
 available at every level.
 
 Native protocols (databases, Redis, IMAP) declare at most one mailbox/data row,
-and it must have a `read` level. IMAP additionally allows a `sending` row with
-exactly `none` and `send` levels. Houston allows native mailbox/data writes only when that row is above
+and it must have a `read` level. For IMAP, that row may be named `sending` and
+include a `send` level, or a separate `sending` row may have exactly `none` and
+`send` levels. Houston allows native mailbox/data writes only when the mailbox row is above
 `read`, so a `draft` level between read and write permits the writes the
 connector's own code then restricts. Without a row, native writes are refused.
 

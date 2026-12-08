@@ -2,8 +2,8 @@
   "access": [
     {
       "default": "read",
-      "description": "Draft prepares mail for review; Write also organizes messages and folders.",
-      "label": "Mailbox",
+      "description": "Draft prepares mail for review. Send also sends mail and organizes messages and folders.",
+      "label": "Access",
       "levels": [
         {
           "label": "Read",
@@ -12,22 +12,6 @@
         {
           "label": "Draft",
           "value": "draft"
-        },
-        {
-          "label": "Write",
-          "value": "write"
-        }
-      ],
-      "name": "data"
-    },
-    {
-      "default": "none",
-      "description": "Allow your AI to send messages and drafts through your mail provider.",
-      "label": "Sending",
-      "levels": [
-        {
-          "label": "None",
-          "value": "none"
         },
         {
           "label": "Send",

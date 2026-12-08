@@ -60,6 +60,38 @@ func TestSMTPSubmissionResolvesOnlyWithSendingPermission(t *testing.T) {
 	}
 }
 
+func TestSMTPCombinedMailboxAndSendingAccess(t *testing.T) {
+	m := smtpManifest(t)
+	m.Access = []AccessRow{{Name: "sending", Label: "Access", Default: "read", Levels: []Option{
+		{Value: "read", Label: "Read"}, {Value: "draft", Label: "Draft"}, {Value: "send", Label: "Send"},
+	}}}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err = Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range []string{"read", "draft", "send"} {
+		config := map[string]any{"password": "private-secret"}
+		if level == "send" {
+			config["smtp_host"] = "smtp.example.com"
+		}
+		resolved, err := m.Resolve(Inputs{Access: map[string]string{"sending": level}, Config: config})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target, err := m.Proxy[0].ResolveDatabase(resolved.Context)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (target.SMTP != nil) != (level == "send") || m.NativeWrites(resolved.Access) != (level != "read") {
+			t.Fatalf("%s: SMTP=%v writes=%v", level, target.SMTP, m.NativeWrites(resolved.Access))
+		}
+	}
+}
+
 func TestSMTPSubmissionPolicyValidation(t *testing.T) {
 	for _, change := range []func(*Manifest){
 		func(m *Manifest) {

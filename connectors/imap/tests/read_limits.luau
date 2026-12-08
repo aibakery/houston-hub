@@ -1,6 +1,6 @@
 return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "imap.example.com", username = "ada@example.com", password = "fixture-password"}},
-	access = {data = "draft"},
+	access = {sending = "draft"},
 	configure = function()
 		requests = {}
 		imap = {command = function(request)

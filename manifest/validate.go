@@ -379,7 +379,7 @@ func (m *Manifest) validateAccess() error {
 	if m.native() {
 		mailboxRows := 0
 		for _, row := range m.Access {
-			if m.Proxy[0].Match.Protocol == "imap" && row.Name == "sending" {
+			if m.Proxy[0].Match.Protocol == "imap" && row.Name == "sending" && row.Rank("read") < 0 {
 				if len(row.Levels) != 2 || row.Levels[0].Value != "none" || row.Levels[1].Value != "send" {
 					return fmt.Errorf("IMAP sending access must have none and send levels")
 				}

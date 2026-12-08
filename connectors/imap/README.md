@@ -11,8 +11,8 @@ Sending is off unless you enable it.
 
 ### Access and settings
 
-Reading leaves unread messages unread. Draft access also prepares and edits drafts;
-Write also organizes messages and folders. Sending is a separate permission.
+Reading leaves unread messages unread. Draft also prepares and edits drafts;
+Send adds sending and message and folder organization.
 IMAP is enough for reading, organizing and drafts.
 
 Turning off **Custom server settings** restores the default ports, verified TLS,

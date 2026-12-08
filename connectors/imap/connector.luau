@@ -28,9 +28,8 @@ end
 local exports: {[string]: any} = {}
 local help: {[string]: string} = {}
 
--- Mailbox writes and sending are independent; Draft adds only draft management.
-local WRITES = houston.allows("data:write")
-local DRAFTS = houston.allows("data:draft")
+-- Draft adds draft management; Send also grants mailbox organization and delivery.
+local DRAFTS = houston.allows("sending:draft")
 local SENDS = houston.allows("sending:send")
 
 help.listMailFolders = "listMailFolders() -> {{id, name, parentId?, role?, totalEmails?, unreadEmails?}} sorted by id. id is the full folder name, such as 'INBOX' or 'Archive/2026'; role is inbox, sent, drafts, trash, junk, archive or all. Some servers list containers that hold no messages: use them as parents, not to search. Counts appear when the server reports them in its folder list."
@@ -69,21 +68,21 @@ end
 
 local WRITE_NOTE = " A failed or interrupted change may already have applied: check with getMessages or listMessages before repeating it."
 
-if WRITES then
+if SENDS then
 	help.setFlags = "setFlags({ids, add?, remove?}) -> {ids}. Adds and removes flags on 1 to 1000 messages, e.g. add={'\\\\Seen'} marks read, remove={'\\\\Seen'} marks unread, add={'\\\\Flagged'} stars. Keywords such as $Important are allowed when the server accepts them. Fails without changes if an ID no longer exists." .. WRITE_NOTE
 	function exports.setFlags(input: any): any
 		return command("store", options(input))
 	end
 end
 
-if WRITES then
+if SENDS then
 	help.moveMessages = "moveMessages({ids, folder}) -> {folder, ids?}. Moves 1 to 1000 messages to a folder id or role (trash, archive, junk...). Messages get new IDs in the destination: ids lists them in input order when the server reports them. Fails without changes if an ID no longer exists." .. WRITE_NOTE
 	function exports.moveMessages(input: any): any
 		return command("move", options(input))
 	end
 end
 
-if WRITES then
+if SENDS then
 	help.trashMessages = "trashMessages({ids}) -> {folder, ids?}. Moves messages to the trash folder, like moveMessages with folder='trash'. Nothing is deleted permanently here, but many providers empty their trash automatically after some days." .. WRITE_NOTE
 	function exports.trashMessages(input: any): any
 		local args = options(input)
@@ -93,7 +92,7 @@ if WRITES then
 	end
 end
 
-if WRITES then
+if SENDS then
 	help.createFolder = "createFolder({name, parent?}) -> {id, name}. Creates name at the top level or inside parent (a folder id or role); name cannot contain the folder separator. Some servers keep every folder inside INBOX: pass parent='INBOX' there."
 	function exports.createFolder(input: any): any
 		return command("create", options(input))
@@ -178,7 +177,7 @@ if SENDS then
 		return command("send", compose("sendMessage", input, false))
 	end
 
-	help.sendDraft = "sendDraft({id}) -> {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. Sends a saved draft, preserving its MIME attachments and threading; it must be flagged \\Draft or in the drafts folder, have exactly one From address and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. Sending permission is sufficient; mailbox Write is not required. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried."
+	help.sendDraft = "sendDraft({id}) -> {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. Sends a saved draft, preserving its MIME attachments and threading; it must be flagged \\Draft or in the drafts folder, have exactly one From address and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried."
 	function exports.sendDraft(input: any): any
 		local args = options(input)
 		local id = args.id
@@ -193,7 +192,7 @@ function exports.help(): string
 	for name in help do table.insert(names, name) end
 	table.sort(names)
 	local lines = {
-		"Email (IMAP/SMTP) for the connected account. Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, and Write adds mailbox organization. Sending is a separate permission.",
+		"Email (IMAP/SMTP) for the connected account. Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, and Send adds mailbox organization and sending.",
 		"Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message moves, and IDs from before a server reset fail clearly instead of matching another message.",
 		"Folders are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an exact folder name wins over a role.",
 		"Call sequentially rather than in parallel. Mailbox operations and send attempts have separate connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent copies. SMTP uses the configured provider's authenticated server. Never automatically retry an ambiguous send.",

@@ -2,13 +2,13 @@ return {
 	contract = function(m)
 		local config = {host = "imap.example.com", username = "ada@example.com", password = "mailbox-secret"}
 		local function resolve(sending)
-			local resolved, err = m.resolve({}, config, {}, "", {data = "draft", sending = sending})
+			local resolved, err = m.resolve({}, config, {}, "", {sending = sending})
 			assert(resolved and not err, tostring(err))
 			local target, problem = m.database(resolved)
 			assert(target and not problem, tostring(problem))
 			return target, resolved
 		end
-		local target = resolve("none")
+		local target = resolve("draft")
 		assert(target.Port == 993 and target.TLSMode == "verify-full" and target.SMTP == nil)
 		config.smtp_host = "smtp.example.com"
 		target = resolve("send")
@@ -35,7 +35,7 @@ return {
 		assert(target.Port == 993 and target.TLSMode == "verify-full")
 		assert(target.SMTP.Mode == "tls" and target.SMTP.Connection.Port == 465)
 		assert(target.SMTP.Connection.Password == config.password, "inactive custom credentials must not reach SMTP")
-		target = resolve("none")
+		target = resolve("draft")
 		assert(target.SMTP == nil, "revoked sending must not resolve retained SMTP settings")
 	end,
 }

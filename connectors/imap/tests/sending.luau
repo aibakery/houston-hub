@@ -2,7 +2,7 @@ return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {
 		host = "imap.example.com", username = "ada@example.com", password = "fixture-password", smtp_host = "smtp.example.com", custom_settings = true, save_sent = false,
 	}},
-	access = {data = "read", sending = "send"},
+	access = {sending = "send"},
 	configure = function()
 		requests = {}
 		failSend = false
@@ -13,7 +13,7 @@ return {
 		end}
 	end,
 	run = function(c)
-		assert(c.createDraft == nil and c.setFlags == nil and c.sendMessage ~= nil and c.sendDraft ~= nil)
+		assert(c.createDraft ~= nil and c.setFlags ~= nil and c.sendMessage ~= nil and c.sendDraft ~= nil)
 		assert(not pcall(c.sendMessage, {to = "bob@example.com", unsupported = true}))
 		assert(not pcall(c.sendDraft, {id = "1:3:Drafts", to = "bob@example.com"}))
 		assert(#requests == 0 and houston.rateLimit.get("sent_messages").user.used == 0)

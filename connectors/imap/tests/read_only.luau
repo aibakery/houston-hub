@@ -1,7 +1,7 @@
 -- Read connections expose only reads; each forwards one native command.
 return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "imap.example.com", username = "ada@example.com", password = "fixture-password"}},
-	access = {data = "read"},
+	access = {sending = "read"},
 	configure = function()
 		requests, replies = {}, {}
 		fs = fixture.files()
