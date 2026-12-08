@@ -63,7 +63,7 @@ func TestSMTPSubmissionResolvesOnlyWithSendingPermission(t *testing.T) {
 func TestSMTPCombinedMailboxAndSendingAccess(t *testing.T) {
 	m := smtpManifest(t)
 	m.Access = []AccessRow{{Name: "sending", Label: "Access", Default: "read", Levels: []Option{
-		{Value: "read", Label: "Read"}, {Value: "draft", Label: "Draft"}, {Value: "send", Label: "Send"},
+		{Value: "read", Label: "Read"}, {Value: "draft", Label: "Draft"}, {Value: "organize", Label: "Organize"}, {Value: "send", Label: "Send"},
 	}}}
 	raw, err := json.Marshal(m)
 	if err != nil {
@@ -73,7 +73,7 @@ func TestSMTPCombinedMailboxAndSendingAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, level := range []string{"read", "draft", "send"} {
+	for _, level := range []string{"read", "draft", "organize", "send"} {
 		config := map[string]any{"password": "private-secret"}
 		if level == "send" {
 			config["smtp_host"] = "smtp.example.com"

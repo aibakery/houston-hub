@@ -827,7 +827,7 @@ mandatory STARTTLS on port 587 by default; it never falls back to plaintext.
 An unset or inactive SMTP mode setting defaults to `tls`. An unset or inactive
 port setting uses 465 for `tls` or 587 for `starttls`.
 The manifest must declare a `sending` access row. It can combine mailbox access
-as `read` / `draft` / `send`, or use `none` / `send` alongside a mailbox row.
+as `read` / `draft` / `organize` / `send`, or use `none` / `send` alongside a mailbox row.
 Houston resolves SMTP settings only when `send` is selected and the
 predicate holds. Make SMTP config fields conditional on the same permission so
 read and draft connections need no outgoing-server credentials. Keep secrets in

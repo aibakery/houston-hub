@@ -2,7 +2,7 @@
   "access": [
     {
       "default": "read",
-      "description": "Draft prepares mail for review. Send also sends mail and organizes messages and folders.",
+      "description": "Each level includes the previous ones.",
       "label": "Access",
       "levels": [
         {
@@ -12,6 +12,10 @@
         {
           "label": "Draft",
           "value": "draft"
+        },
+        {
+          "label": "Organize",
+          "value": "organize"
         },
         {
           "label": "Send",
