@@ -69,6 +69,24 @@ func TestRateLimitManifestContract(t *testing.T) {
 	}
 }
 
+func TestRateLimitOptionalDeclaration(t *testing.T) {
+	for _, tc := range []struct {
+		value           string
+		optional, valid bool
+	}{
+		{"true", true, true}, {"false", false, true}, {"1", false, false}, {`"true"`, false, false},
+	} {
+		raw := []byte(`{"schema_version":2,"name":"Budget","files":["main.lua"],"proxy":[{"match":{"protocol":"http","host":["example.com"]},"action":{}}],"rate_limits":{"reads":{"label":"Reads","optional":` + tc.value + `,"period_seconds":60,"connection":{"min":0,"max":100,"default":10}}}}`)
+		parsed, err := Parse(raw)
+		if (err == nil) != tc.valid {
+			t.Fatalf("optional=%s error=%v", tc.value, err)
+		}
+		if err == nil && parsed.RateLimits["reads"].Optional != tc.optional {
+			t.Fatal("optional declaration changed during parsing")
+		}
+	}
+}
+
 func TestRateLimitVisibilityUsesPublicSettingsWithoutReauthorizationDependency(t *testing.T) {
 	m := example(t, 1)
 	no := false

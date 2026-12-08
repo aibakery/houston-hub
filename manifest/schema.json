@@ -715,6 +715,10 @@
         }
       ],
       "properties": {
+        "advanced": {
+          "description": "Place this field in the collapsed Advanced section. Presentation only: defaults, validation and saved values still apply.",
+          "type": "boolean"
+        },
         "content": {
           "type": "string"
         },
@@ -940,7 +944,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/RateLimit"
           },
-          "description": "Optional connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting.",
+          "description": "Connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting.",
           "maxProperties": 64,
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9_]{0,63}$"
@@ -1079,6 +1083,31 @@
             "properties": {
               "action": {
                 "properties": {
+                  "smtp": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "imap"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
                   "basic_auth": false,
                   "headers": false,
                   "query": false,
@@ -1210,6 +1239,9 @@
         },
         "rewrite": {
           "$ref": "#/$defs/Rewrite"
+        },
+        "smtp": {
+          "$ref": "#/$defs/SMTPSubmission"
         }
       },
       "required": [],
@@ -1334,7 +1366,12 @@
           "minLength": 1,
           "type": "string"
         },
+        "optional": {
+          "description": "Allow users to disable this budget. Budgets are enabled by default.",
+          "type": "boolean"
+        },
         "period_seconds": {
+          "description": "Default window duration in seconds; users may edit it from 1 second to 365 days. Existing windows retain their reset time.",
           "maximum": 31536000,
           "minimum": 1,
           "type": "integer"
@@ -1435,6 +1472,36 @@
       },
       "required": [
         "strip_prefix"
+      ],
+      "type": "object"
+    },
+    "SMTPSubmission": {
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DatabaseConnection"
+            },
+            {
+              "properties": {
+                "database": false
+              }
+            }
+          ]
+        },
+        "if": {
+          "pattern": "^\\s*\\{\\{.+\\}\\}\\s*$",
+          "type": "string"
+        },
+        "mode": {
+          "description": "tls for implicit TLS (default port 465), or starttls for mandatory STARTTLS (default port 587); a public setting template is allowed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "connection"
       ],
       "type": "object"
     },

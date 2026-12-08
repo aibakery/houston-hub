@@ -1,68 +1,151 @@
 {
-  "connection_label": [
-    {
-      "value": "{{config.username}}"
-    }
-  ],
-  "schema_version": 2,
-  "name": "IMAP",
-  "files": [
-    "connector.luau"
-  ],
-  "icon": "icon.svg",
   "access": [
     {
-      "name": "data",
+      "default": "read",
+      "description": "Each level includes the previous ones.",
       "label": "Access",
-      "description": "Draft lets agents create, update and delete drafts for you to review and send, without changing any other mail. This connector never sends email.",
       "levels": [
         {
-          "value": "read",
-          "label": "Read"
+          "label": "Read",
+          "value": "read"
         },
         {
-          "value": "draft",
-          "label": "Draft"
+          "label": "Draft",
+          "value": "draft"
         },
         {
-          "value": "write",
-          "label": "Write"
+          "label": "Organize",
+          "value": "organize"
+        },
+        {
+          "label": "Send",
+          "value": "send"
         }
       ],
-      "default": "read"
+      "name": "sending"
     }
   ],
   "config": {
-    "host": {
-      "label": "IMAP server",
-      "order": 2,
-      "required": true,
+    "ca_certificate": {
+      "advanced": true,
+      "description": "For private servers: the issuing authority’s PEM certificate. Required for certificate-only verification.",
+      "format": "pem",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
+      "label": "IMAP CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 8,
+      "placeholder": "-----BEGIN CERTIFICATE-----",
       "type": "string"
     },
-    "port": {
-      "default": 993,
-      "label": "Port",
-      "maximum": 65535,
-      "minimum": 1,
-      "order": 3,
-      "type": "integer"
-    },
-    "username": {
-      "label": "Username",
-      "order": 4,
+    "host": {
+      "description": "TLS on port 993 by default.",
+      "label": "IMAP server",
+      "order": 1,
       "required": true,
       "type": "string"
     },
     "password": {
       "label": "Password or app password",
-      "order": 5,
+      "order": 3,
       "required": true,
       "type": "secret"
     },
+    "port": {
+      "advanced": true,
+      "default": 993,
+      "label": "IMAP port",
+      "maximum": 65535,
+      "minimum": 1,
+      "order": 6,
+      "type": "integer"
+    },
+    "save_sent": {
+      "advanced": true,
+      "default": true,
+      "description": "Turn off if your provider already saves sent mail, to avoid duplicate copies.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Save a copy in Sent",
+      "order": 15,
+      "type": "boolean"
+    },
+    "smtp_ca_certificate": {
+      "advanced": true,
+      "description": "Optional for a private server. SMTP always verifies the certificate and host name.",
+      "format": "pem",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 14,
+      "type": "string"
+    },
+    "smtp_custom_credentials": {
+      "advanced": true,
+      "default": false,
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Use different SMTP credentials",
+      "order": 11,
+      "type": "boolean"
+    },
+    "smtp_host": {
+      "description": "TLS on port 465 with your mailbox login by default.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP server",
+      "order": 4,
+      "required": true,
+      "type": "string"
+    },
+    "smtp_password": {
+      "advanced": true,
+      "description": "Leave empty to use your IMAP password.",
+      "if": "{{ and (allows access.sending \"send\") (is config.smtp_custom_credentials true) }}",
+      "label": "SMTP password or app password",
+      "order": 13,
+      "type": "secret"
+    },
+    "smtp_port": {
+      "advanced": true,
+      "description": "Leave empty for 465 with TLS or 587 with STARTTLS.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Custom SMTP port",
+      "maximum": 65535,
+      "minimum": 1,
+      "order": 10,
+      "type": "integer"
+    },
+    "smtp_security": {
+      "advanced": true,
+      "default": "tls",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "SMTP encryption",
+      "options": [
+        {
+          "label": "TLS (usually port 465)",
+          "value": "tls"
+        },
+        {
+          "label": "STARTTLS (usually port 587)",
+          "value": "starttls"
+        }
+      ],
+      "order": 9,
+      "required": true,
+      "type": "string"
+    },
+    "smtp_username": {
+      "advanced": true,
+      "description": "Leave empty to use your IMAP username.",
+      "if": "{{ and (allows access.sending \"send\") (is config.smtp_custom_credentials true) }}",
+      "label": "SMTP username",
+      "order": 12,
+      "type": "string"
+    },
     "tls_mode": {
+      "advanced": true,
       "default": "verify-full",
-      "description": "How Houston checks who the server is. Every mode encrypts the connection. Use the recommended mode for production data.",
-      "label": "TLS mode",
+      "description": "Keep certificate and host-name verification for production mail.",
+      "label": "IMAP certificate verification",
       "options": [
         {
           "label": "Verify certificate and host name (recommended)",
@@ -77,38 +160,95 @@
           "value": "require"
         }
       ],
-      "order": 6,
+      "order": 7,
       "required": true,
       "type": "string"
     },
-    "ca_certificate": {
-      "description": "The PEM certificate of the authority that signed your server's certificate, or the server's own self-signed certificate. Required with “Verify certificate only”. With the recommended mode, Houston then trusts only this authority instead of public ones.",
-      "format": "pem",
-      "label": "CA certificate",
-      "max_length": 65536,
-      "multiline": true,
-      "order": 7,
-      "placeholder": "-----BEGIN CERTIFICATE-----",
+    "username": {
+      "description": "Usually your full email address.",
+      "label": "Username",
+      "order": 2,
+      "required": true,
       "type": "string"
     }
   },
+  "connection_label": [
+    {
+      "value": "{{config.username}}"
+    }
+  ],
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Email (IMAP/SMTP)",
   "proxy": [
     {
-      "match": {
-        "protocol": "imap"
-      },
       "action": {
         "connection": {
           "host": "{{config.host}}",
-          "port": "{{config.port}}",
-          "user": "{{config.username}}",
           "password": "{{config.password}}",
+          "port": "{{config.port}}",
           "tls": {
-            "mode": "{{config.tls_mode}}",
-            "ca": "{{config.ca_certificate}}"
-          }
+            "ca": "{{config.ca_certificate}}",
+            "mode": "{{config.tls_mode}}"
+          },
+          "user": "{{config.username}}"
+        },
+        "smtp": {
+          "connection": {
+            "host": "{{config.smtp_host}}",
+            "password": "{{config.smtp_password || config.password}}",
+            "port": "{{config.smtp_port}}",
+            "tls": {
+              "ca": "{{config.smtp_ca_certificate}}",
+              "mode": "verify-full"
+            },
+            "user": "{{config.smtp_username || config.username}}"
+          },
+          "if": "{{ allows access.sending \"send\" }}",
+          "mode": "{{config.smtp_security}}"
         }
+      },
+      "match": {
+        "protocol": "imap"
       }
     }
-  ]
+  ],
+  "rate_limits": {
+    "mailbox_operations": {
+      "connection": {
+        "default": 600,
+        "max": 100000,
+        "min": 0
+      },
+      "description": "Reads, downloads, drafts and organization; sending also counts when it accesses the mailbox.",
+      "label": "Mailbox operations",
+      "optional": true,
+      "period_seconds": 3600,
+      "user": {
+        "default": 300,
+        "max": 100000,
+        "min": 0
+      }
+    },
+    "sent_messages": {
+      "connection": {
+        "default": 100,
+        "max": 10000,
+        "min": 0
+      },
+      "description": "Each message or draft submitted for sending counts once. Saving or editing a draft does not count.",
+      "if": "{{ allows access.sending \"send\" }}",
+      "label": "Send attempts",
+      "optional": true,
+      "period_seconds": 3600,
+      "user": {
+        "default": 25,
+        "max": 10000,
+        "min": 0
+      }
+    }
+  },
+  "schema_version": 2
 }

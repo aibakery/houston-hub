@@ -1,17 +1,46 @@
 ---
-description: Give agents access to any IMAP mailbox to find, read, and organize email and prepare drafts, read-only unless you allow changes.
+description: Read, organize and send email through your mail provider.
 ---
 
-# IMAP
+# Email (IMAP/SMTP)
 
-Let agents search and read mail and download attachments from an IMAP mailbox.
-Reading never marks messages as read on **Read** connections.
+Search your inbox, prepare drafts and send messages through your mail provider.
+Sending is off unless you enable it.
 
-- **Draft** also lets agents create, update and delete drafts for you to
-  review and send. Updating a draft moves its previous version to Trash.
-- **Write** also permits flagging, moving and trashing mail, and creating
-  folders. Providers may empty Trash automatically.
+## Advanced
 
-> This connector never sends email or permanently deletes messages.
+### Access and settings
 
-[Connect your mailbox](SETUP.md).
+Each level adds access: Read leaves unread messages unread; Draft prepares and
+edits drafts; Organize manages messages and folders; Send sends mail.
+IMAP is enough for reading, organizing and drafts.
+
+**Advanced** contains custom ports, certificate settings, SMTP credentials and
+Sent-copy preferences.
+
+OAuth and IMAP STARTTLS on port 143 are not supported. SMTP supports TLS and
+STARTTLS and always verifies the certificate and host name.
+
+Private servers can use a custom CA certificate. The server certificate must
+cover its host name or IP address. Weaker IMAP verification modes are intended
+for test mailboxes.
+
+### Rate limits
+
+Mailbox activity and send attempts have separate, optional limits.
+Your provider’s limits still apply.
+Providers may also limit traffic by source IP, so several Houston connections can
+share a provider quota.
+
+### Sending and drafts
+
+Houston can save a copy in Sent; turn this off if your provider already does so.
+Sending a draft moves it to Trash after the provider accepts it. Draft editing
+also moves the previous version to Trash. Providers may empty Trash automatically.
+
+A send interrupted before confirmation may already have succeeded. Check with
+your provider before repeating it. A Sent-copy or draft-cleanup problem after
+confirmation does not mean delivery failed.
+
+Moving messages or removing sent drafts requires the server’s MOVE or UIDPLUS
+extension.

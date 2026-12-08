@@ -26,7 +26,7 @@ func TestRateLimitFixturesEnforceOptionalScopesAtomically(t *testing.T) {
 			modules := map[string]string{"main.lua": `return {help=function() return "use(amount) reserves writes; usage() reads usage" end,use=function(amount) return houston.rateLimit.consume("writes",amount) end,usage=function() return houston.rateLimit.get("writes") end}`}
 			fixture := fmt.Sprintf(`return {scenario={},run=function(c)
                 local initial=c.usage()
-                assert(initial.name=="writes" and initial.period_seconds==60)
+                assert(initial.name=="writes" and initial.period_seconds==60 and initial.enabled==true)
                 for _,scope in {"connection","user"} do
                     if initial[scope] then assert(initial[scope].used==0 and initial[scope].reset_at==nil) end
                 end

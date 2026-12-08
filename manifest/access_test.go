@@ -140,7 +140,7 @@ func TestNativeConnectorsGateWritesOnTheirSingleRow(t *testing.T) {
 			"proxy":[{"match":{"protocol":"postgres"},"action":{"connection":{"host":"db.example.com","database":"app","user":"app","password":"{{config.password}}"}}}]}`, access)
 	}
 	two := `"access":[{"name":"a","label":"A","levels":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}],"default":"read"},{"name":"b","label":"B","levels":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}],"default":"read"}],`
-	if _, err := Parse([]byte(native(two))); err == nil || !strings.Contains(err.Error(), "native protocols allow one access row") {
+	if _, err := Parse([]byte(native(two))); err == nil {
 		t.Fatalf("native connector with two rows: %v", err)
 	}
 	unrestricted, err := Parse([]byte(native("")))

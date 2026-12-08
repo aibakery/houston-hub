@@ -1,7 +1,7 @@
--- Write connections add the changes; trash is a move to the trash role.
+-- Organize connections add the changes; trash is a move to the trash role.
 return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "imap.example.com", port = 1993, username = "ada@example.com", password = "fixture-password"}},
-	access = {data = "write"},
+	access = {sending = "organize"},
 	configure = function()
 		requests = {}
 		imap = {command = function(request)

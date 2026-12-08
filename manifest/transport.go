@@ -1,6 +1,7 @@
 package manifest
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -280,6 +281,27 @@ func requestPath(raw string) (string, error) {
 	return p, nil
 }
 func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
+	if smtp := p.Action.SMTP; smtp != nil {
+		if p.Match.Protocol != "imap" {
+			return fmt.Errorf("SMTP submission requires an IMAP rule")
+		}
+		row, ok := m.AccessRow("sending")
+		if !ok || row.Rank("send") < 0 {
+			return fmt.Errorf("SMTP submission requires a sending access row with a send level")
+		}
+		if err := m.validatePredicate(smtp.If, "SMTP submission", used); err != nil {
+			return err
+		}
+		if err := m.template(smtp.Mode, "public", used); err != nil {
+			return err
+		}
+		if !templated(smtp.Mode) && smtp.Mode != "tls" && smtp.Mode != "starttls" {
+			return fmt.Errorf("SMTP mode must be tls or starttls")
+		}
+		if err := m.validateProxy(Proxy{Match: ProxyMatch{Protocol: "imap"}, Action: ProxyAction{Connection: &smtp.Connection}}, used); err != nil {
+			return fmt.Errorf("SMTP connection: %w", err)
+		}
+	}
 	switch p.Match.Protocol {
 	case "http":
 		if len(p.Match.Host) == 0 || p.Action.Connection != nil {
@@ -891,6 +913,12 @@ type ResolvedDatabase struct {
 	Protocol, Host, Database, User, Password string
 	Port                                     int
 	TLSMode, TLSCA                           string
+	SMTP                                     *ResolvedSMTP
+}
+
+type ResolvedSMTP struct {
+	Connection ResolvedDatabase
+	Mode       string
 }
 
 func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
@@ -940,21 +968,62 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 	default:
 		return out, fmt.Errorf("unknown database protocol")
 	}
-	if v.Port != nil {
-		port := v.Port
-		if s, ok := port.(string); ok {
-			port, e = Render(s, c)
-			if e != nil {
-				return out, e
+	if out.Port, e = resolvePort(v.Port, c, out.Port); e != nil {
+		return out, e
+	}
+	if smtp := p.Action.SMTP; smtp != nil && c.Access["sending"].Level == "send" {
+		enabled, err := EvaluatePredicate(smtp.If, c)
+		if err != nil {
+			return out, err
+		}
+		if enabled {
+			mode, err := RenderString(smtp.Mode, c)
+			if errors.Is(err, errUnresolved) {
+				mode = "tls"
+			} else if err != nil {
+				return out, err
 			}
+			if mode != "tls" && mode != "starttls" {
+				return out, fmt.Errorf("SMTP mode must be tls or starttls")
+			}
+			connection := smtp.Connection
+			port := 465
+			if mode == "starttls" {
+				port = 587
+			}
+			if connection.Port, err = resolvePort(connection.Port, c, port); err != nil {
+				return out, err
+			}
+			target, err := (Proxy{Match: ProxyMatch{Protocol: "imap"}, Action: ProxyAction{Connection: &connection}}).ResolveDatabase(c)
+			if err != nil {
+				return out, fmt.Errorf("SMTP connection: %w", err)
+			}
+			target.Protocol = "smtp"
+			out.SMTP = &ResolvedSMTP{Connection: target, Mode: mode}
 		}
-		n, ok := integer(port)
-		if !ok || n < 1 || n > 65535 {
-			return out, fmt.Errorf("invalid resolved port")
-		}
-		out.Port = int(n)
 	}
 	return out, nil
+}
+
+func resolvePort(value any, c Context, fallback int) (int, error) {
+	if value == nil {
+		return fallback, nil
+	}
+	if s, ok := value.(string); ok {
+		var err error
+		value, err = Render(s, c)
+		if errors.Is(err, errUnresolved) {
+			return fallback, nil
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	n, ok := integer(value)
+	if !ok || n < 1 || n > 65535 {
+		return 0, fmt.Errorf("invalid resolved port")
+	}
+	return int(n), nil
 }
 
 // redisDatabase accepts a logical database index such as "0" without signs or spaces.

@@ -192,11 +192,14 @@ older deployments still reject style elements.
 
 ## Execution and waiting
 
-### Optional connection rate limits
+### Connection rate limits
 
 Declare named counters in `houston.json` when a connector needs a configurable
 usage budget. Each entry in `rate_limits` supplies a `label`, optional `description`,
-`period_seconds` (integer seconds), and one or both of `connection` and `user`.
+`period_seconds` (default window in integer seconds), and one or both of `connection` and `user`.
+Users can edit the window from 1 second to 365 days. Add `optional: true` only
+when users may turn the entire budget off; budgets are enabled by default, and
+omitting `optional` keeps enforcement mandatory.
 Each scope declares its own integer `min`, `max`, and `default`. For example:
 
 ```json
@@ -205,6 +208,7 @@ Each scope declares its own integer `min`, `max`, and `default`. For example:
     "label": "Messages sent",
     "description": "Failed sends count. Drafts don’t.",
     "if": "{{ allows access.sending \"send\" }}",
+    "optional": true,
     "connection": {"min": 0, "max": 10000, "default": 100},
     "user": {"min": 0, "max": 10000, "default": 25},
     "period_seconds": 86400
@@ -228,9 +232,12 @@ In connector code, `houston.rateLimit.get("sent_messages")` reads the effective
 budgets and `houston.rateLimit.consume("sent_messages", amount?)` atomically
 reserves a positive integer amount (default 1) in every declared scope. If either
 scope refuses, neither is charged. Both methods return completed data, without
-`await`: `{name, period_seconds, connection?, user?}`. Each present scope contains
+`await`: `{name, enabled, period_seconds, connection?, user?}`. Each present scope contains
 `{limit, used, remaining, reset_at}`; undeclared scopes are absent.
 `reset_at` is a UTC timestamp string, or `nil` before a window starts.
+When an optional budget is disabled, both calls return `enabled: false` with no
+scope objects; consumption succeeds without tracking usage. Previously charged
+usage remains stored and applies if the budget is enabled again before expiry.
 An exhausted counter throws an error with code `rate_limited` and guidance
 about when to retry. Unknown names fail; a connector cannot create counters at
 runtime. These methods are unavailable during initialization or from caller
@@ -243,7 +250,9 @@ identity, and connector code cannot select or forge it.
 Each counter's window begins with its first successful consumption. Editing a limit or
 publishing a revised declaration does not require reconnecting or reset an
 active window. Zero blocks consumption when the declaration allows it.
-Connection configuration shows these optional controls in a folded card. An
+Editing the period changes future windows, preserving each active reset time.
+If a new declaration makes an optional budget mandatory, a saved disable no
+longer takes effect. Connection configuration shows these controls in a folded card. An
 optional `if` uses the existing predicate language with public `config` and
 `access` values to control visibility. It cannot read secrets, publisher settings,
 or authentication data. Visibility never disables enforcement or resets usage;
@@ -504,9 +513,16 @@ bounds, `required`, and `order` drive validation and forms. The public JSON sche
 is generated from the shared `manifest` package. Unknown fields,
 duplicate keys, explicit null, and malformed references are errors.
 
+Use `"advanced": true` for optional controls and settings with sensible defaults.
+Houston groups them in a collapsed **Advanced** section after the main inputs.
+Expanding or collapsing it only changes presentation: values, defaults and
+validation still apply. Required fields without a value and errors reveal the
+section. Use `if` separately for fields that apply only to a selected mode or
+access level. Fields depending on access appear after the access selector.
+
 Presentation blocks use `{"type":"markdown","content":"Static **Markdown**",
 "if":"{{ is config.mode \"custom\" }}","order":2}` in the same field maps.
-Only `type`, `content`, `if` and `order` are accepted; content must be nonempty.
+Only `type`, `content`, `if`, `order` and `advanced` are accepted; content must be nonempty.
 They follow dependency and presentation order but have no input or runtime value.
 Do not submit, reset, template-reference or persist them. Content is never
 interpolated. Houston renders it with the shared safe documentation renderer;
@@ -811,15 +827,35 @@ sent only to literal or publisher-owned database targets. An `imap` rule has the
 same shape without a database: host, port (default 993), user, password and
 `tls`. IMAP connects with implicit TLS; STARTTLS is not supported.
 
+An IMAP action may additionally declare `smtp` with `mode` (`tls` or `starttls`),
+`connection` (the same host, port, user, password and TLS shape, without a
+database), and an optional `if` predicate. SMTP uses implicit TLS on port 465 or
+mandatory STARTTLS on port 587 by default; it never falls back to plaintext.
+An unset or inactive SMTP mode setting defaults to `tls`. An unset or inactive
+port setting uses 465 for `tls` or 587 for `starttls`.
+The manifest must declare a `sending` access row. It can combine mailbox access
+as `read` / `draft` / `organize` / `send`, or use `none` / `send` alongside a mailbox row.
+Houston resolves SMTP settings only when `send` is selected and the
+predicate holds. Make SMTP config fields conditional on the same permission so
+read and draft connections need no outgoing-server credentials. Keep secrets in
+the manifest; connector arguments cannot override transport credentials or hosts.
+See [Email (IMAP/SMTP)](connectors/imap/houston.json) for conditional settings,
+credential fallback, and separate mailbox-operation and send budgets.
+
 Every database connection uses TLS. `tls.mode` defaults to `verify-full`, which
 checks the certificate chain and host name; `verify-ca` checks only the chain
 and needs `tls.ca`; `require` encrypts without checking the certificate. With an
 IP address as the host, `verify-full` matches only an IP subject alternative
 name. `tls.ca` holds PEM certificates that replace the public authorities. To
 let a connection choose, reference a string config field that is required or has
-a default, has no `if`, and offers only those modes, and an optional multiline
+a default while active and offers only those modes, and an optional multiline
 field with `"format": "pem"`, which the form validates. A mode that can be
 `verify-ca` needs `tls.ca`; see the [PostgreSQL manifest](connectors/postgres/houston.json).
+Conditional TLS mode fields use `verify-full` while inactive. Unset optional or
+inactive port fields use the protocol default: PostgreSQL 5432, MySQL 3306,
+ClickHouse 8443, Redis 6379 or IMAP 993. These defaults apply only to absent
+settings; invalid active values and prerequisite errors still block resolution.
+Use conditional fields to reveal custom ports and certificates when needed.
 
 `http.request({url, method, headers?, body?, timeoutMs?})` returns an operation
 whose result has `statusCode`, `headers`, and a body Reader. All headers use
@@ -858,10 +894,17 @@ server's message, or the cause of a failed connection, such as an untrusted
 certificate or a refused TCP connection. These are protocol primitives, not a portable SQL interface.
 IMAP provides `imap.command({command, ...})`, an operation for one mail command
 on its own connection. Houston logs in, decodes MIME and owns the message IDs;
-the [IMAP connector](connectors/imap/connector.luau) documents each command and its
+the [Email connector](connectors/imap/connector.luau) documents each command and its
 options. Fields are strings, numbers, booleans or arrays of them, and unknown
 options are rejected. `store`, `move`, `create`, `draft` and `discard` change the
 mailbox and need write access. IMAP errors raise `imap_error` with the reason or server's message.
+The `send` and `sendDraft` commands require `sending:send` and the resolved SMTP
+transport independently of mailbox write access. They reuse MIME composition and
+reply threading, remove Bcc from the delivered headers, and never retry submission.
+After confirmed SMTP acceptance, failures to save a Sent copy or remove a sent
+draft return warnings alongside `sent = true`; do not repeat the send to repair
+filing. A lost final SMTP response reports an uncertain outcome, not permission
+to retry. SMTP submission requires the `houston-native-v2` runtime contract.
 
 Initialize JSON arrays with `json.decode("[]")`, including arrays that may be
 empty. A plain empty Luau table encodes as a JSON object. For example,
@@ -1334,8 +1377,10 @@ the same syntax, `access = "code:write"`, and `m.endpointRules()` checks that
 its route carries the matching `allows` gate. Records without `access` are
 available at every level.
 
-Native protocols (databases, Redis, IMAP) declare at most one row, and it must
-have a `read` level. Houston allows native writes only when that row is above
+Native protocols (databases, Redis, IMAP) declare at most one mailbox/data row,
+and it must have a `read` level. For IMAP, that row may be named `sending` and
+include a `send` level, or a separate `sending` row may have exactly `none` and
+`send` levels. Houston allows native mailbox/data writes only when the mailbox row is above
 `read`, so a `draft` level between read and write permits the writes the
 connector's own code then restricts. Without a row, native writes are refused.
 

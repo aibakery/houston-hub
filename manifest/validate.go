@@ -100,7 +100,7 @@ func validateField(f Field) error {
 			return fmt.Errorf("markdown content required")
 		}
 		if f.Label != "" || f.Description != "" || f.Placeholder != "" || f.Required || f.Default != nil || f.Options != nil || f.Minimum != nil || f.Maximum != nil || f.MinLength != nil || f.MaxLength != nil || f.Display != "" || f.Multiline || f.Format != "" || f.ReauthorizeOnChange != nil {
-			return fmt.Errorf("markdown accepts only content, if and order")
+			return fmt.Errorf("markdown accepts only content, if, order and advanced")
 		}
 		return nil
 	}
@@ -376,8 +376,20 @@ func (m *Manifest) validateAccess() error {
 			return fmt.Errorf("access.%s: conditional rows require a none level", row.Name)
 		}
 	}
-	if m.native() && (len(m.Access) > 1 || len(m.Access) == 1 && m.Access[0].Rank("read") < 0) {
-		return fmt.Errorf("native protocols allow one access row, with a read level, which gates their writes")
+	if m.native() {
+		mailboxRows := 0
+		for _, row := range m.Access {
+			if m.Proxy[0].Match.Protocol == "imap" && row.Name == "sending" && row.Rank("read") < 0 {
+				if len(row.Levels) != 2 || row.Levels[0].Value != "none" || row.Levels[1].Value != "send" {
+					return fmt.Errorf("IMAP sending access must have none and send levels")
+				}
+				continue
+			}
+			mailboxRows++
+			if row.Rank("read") < 0 || mailboxRows > 1 {
+				return fmt.Errorf("native protocols allow one mailbox/data access row with a read level, and IMAP optionally allows sending")
+			}
+		}
 	}
 	return nil
 }
@@ -393,11 +405,12 @@ func (m *Manifest) native() bool {
 // NativeWrites reports whether a native connector's access row allows writes:
 // its level is above read. Without a row, native writes are never allowed.
 func (m *Manifest) NativeWrites(access map[string]string) bool {
-	if len(m.Access) != 1 {
-		return false
+	for _, row := range m.Access {
+		if row.Rank("read") >= 0 {
+			return row.Rank(access[row.Name]) > row.Rank("read")
+		}
 	}
-	row := m.Access[0]
-	return row.Rank(access[row.Name]) > row.Rank("read")
+	return false
 }
 
 // validateSetupLink checks a manual method's token creation link: a literal
@@ -946,7 +959,7 @@ func checkPresence(data []byte) error {
 			t, _ := f["type"].(string)
 			if t == "markdown" {
 				for key := range f {
-					if key != "type" && key != "content" && key != "if" && key != "order" {
+					if key != "type" && key != "content" && key != "if" && key != "order" && key != "advanced" {
 						return fmt.Errorf("markdown does not accept %s", key)
 					}
 				}

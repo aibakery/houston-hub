@@ -10,6 +10,8 @@ type FormField struct {
 	Source string `json:"source"`
 	Name   string `json:"name"`
 	Field  Field  `json:"field"`
+	// AfterAccess places fields controlled by access after the access selector.
+	AfterAccess bool `json:"after_access,omitempty"`
 	// ContentHTML is safe server-rendered presentation, never manifest input.
 	ContentHTML string `json:"content_html,omitempty"`
 }
@@ -555,6 +557,28 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 	out := []FormField{}
 	done := map[string]bool{}
 	priority := map[string]bool{}
+	accessDependent := map[string]bool{}
+	var afterAccess func(string) bool
+	afterAccess = func(ref string) bool {
+		if strings.HasPrefix(ref, "access.") {
+			return true
+		}
+		if !strings.HasPrefix(ref, "config.") {
+			return false
+		}
+		if after, found := accessDependent[ref]; found {
+			return after
+		}
+		accessDependent[ref] = false
+		refs, _ := PredicateReferences(m.Config[strings.TrimPrefix(ref, "config.")].If)
+		for _, dependency := range refs {
+			if afterAccess(dependency) {
+				accessDependent[ref] = true
+				break
+			}
+		}
+		return accessDependent[ref]
+	}
 	var mark func(string)
 	mark = func(ref string) {
 		if !strings.HasPrefix(ref, "config.") || priority[ref] {
@@ -628,6 +652,13 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 			break
 		}
 		f := all[pick]
+		refs, _ := PredicateReferences(f.Field.If)
+		for _, ref := range refs {
+			if afterAccess(ref) {
+				f.AfterAccess = true
+				break
+			}
+		}
 		out = append(out, f)
 		done[f.Source+"."+f.Name] = true
 		all = append(all[:pick], all[pick+1:]...)
