@@ -20,7 +20,13 @@ local function command(name: string, args: Options): any
 		houston.rateLimit.consume("sent_messages")
 		args.saveSent = saveSent
 	else
-		houston.rateLimit.consume("mailbox_operations")
+		-- Account search reserves its bounded folder work before accessing IMAP.
+		local cost = 1
+		if name == "searchMessages" then
+			cost = 5
+			if type(args.folders) == "table" and #args.folders > 0 then cost = math.min(#args.folders, cost) end
+		end
+		houston.rateLimit.consume("mailbox_operations", cost)
 	end
 	return await(imap.command(args))
 end
@@ -33,16 +39,30 @@ local DRAFTS = houston.allows("sending:draft")
 local ORGANIZES = houston.allows("sending:organize")
 local SENDS = houston.allows("sending:send")
 
-help.listMailFolders = "listMailFolders() -> {{id, name, parentId?, role?, totalEmails?, unreadEmails?}} sorted by id. id is the full folder name, such as 'INBOX' or 'Archive/2026'; role is inbox, sent, drafts, trash, junk, archive or all. Some servers list containers that hold no messages: use them as parents, not to search. Counts appear when the server reports them in its folder list."
+help.listMailFolders = "listMailFolders() -> {{id, name, parentId?, role?, selectable, specialUse, totalEmails?, unreadEmails?}} sorted by id. id is the full folder name, such as 'INBOX' or 'Archive/2026'; role is inbox, sent, drafts, trash, junk, archive or all. selectable=false identifies containers that cannot be searched. specialUse lists normalized special-use roles reported by the server, including all and flagged for aggregate folders. Counts appear when the server reports them in its folder list."
 function exports.listMailFolders(...: any): any
 	local input = ...
 	assert(select("#", ...) <= 1 and (input == nil or type(input) == "table" and next(input) == nil), "listMailFolders takes no options")
 	return command("list", {})
 end
 
-help.listMessages = "listMessages({folder?, from?, to?, cc?, subject?, text?, since?, before?, unread?, flagged?, maxResults?, pageToken?}) -> {messages={{id}}, nextPageToken?}. Searches one folder (default INBOX), most recently added first. Text filters match substrings, case-insensitively; text searches headers and body. since and before take YYYY-MM-DD and compare the day the server received the message: since includes that day, before excludes it. unread and flagged filter by state when true or false. maxResults is 1 to 500 (default 100). Pass nextPageToken as pageToken, repeating the same folder and filters, until it is absent. IDs only: read them with getMessages."
+help.listMessages = "listMessages({folder?, from?, to?, cc?, subject?, text?, since?, before?, unread?, flagged?, maxResults?, pageToken?}) -> {messages={{id}}, nextPageToken?}. Searches one folder (default INBOX), most recently added first. Filters are combined with AND. Header filters use substring matching; text searches headers and body with server-dependent word matching and case handling. This is not Gmail query syntax. since and before take YYYY-MM-DD and compare the day the server received the message: since includes that day, before excludes it. unread and flagged filter by state when true or false. maxResults is 1 to 500 (default 100). Pass nextPageToken as pageToken, repeating the same folder and filters, until it is absent. IDs only: read them with getMessages in batches of at most 50, or use searchMessages for summaries and account-wide search."
 function exports.listMessages(input: any): any
 	return command("search", options(input))
+end
+
+help.searchMessages = table.concat({
+	"searchMessages({folders?, includeJunk?, includeTrash?, filter?, maxResults?, pageToken?}) -> {scope, order, messages, complete, coverage={searched, excluded={{folder, reason}}, failed={{folder, error}}, pending}, nextPageToken?}.",
+	"Use this to find mail. Omit folders to search the account's selectable folders, excluding identified junk and trash folders; exclusions are reported. includeJunk and includeTrash opt into those folders. Aggregate folders such as All Mail are included so archived mail is not missed; they may also expose copies from excluded folders. To target folders, pass a nonempty list of exact folder ids or roles, e.g. folders={'inbox','sent'}; explicitly selected folders are searched even when normally excluded. scope is 'account' or 'folders'.",
+	"Results contain id, folder, subject, from, to, cc, bcc, replyTo, date, receivedAt, flags, size, messageId and inReplyTo, without bodies or attachments. Reading leaves unread mail unread. Use getMessage/getMessages for selected bodies. maxResults is 1 to 50 (default 25).",
+	"order='folderThenNewestAdded': folders are traversed deterministically and messages within each folder have descending UIDs. This is not global received-date, sent-date or relevance order. Copies in different folders have distinct ids and may both appear.",
+	"Each page visits at most 5 folders. Repeat the same options with nextPageToken as pageToken until no token remains, even when messages is empty. coverage lists searched, excluded, failed and pending folders. complete=true means no folders remain pending or failed; no token with complete=false means inspect failed folders. Exclusions describe folders not traversed, not a guarantee that their messages are absent from aggregate folders. A partial or failed search cannot establish that an email does not exist. Changes to the selected folder inventory or server UID numbering invalidate the token: restart the search. New mail and flag changes during pagination may also require a fresh search.",
+	"filter is an object whose fields combine with AND. all={filters} requires every child, any={filters} requires at least one, and ['not']=filter excludes a child; these may nest. Leaves: from, to, cc, bcc, subject, text (headers and body), body (body only), header={['Header-Name']='value'}, since, before, on, sentSince, sentBefore, sentOn, unread, flagged, answered, draft, deleted, larger, smaller, keyword, notKeyword. Address/text/keyword values are strings; state fields are booleans; larger/smaller are exclusive size bounds in bytes. Dates are YYYY-MM-DD: since is inclusive, before exclusive, on matches one day; sent-prefixed filters use the message Date header, others the server's received date, ignoring time and timezone. Header values match substrings; an empty header value tests header presence. Text matching and non-ASCII case handling depend on the server. Search terms are not parsed as Gmail operators; use any/all for alternatives or separate words. Attachment filenames/content, fuzzy matching and thread-wide matching are not supported.",
+	"If a complete search finds no matches, relax uncertain words or dates, use any for alternate senders/subjects, or include junk/trash. For the newest mail by date, narrow the date range and inspect the returned dates; do not infer global recency from result position.",
+	"A search reserves 5 mailbox-operation units, or min(number of explicitly requested folders, 5); reservations are not refunded when fewer folders are visited.",
+}, " ")
+function exports.searchMessages(input: any): any
+	return command("searchMessages", options(input))
 end
 
 help.getMessages = "getMessages({ids, maxBodyBytes?, bodyFormat?}) -> messages in the order of ids, each {id, folder, flags, date, receivedAt, size, subject, from, to, cc, bcc, replyTo, messageId, inReplyTo, body, bodyTruncated, attachments={{id, filename, mimeType, size, inline, contentId}}}. 1 to 50 IDs, and IDs × maxBodyBytes at most 3.5 MiB; the whole reply, as JSON, must stay under 4 MiB. An attachment's size is as stored on the server, about a third above the file's size for base64. bodyFormat: auto (default) chooses nonblank decoded plain text, then an HTML alternative; text or html selects only that format, preserving whitespace and returning an empty string if missing. Whitespace is ignored only when deciding emptiness. A truncated whitespace prefix is not considered empty. maxBodyBytes caps body (default 32768, at most 1048576; 0 skips bodies for a cheap scan) and bodyTruncated reports a cut. flags are IMAP flags such as \\Seen (read), \\Flagged and \\Answered. Reading never marks a message read."
@@ -197,7 +217,9 @@ function exports.help(): string
 		"Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message moves, and IDs from before a server reset fail clearly instead of matching another message.",
 		"Folders are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an exact folder name wins over a role.",
 		"Call sequentially rather than in parallel. Mailbox operations and send attempts have separate connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent copies. SMTP uses the configured provider's authenticated server. Never automatically retry an ambiguous send.",
-		"Example: local page = listMessages({unread=true, maxResults=20}); local ids = {}; for _, m in page.messages do table.insert(ids, m.id) end; getMessages({ids=ids, maxBodyBytes=0}).",
+		"Search example: searchMessages({filter={all={{any={{from='alice@example.com'},{from='bob@example.com'}}},{subject='invoice'},{since='2026-11-01'}}}, maxResults=25}).",
+		"Paging example: local opts = {filter={text='invoice'}, maxResults=25}; local page = searchMessages(opts); if page.nextPageToken then opts.pageToken = page.nextPageToken; page = searchMessages(opts) end. Inspect each page's messages and coverage. Continue until the token is absent; require page.complete before reporting an exhaustive result.",
+		"Read a match: getMessage({id='opaque id returned by searchMessages', maxBodyBytes=32768}). To enumerate IDs in one folder use listMessages, then getMessages in batches of at most 50.",
 	}
 	for _, name in names do table.insert(lines, help[name]) end
 	return table.concat(lines, "\n")
