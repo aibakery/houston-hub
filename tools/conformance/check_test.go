@@ -205,7 +205,7 @@ func TestConfiguredLuaHelpIsOfflineAndMatchesExports(t *testing.T) {
 			Help    string   `json:"help"`
 			Returns []any    `json:"returns"`
 		}
-		input := map[string]any{"files": m.Files, "modules": map[string]string{"main.lua": source}, "access": resolved.Context.Access, "config": resolved.PublicConfig, "protocol": "http", "args": []any{}}
+		input := map[string]any{"files": m.Files, "modules": map[string]string{"main.lua": source}, "access": resolved.Context.Access, "config": resolved.PublicConfig, "protocols": []string{"http"}, "args": []any{}}
 		if err = call(context.Background(), fixtureHost(t), "connector-host", input, &result); err != nil {
 			t.Fatal(err)
 		}
@@ -241,5 +241,37 @@ func TestFixturesResolveDatabaseConnectionsAndExpectedSettingsErrors(t *testing.
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Fatalf("%s: want %q, got %v", fixture, want, err)
 		}
+	}
+}
+
+func TestFixturesServeHTTPAndOneNativeProtocolTogether(t *testing.T) {
+	m, err := manifest.Parse([]byte(`{"schema_version":2,"name":"Mixed","files":["main.lua"],
+		"access":[
+			{"name":"events","label":"Events","levels":[{"value":"none","label":"None"},{"value":"read","label":"Read"}],"default":"read"},
+			{"name":"mail","label":"Mail","levels":[{"value":"none","label":"None"},{"value":"read","label":"Read"}],"default":"read"}],
+		"config":{"password":{"type":"secret","label":"Password","required":true}},
+		"proxy":[
+			{"if":"{{ allows access.events \"read\" }}","match":{"protocol":"http","host":["calendar.example.com"]},"action":{}},
+			{"access":"mail","match":{"protocol":"imap"},"action":{"connection":{"host":"imap.example.com","user":"ada@example.com","password":"{{config.password}}"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules := map[string]string{"main.lua": `return {
+        help=function() return "globals() reports which transports are present" end,
+        globals=function() return http~=nil, imap~=nil end,
+    }`}
+	fixture := func(access string, wantHTTP, wantIMAP bool) string {
+		return `return {scenario={config={password="synthetic"},access={` + access + `}},run=function(c)
+            local hasHTTP,hasIMAP=c.globals()
+            assert(hasHTTP==` + strconv.FormatBool(wantHTTP) + ` and hasIMAP==` + strconv.FormatBool(wantIMAP) + `, tostring(hasHTTP) .. " " .. tostring(hasIMAP))
+        end}`
+	}
+	fixtures := map[string]string{
+		"both.lua":     fixture(`events="read",mail="read"`, true, true),
+		"calendar.lua": fixture(`events="read",mail="none"`, true, false),
+		"mail.lua":     fixture(`events="none",mail="read"`, false, true),
+	}
+	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err != nil {
+		t.Fatal(err)
 	}
 }

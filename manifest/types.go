@@ -231,7 +231,11 @@ type OAuthShared struct {
 	Items   string                 `json:"items"`
 }
 type Proxy struct {
-	If     string      `json:"if,omitempty"`
+	If string `json:"if,omitempty"`
+	// Access names the access row gating a native rule: its writes above read,
+	// SMTP at send, and the rule itself, which none turns off. A manifest with one
+	// row may omit it.
+	Access string      `json:"access,omitempty"`
 	Match  ProxyMatch  `json:"match"`
 	Action ProxyAction `json:"action"`
 }

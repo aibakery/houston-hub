@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -475,25 +476,24 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			}
 			continue
 		}
+		if p.Match.Protocol != "http" {
+			p.Access = m.nativeAccess(p)
+			yes = yes && r.Access[p.Access] != "none"
+		}
 		if yes {
 			r.ProxyIndices = append(r.ProxyIndices, i)
 			active = append(active, p)
 		}
 	}
-	valid := len(active) > 0
-	for _, p := range active {
-		if p.Match.Protocol != active[0].Match.Protocol {
-			valid = false
-		}
-	}
-	if !valid {
+	protocols := active.Protocols()
+	if len(protocols) == 0 || len(protocols) > 2 || len(protocols) == 2 && !slices.Contains(protocols, "http") {
 		r.ProxyIndices = nil
 		if !draft {
-			return r, fmt.Errorf("require active proxy rules with one protocol")
+			return r, fmt.Errorf("require active proxy rules with HTTP and at most one native protocol")
 		}
 		return r, nil
 	}
-	if selected != "" && m.Auth[selected].RequiresAuthorization() && active[0].Match.Protocol != "http" {
+	if _, native := active.Native(); native && selected != "" && m.Auth[selected].RequiresAuthorization() {
 		return r, fmt.Errorf("OAuth requires HTTP proxy")
 	}
 	if !draft {
@@ -514,14 +514,13 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		if _, err := active.RenderPaths(preparation); err != nil {
 			return r, err
 		}
-		for i, p := range active {
+		if native, ok := active.Native(); ok {
+			if _, err := native.ResolveDatabase(*c); err != nil {
+				return r, err
+			}
+		}
+		for _, p := range active {
 			if p.Match.Protocol != "http" {
-				if i > 0 {
-					break
-				}
-				if _, err := p.ResolveDatabase(*c); err != nil {
-					return r, err
-				}
 				continue
 			}
 			recipe := p.Action.httpRecipe("")

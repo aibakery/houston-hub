@@ -285,9 +285,9 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 		if p.Match.Protocol != "imap" {
 			return fmt.Errorf("SMTP submission requires an IMAP rule")
 		}
-		row, ok := m.AccessRow("sending")
+		row, ok := m.AccessRow(m.nativeAccess(p))
 		if !ok || row.Rank("send") < 0 {
-			return fmt.Errorf("SMTP submission requires a sending access row with a send level")
+			return fmt.Errorf("SMTP submission requires the rule's access row to have a send level")
 		}
 		if err := m.validatePredicate(smtp.If, "SMTP submission", used); err != nil {
 			return err
@@ -612,6 +612,27 @@ func templated(s string) bool { return strings.Contains(s, "{{") }
 type OriginDeniedError struct{ Origin string }
 
 func (e *OriginDeniedError) Error() string { return "origin denied: " + e.Origin }
+
+// Native returns the first native rule: the one a connection's native calls use.
+func (rules ProxyRules) Native() (Proxy, bool) {
+	for _, rule := range rules {
+		if rule.Match.Protocol != "http" {
+			return rule, true
+		}
+	}
+	return Proxy{}, false
+}
+
+// Protocols lists the rules' distinct protocols in rule order.
+func (rules ProxyRules) Protocols() []string {
+	var out []string
+	for _, rule := range rules {
+		if !slices.Contains(out, rule.Match.Protocol) {
+			out = append(out, rule.Match.Protocol)
+		}
+	}
+	return out
+}
 
 // HTTPRecipe matches active rules in manifest order against the original request.
 // A selected action's failure never falls through to another rule.
@@ -971,7 +992,7 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 	if out.Port, e = resolvePort(v.Port, c, out.Port); e != nil {
 		return out, e
 	}
-	if smtp := p.Action.SMTP; smtp != nil && c.Access["sending"].Level == "send" {
+	if smtp := p.Action.SMTP; smtp != nil && p.accessLevel(c) == "send" {
 		enabled, err := EvaluatePredicate(smtp.If, c)
 		if err != nil {
 			return out, err
@@ -1003,6 +1024,18 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 		}
 	}
 	return out, nil
+}
+
+// accessLevel is the level of the rule's access row, which defaults to the
+// connection's only row, as in Manifest.nativeAccess.
+func (p Proxy) accessLevel(c Context) string {
+	name := p.Access
+	if name == "" && len(c.Access) == 1 {
+		for only := range c.Access {
+			name = only
+		}
+	}
+	return c.Access[name].Level
 }
 
 func resolvePort(value any, c Context, fallback int) (int, error) {

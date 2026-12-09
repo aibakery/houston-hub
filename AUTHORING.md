@@ -36,7 +36,8 @@ Use [runtime examples](#runtime-examples), [Luau practices](docs/luau-practices.
 [validation](#tests-and-publication), and [publication](#publish-a-connector-on-houston-hub)
 as the detailed references for these steps.
 
-A connector release serves one service through one selected native protocol. The
+A connector release serves one service through HTTP, one native protocol, or
+both, such as CalDAV over HTTP and mail over IMAP with one sign-in. The
 manifest controls setup and credential injection. Its Luau entrypoints return
 plain tables of public functions, which Houston executes on the server. Caller
 scripts invoke those functions with JSON data; they never receive transport
@@ -699,8 +700,9 @@ it activates; failures never reuse another method's credentials.
 
 `proxy` is a nonempty ordered array of rules containing `match`, `action`, and an
 optional `if` predicate. Conditions belong on rules or individual `headers.set`
-values, never on `match` or `action` themselves. Enabled rules must share one protocol. For HTTP, the
-first enabled rule matching the original request wins; only its action runs.
+values, never on `match` or `action` themselves. Enabled rules may use HTTP and
+at most one native protocol; the sandbox then provides both globals, such as
+`http` and `imap`. For HTTP, the first enabled rule matching the original request wins; only its action runs.
 Rules never merge, rematch after changes, or fall through after errors.
 
 ```json
@@ -843,10 +845,9 @@ database), and an optional `if` predicate. SMTP uses implicit TLS on port 465 or
 mandatory STARTTLS on port 587 by default; it never falls back to plaintext.
 An unset or inactive SMTP mode setting defaults to `tls`. An unset or inactive
 port setting uses 465 for `tls` or 587 for `starttls`.
-The manifest must declare a `sending` access row. It can combine mailbox access
-as `read` / `draft` / `organize` / `send`, or use `none` / `send` alongside a mailbox row.
-Houston resolves SMTP settings only when `send` is selected and the
-predicate holds. Make SMTP config fields conditional on the same permission so
+The IMAP rule's access row must have a `send` level, for example `read` /
+`draft` / `organize` / `send`. Houston resolves SMTP settings only when that row
+is at `send` and the predicate holds. Make SMTP config fields conditional on the same permission so
 read and draft connections need no outgoing-server credentials. Keep secrets in
 the manifest; connector arguments cannot override transport credentials or hosts.
 See [Email (IMAP/SMTP)](connectors/imap/houston.json) for conditional settings,
@@ -913,7 +914,7 @@ coverage and continuation before treating an empty page as an exhaustive result.
 `store`, `move`, `create`, `draft` and `discard` change the mailbox and need write
 access. IMAP errors raise `imap_error` with the reason or server's message;
 `searchMessages` can instead report individual folder failures in its coverage.
-The `send` and `sendDraft` commands require `sending:send` and the resolved SMTP
+The `send` and `sendDraft` commands require the IMAP rule's row at `send` and the resolved SMTP
 transport independently of mailbox write access. They reuse MIME composition and
 reply threading, remove Bcc from the delivered headers, and never retry submission.
 After confirmed SMTP acceptance, failures to save a Sent copy or remove a sent
@@ -1343,7 +1344,7 @@ access matrix how much of it.
 ```
 
 - Levels run from least to most access, and each level includes the ones before
-  it. `none`, when present, comes first. Rows have 2 to 4 levels, and a manifest
+  it. `none`, when present, comes first. Rows have 2 to 5 levels, and a manifest
   at most 32 rows. Every row needs a `default`, which new connections start from.
 - A row may declare `if`, using the same predicates as config fields. For
   example, `{{ or (is config.mode "read") (is config.mode "write") }}` shows
@@ -1392,12 +1393,20 @@ the same syntax, `access = "code:write"`, and `m.endpointRules()` checks that
 its route carries the matching `allows` gate. Records without `access` are
 available at every level.
 
-Native protocols (databases, Redis, IMAP) declare at most one mailbox/data row,
-and it must have a `read` level. For IMAP, that row may be named `sending` and
-include a `send` level, or a separate `sending` row may have exactly `none` and
-`send` levels. Houston allows native mailbox/data writes only when the mailbox row is above
-`read`, so a `draft` level between read and write permits the writes the
-connector's own code then restricts. Without a row, native writes are refused.
+A native rule (databases, Redis, IMAP) is gated by one access row with a `read`
+level: the row its `access` field names, or the manifest's only row. A manifest
+with several rows must name it, and all native rules share it. Houston allows
+native mailbox/data writes only when that row is above `read`, so a `draft`
+level between read and write permits the writes the connector's own code then
+restricts. At `none` the native rule is off, so a connection can serve only its
+HTTP rules. Without a row, native writes are refused.
+
+```json
+"proxy": [
+  {"if": "{{ allows access.events \"read\" }}", "match": {"protocol": "http", "host": ["calendar.example.com"]}, "action": {"basic_auth": {"username": "{{auth.app_password.username}}", "password": "{{auth.app_password.password}}"}}},
+  {"access": "mail", "match": {"protocol": "imap"}, "action": {"connection": {"host": "imap.example.com", "user": "{{config.address}}", "password": "{{auth.app_password.password}}"}}}
+]
+```
 
 Houston enforces access in the proxy and, through the exports, in connector code.
 When a row selects OAuth scopes, the provider enforces it too, and the setup form

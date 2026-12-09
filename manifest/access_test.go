@@ -100,7 +100,7 @@ func TestAccessRowsAndPredicatesAreValidated(t *testing.T) {
 		{name: "valid", access: row(three, "read")},
 		{name: "schema version", version: "1", access: row(three, "read"), want: "schema_version must be 2"},
 		{name: "none first", access: row(`[{"value":"read","label":"Read"},{"value":"none","label":"None"}]`, "read"), want: "none must be the first level"},
-		{name: "one level", access: row(`[{"value":"read","label":"Read"}]`, "read"), want: "rows need 2 to 4 levels"},
+		{name: "one level", access: row(`[{"value":"read","label":"Read"}]`, "read"), want: "rows need 2 to 5 levels"},
 		{name: "default", access: row(three, "admin"), want: "default must be one of its levels"},
 		{name: "duplicate level", access: row(`[{"value":"read","label":"Read"},{"value":"read","label":"Again"}]`, "read"), want: "invalid or duplicate level"},
 		{name: "config access", access: row(three, "read"), config: `,"config":{"access":{"type":"string","label":"Access"}}`, want: "access is declared in top-level access rows, not config.access"},
@@ -141,7 +141,14 @@ func TestNativeConnectorsGateWritesOnTheirSingleRow(t *testing.T) {
 	}
 	two := `"access":[{"name":"a","label":"A","levels":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}],"default":"read"},{"name":"b","label":"B","levels":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}],"default":"read"}],`
 	if _, err := Parse([]byte(native(two))); err == nil {
-		t.Fatalf("native connector with two rows: %v", err)
+		t.Fatalf("native rule without its access row among two rows: %v", err)
+	}
+	named, err := Parse([]byte(strings.Replace(native(two), `"proxy":[{`, `"proxy":[{"access":"b",`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if named.NativeWrites(map[string]string{"a": "write", "b": "read"}) || !named.NativeWrites(map[string]string{"a": "read", "b": "write"}) {
+		t.Fatal("native writes must follow the rule's named row")
 	}
 	unrestricted, err := Parse([]byte(native("")))
 	if err != nil || unrestricted.NativeWrites(nil) {

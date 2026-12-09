@@ -88,10 +88,10 @@ func TestNativePortDefaultsAndInvalidPrerequisites(t *testing.T) {
 }
 
 func TestSMTPOptionalSettingsDefaults(t *testing.T) {
-	p := smtpManifest(t).Proxy[0]
+	p := mixedMailManifest(t).Proxy[1]
 	p.Action.SMTP.Mode = "{{config.security}}"
 	p.Action.SMTP.Connection.Port = "{{config.port}}"
-	c := Context{Access: map[string]AccessLevel{"sending": {Level: "send"}}, Config: map[string]any{"password": "private", "smtp_host": "smtp.example.com"}}
+	c := Context{Access: map[string]AccessLevel{"mail": {Level: "send"}}, Config: map[string]any{"password": "private", "smtp_host": "smtp.example.com"}}
 	for _, tc := range []struct {
 		mode     string
 		port     any

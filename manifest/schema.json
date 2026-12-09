@@ -21,7 +21,7 @@
           "items": {
             "$ref": "#/$defs/Option"
           },
-          "maxItems": 4,
+          "maxItems": 5,
           "minItems": 2,
           "type": "array"
         },
@@ -1151,6 +1151,7 @@
           },
           "then": {
             "properties": {
+              "access": false,
               "action": {
                 "properties": {
                   "connection": false
@@ -1208,6 +1209,10 @@
         }
       ],
       "properties": {
+        "access": {
+          "description": "Native rules only: the access row gating the rule. Writes need a level above read, SMTP needs send, and none turns the rule off. Optional when the manifest has one row.",
+          "type": "string"
+        },
         "action": {
           "$ref": "#/$defs/ProxyAction"
         },

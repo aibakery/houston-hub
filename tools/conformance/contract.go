@@ -136,7 +136,7 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		}
 		err := call(ctx, binary, "connector-host", map[string]any{
 			"files": m.Files, "modules": modules, "access": m.AccessLevels(withDefaults(m, in.Access)), "config": in.Config,
-			"protocol": m.Proxy[0].Match.Protocol, "args": []any{},
+			"protocols": m.Proxy.Protocols(), "args": []any{},
 			"auth": m.DiscoveryAuth(in.AuthMethod, in.Scopes, in.Facts),
 		}, &result)
 		return result, err
@@ -167,10 +167,11 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 	case "render_paths":
 		return in.Rules.RenderPaths(in.Context)
 	case "database":
-		if len(in.Rules) != 1 {
-			return nil, fmt.Errorf("expected one database proxy rule")
+		rule, ok := in.Rules.Native()
+		if !ok {
+			return nil, fmt.Errorf("expected an active native proxy rule")
 		}
-		return in.Rules[0].ResolveDatabase(in.Context)
+		return rule.ResolveDatabase(in.Context)
 	case "credentials":
 		return nil, m.RequireCredentials(in.Context)
 	case "discovery":
