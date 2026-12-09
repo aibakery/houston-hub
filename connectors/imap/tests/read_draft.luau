@@ -14,7 +14,7 @@ return {
 		local names: {string} = {}
 		for name in c do table.insert(names, name) end
 		table.sort(names)
-		assert(table.concat(names, ",") == "createDraft,deleteDraft,getAttachment,getMessage,getMessages,listMailFolders,listMessages,updateDraft", table.concat(names, ","))
+		assert(table.concat(names, ",") == "createDraft,deleteDraft,getAttachment,getMessage,getMessages,listMailFolders,listMessages,searchMessages,updateDraft", table.concat(names, ","))
 		assert(c.createDraft({to = "grace@example.com", text = "Hi"}).id == "3:1:Drafts" and requests[1].command == "draft")
 		assert(c.updateDraft({id = "3:1:Drafts", text = "Hello"}) ~= nil and requests[2].replace == "3:1:Drafts")
 		assert(c.deleteDraft({id = "3:1:Drafts"}).folder == "Trash" and requests[3].command == "discard")

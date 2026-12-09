@@ -895,9 +895,14 @@ certificate or a refused TCP connection. These are protocol primitives, not a po
 IMAP provides `imap.command({command, ...})`, an operation for one mail command
 on its own connection. Houston logs in, decodes MIME and owns the message IDs;
 the [Email connector](connectors/imap/connector.luau) documents each command and its
-options. Fields are strings, numbers, booleans or arrays of them, and unknown
-options are rejected. `store`, `move`, `create`, `draft` and `discard` change the
-mailbox and need write access. IMAP errors raise `imap_error` with the reason or server's message.
+options. Fields are strings, numbers, booleans or arrays of them, except the
+structured `filter` object accepted by `searchMessages`. Unknown options are
+rejected. `searchMessages` searches bounded folder pages and fetches matching
+envelopes on the same connection, without downloading bodies; inspect its
+coverage and continuation before treating an empty page as an exhaustive result.
+`store`, `move`, `create`, `draft` and `discard` change the mailbox and need write
+access. IMAP errors raise `imap_error` with the reason or server's message;
+`searchMessages` can instead report individual folder failures in its coverage.
 The `send` and `sendDraft` commands require `sending:send` and the resolved SMTP
 transport independently of mailbox write access. They reuse MIME composition and
 reply threading, remove Bcc from the delivered headers, and never retry submission.
