@@ -497,7 +497,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		return r, fmt.Errorf("require active proxy rules with HTTP and at most one native protocol")
 	}
 	if _, native := active.Native(); native && selected != "" && m.Auth[selected].RequiresAuthorization() {
-		return r, fmt.Errorf("OAuth requires HTTP proxy")
+		return r, fmt.Errorf("OAuth cannot be combined with a native protocol")
 	}
 	if !draft {
 		var err error
