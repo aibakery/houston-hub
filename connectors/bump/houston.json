@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "name": "Bump",
-  "description": "Give your AI access to your and your friends' location information in Bump.",
+  "description": "Access your and your friends' locations in Bump.",
   "warning": "**Beta access required.** Your Bump account must have access to the beta integration before you can connect.",
   "files": ["connector.luau"],
   "icon": "icon.png",
