@@ -1,7 +1,7 @@
 ---
 description: Let your AI check your schedule and plan events in your calendars on Fastmail, Nextcloud or any CalDAV server.
 ---
-# CalDAV
+# Calendar (CalDAV)
 
 Let your AI see your calendars and help plan your time, on any service that
 offers CalDAV.

@@ -180,7 +180,7 @@
   "files": [
     "connector.luau"
   ],
-  "icon": "icon.svg",
+  "icon": "icon.png",
   "name": "Email (IMAP/SMTP)",
   "proxy": [
     {
