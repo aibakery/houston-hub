@@ -57,19 +57,19 @@ func TestMixedConnectionGatesMailOnItsRow(t *testing.T) {
 			if got := resolved.Proxy.Protocols(); !slices.Equal(got, want) {
 				t.Fatalf("%s/%s protocols=%v", events, mail, got)
 			}
-			if m.NativeWrites(resolved.Access) != (mail != "none" && mail != "read") {
-				t.Fatalf("%s/%s native writes", events, mail)
-			}
 			_, httpErr := resolved.Proxy.HTTPRecipe("GET", "https://calendar.example.com/home", nil)
 			if (httpErr == nil) != (events != "none") {
 				t.Fatalf("%s/%s HTTP routing: %v", events, mail, httpErr)
 			}
-			rule, native := resolved.Proxy.Native()
+			rule, native := resolved.Proxy.Native("imap")
 			if native != (mail != "none") {
 				t.Fatalf("%s/%s native rule active=%v", events, mail, native)
 			}
 			if !native {
 				continue
+			}
+			if m.NativeWrites(rule, resolved.Access) != (mail != "read") {
+				t.Fatalf("%s/%s native writes", events, mail)
 			}
 			target, err := rule.ResolveDatabase(resolved.Context)
 			if err != nil {
@@ -110,7 +110,7 @@ func TestSMTPSingleRowWithoutNamedAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rule, ok := resolved.Proxy.Native()
+		rule, ok := resolved.Proxy.Native("imap")
 		if !ok {
 			t.Fatalf("%s: no native rule", level)
 		}
@@ -118,8 +118,8 @@ func TestSMTPSingleRowWithoutNamedAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (target.SMTP != nil) != (level == "send") || m.NativeWrites(resolved.Access) != (level != "read") {
-			t.Fatalf("%s: SMTP=%v writes=%v", level, target.SMTP, m.NativeWrites(resolved.Access))
+		if (target.SMTP != nil) != (level == "send") || m.NativeWrites(rule, resolved.Access) != (level != "read") {
+			t.Fatalf("%s: SMTP=%v writes=%v", level, target.SMTP, m.NativeWrites(rule, resolved.Access))
 		}
 	}
 }
@@ -147,10 +147,6 @@ func TestSMTPSubmissionPolicyValidation(t *testing.T) {
 			m.Proxy[0].If = `{{ allows access.events "write" }}`
 		},
 		"access is only for native rules": func(m *Manifest) { m.Proxy[0].Access = "events" },
-		"native rules must share one access row": func(m *Manifest) {
-			second := *m.Proxy[1].Action.Connection
-			m.Proxy = append(m.Proxy, Proxy{Access: "events", Match: ProxyMatch{Protocol: "imap"}, Action: ProxyAction{Connection: &second}})
-		},
 	} {
 		m := mixedMailManifest(t)
 		change(m)
@@ -164,13 +160,10 @@ func TestSMTPSubmissionPolicyValidation(t *testing.T) {
 	}
 }
 
-func TestMixedConnectionsAllowOneNativeProtocol(t *testing.T) {
+func TestMixedConnectionsServeEachNativeProtocolOnItsRow(t *testing.T) {
 	m := mixedMailManifest(t)
-	m.Proxy[1].Action.SMTP = nil
-	second := m.Proxy[1]
-	second.Match.Protocol = "postgres"
-	second.Action.Connection = &DatabaseConnection{Host: "db.example.com", Database: "app", User: "app", Password: "{{config.password}}"}
-	m.Proxy = append(m.Proxy, second)
+	m.Proxy = append(m.Proxy, Proxy{Access: "events", Match: ProxyMatch{Protocol: "postgres"}, Action: ProxyAction{
+		Connection: &DatabaseConnection{Host: "db.example.com", Database: "app", User: "app", Password: "{{config.password}}"}}})
 	raw, err := json.Marshal(m)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +171,28 @@ func TestMixedConnectionsAllowOneNativeProtocol(t *testing.T) {
 	if m, err = Parse(raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Resolve(Inputs{Access: map[string]string{"events": "read", "mail": "read"}, Config: map[string]any{"password": "secret"}}); err == nil || !strings.Contains(err.Error(), "at most one native protocol") {
-		t.Fatalf("IMAP and Postgres resolved together: %v", err)
+	config := map[string]any{"password": "secret"}
+	resolved, err := m.Resolve(Inputs{Access: map[string]string{"events": "write", "mail": "read"}, Config: config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolved.Proxy.Protocols(); !slices.Equal(got, []string{"http", "imap", "postgres"}) {
+		t.Fatalf("protocols=%v", got)
+	}
+	for protocol, want := range map[string]struct {
+		host   string
+		writes bool
+	}{"imap": {"imap.example.com", false}, "postgres": {"db.example.com", true}} {
+		rule, ok := resolved.Proxy.Native(protocol)
+		if !ok {
+			t.Fatalf("%s rule inactive", protocol)
+		}
+		target, err := rule.ResolveDatabase(resolved.Context)
+		if err != nil || target.Host != want.host || m.NativeWrites(rule, resolved.Access) != want.writes {
+			t.Fatalf("%s: host=%s writes=%v err=%v", protocol, target.Host, m.NativeWrites(rule, resolved.Access), err)
+		}
+	}
+	if resolved, err = m.Resolve(Inputs{Access: map[string]string{"events": "none", "mail": "read"}, Config: config}); err != nil || !slices.Equal(resolved.Proxy.Protocols(), []string{"imap"}) {
+		t.Fatalf("Postgres must follow its row to none: %v %v", resolved, err)
 	}
 }

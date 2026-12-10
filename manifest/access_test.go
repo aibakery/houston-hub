@@ -147,11 +147,11 @@ func TestNativeConnectorsGateWritesOnTheirSingleRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if named.NativeWrites(map[string]string{"a": "write", "b": "read"}) || !named.NativeWrites(map[string]string{"a": "read", "b": "write"}) {
+	if named.NativeWrites(named.Proxy[0], map[string]string{"a": "write", "b": "read"}) || !named.NativeWrites(named.Proxy[0], map[string]string{"a": "read", "b": "write"}) {
 		t.Fatal("native writes must follow the rule's named row")
 	}
 	unrestricted, err := Parse([]byte(native("")))
-	if err != nil || unrestricted.NativeWrites(nil) {
+	if err != nil || unrestricted.NativeWrites(unrestricted.Proxy[0], nil) {
 		t.Fatalf("native connector without a row must stay read-only: %v", err)
 	}
 	m, err := Parse([]byte(native(`"access":[{"name":"data","label":"Access","levels":[{"value":"read","label":"Read"},{"value":"draft","label":"Read and draft"},{"value":"write","label":"Write"}],"default":"read"}],`)))
@@ -159,7 +159,7 @@ func TestNativeConnectorsGateWritesOnTheirSingleRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for level, writes := range map[string]bool{"read": false, "draft": true, "write": true} {
-		if got := m.NativeWrites(map[string]string{"data": level}); got != writes {
+		if got := m.NativeWrites(m.Proxy[0], map[string]string{"data": level}); got != writes {
 			t.Errorf("%s: writes=%v", level, got)
 		}
 	}

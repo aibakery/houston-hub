@@ -2,7 +2,6 @@ package manifest
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 )
@@ -468,6 +467,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 	r.ConnectionFields = m.connectionOrder(r.ConfigFields, r.AuthFields)
 
 	var active ProxyRules
+	native := false
 	for i, p := range m.Proxy {
 		yes, err := EvaluatePredicate(p.If, *c)
 		if err != nil {
@@ -481,22 +481,18 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			yes = yes && r.Access[p.Access] != "none"
 		}
 		if yes {
+			native = native || p.Match.Protocol != "http"
 			r.ProxyIndices = append(r.ProxyIndices, i)
 			active = append(active, p)
 		}
 	}
-	protocols := active.Protocols()
-	if len(protocols) == 0 || len(protocols) > 2 || len(protocols) == 2 && !slices.Contains(protocols, "http") {
-		r.ProxyIndices = nil
+	if len(active) == 0 {
 		if draft {
 			return r, nil
 		}
-		if len(protocols) == 0 {
-			return r, fmt.Errorf("no proxy rule is active; raise an access row above none")
-		}
-		return r, fmt.Errorf("require active proxy rules with HTTP and at most one native protocol")
+		return r, fmt.Errorf("no proxy rule is active; raise an access row above none")
 	}
-	if _, native := active.Native(); native && selected != "" && m.Auth[selected].RequiresAuthorization() {
+	if native && selected != "" && m.Auth[selected].RequiresAuthorization() {
 		return r, fmt.Errorf("OAuth cannot be combined with a native protocol")
 	}
 	if !draft {
@@ -517,9 +513,11 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		if _, err := active.RenderPaths(preparation); err != nil {
 			return r, err
 		}
-		if native, ok := active.Native(); ok {
-			if _, err := native.ResolveDatabase(*c); err != nil {
-				return r, err
+		for _, protocol := range active.Protocols() {
+			if rule, ok := active.Native(protocol); ok {
+				if _, err := rule.ResolveDatabase(*c); err != nil {
+					return r, err
+				}
 			}
 		}
 		for _, p := range active {

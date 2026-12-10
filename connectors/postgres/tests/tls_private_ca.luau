@@ -15,7 +15,7 @@ return {
 	scenario = {publisher = {}, auth_method = "", auth_config = {}, config = {host = "db.internal.example.com", database = "app", username = "reader", password = "fixture-password", tls_mode = "verify-full", ca_certificate = CA}},
 	configure = function()
 		requests = {}
-		db = {query = function(request)
+		postgres = {query = function(request)
 			table.insert(requests, request)
 			return fixture.operation({columns = {"ok"}, rows = {{ok = 1}}, truncated = false})
 		end}

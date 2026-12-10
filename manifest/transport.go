@@ -613,10 +613,10 @@ type OriginDeniedError struct{ Origin string }
 
 func (e *OriginDeniedError) Error() string { return "origin denied: " + e.Origin }
 
-// Native returns the first native rule: the one a connection's native calls use.
-func (rules ProxyRules) Native() (Proxy, bool) {
+// Native returns the rule serving a native protocol: its first rule among those given.
+func (rules ProxyRules) Native(protocol string) (Proxy, bool) {
 	for _, rule := range rules {
-		if rule.Match.Protocol != "http" {
+		if protocol != "http" && rule.Match.Protocol == protocol {
 			return rule, true
 		}
 	}

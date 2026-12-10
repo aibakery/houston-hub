@@ -36,7 +36,7 @@ Use [runtime examples](#runtime-examples), [Luau practices](docs/luau-practices.
 [validation](#tests-and-publication), and [publication](#publish-a-connector-on-houston-hub)
 as the detailed references for these steps.
 
-A connector release serves one service through HTTP, one native protocol, or
+A connector release serves one service through HTTP, native protocols, or
 both, such as CalDAV over HTTP and mail over IMAP with one sign-in. The
 manifest controls setup and credential injection. Its Luau entrypoints return
 plain tables of public functions, which Houston executes on the server. Caller
@@ -700,9 +700,9 @@ it activates; failures never reuse another method's credentials.
 
 `proxy` is a nonempty ordered array of rules containing `match`, `action`, and an
 optional `if` predicate. Conditions belong on rules or individual `headers.set`
-values, never on `match` or `action` themselves. Enabled rules may use HTTP and
-at most one native protocol; the sandbox then provides both globals, such as
-`http` and `imap`. For HTTP, the first enabled rule matching the original request wins; only its action runs.
+values, never on `match` or `action` themselves. Enabled rules may combine any
+protocols; the sandbox provides one global per protocol, named after it: `http`,
+`postgres`, `mysql`, `clickhouse`, `redis` and `imap`. For HTTP, the first enabled rule matching the original request wins; only its action runs.
 Rules never merge, rematch after changes, or fall through after errors.
 
 ```json
@@ -832,8 +832,9 @@ authenticated API routes and credential-free download hosts.
 Database rules contain only the protocol in `match` and native settings in
 `action.connection`: host, integer port, database, user, password, and `tls`. The
 protocols are `postgres`, `mysql`, `clickhouse` (its HTTPS interface)
-and `redis`, whose database is a numeric index. The first
-enabled database rule wins. Credentials and targets cannot be overridden by Luau
+and `redis`, whose database is a numeric index. Each native protocol reaches one
+server per connection: the first enabled rule for that protocol wins. To use two
+servers of the same protocol, create two connections. Credentials and targets cannot be overridden by Luau
 query arguments. Database URLs are not accepted. Publisher credentials may be
 sent only to literal or publisher-owned database targets. An `imap` rule has the
 same shape without a database: host, port (default 993), user, password and
@@ -885,7 +886,8 @@ operate on invocation-scoped session files and return operations. `list` returns
 all sorted child names or a limit error; `grep` returns `{matches, skipped, truncated}`:
 a file with a NUL byte or a line over 1 MiB is listed in `skipped` with reason
 `binary` or `line_too_long` instead of failing the search.
-SQL protocols provide `db.query({sql, params?, maxRows?, readOnly?})`, an
+SQL protocols provide `postgres.query`, `mysql.query` or `clickhouse.query`
+`({sql, params?, maxRows?, readOnly?})`, an
 operation for one statement on its own connection. Postgres parameters use `$1`
 and MySQL `?`, with `params` as an array; ClickHouse binds named placeholders
 such as `{day:Date}` on the server, with `params` as a map like `{day = ...}`.
@@ -898,7 +900,7 @@ keyed by column, NULL columns are absent, and `truncated` reports that `maxRows`
 (default 1,000, at most 10,000) or the 4 MiB result budget stopped reading.
 Postgres, MySQL and Redis return binary values, and text that is not valid
 UTF-8, as `\x`-prefixed hex; ClickHouse queries select `hex(column)` instead.
-Redis provides `db.command({args, readOnly?})` for one command, such as
+Redis provides `redis.command({args, readOnly?})` for one command, such as
 `{"HGET", key, field}`; a read-only command must carry Redis's `readonly` flag,
 and a missing value is nil. Database errors raise `database_error` with the
 server's message, or the cause of a failed connection, such as an untrusted
@@ -1239,7 +1241,7 @@ They contain no provider names or registration lists.
 | `m.resolve(publisher, config, authConfig, method, access?)`, `m.draft(...)` | Resolve submitted inputs or an unfinished setup form; return value and error. Rows missing from `access` take their defaults |
 | `m.recipe(connection, method, url, headers?)` | Select the production HTTP proxy recipe |
 | `m.prepare(recipe, connection.Context, headers?)`, `m.prepareUrl(recipe, connection.Context)` | Check injected headers and rendered query credentials |
-| `m.database(connection)`, `m.credentials(connection.Context)` | Resolve a native connection or check required credentials |
+| `m.database(connection, protocol?)`, `m.credentials(connection.Context)` | Resolve a native connection (name the protocol when there are several) or check required credentials |
 | `m.routes(connection, authorization, allowed, routes)` | Assert route selection and replacement of a forged Authorization header |
 | `m.rejectOverrides(connection, routes)`, `m.refused(connection, reason, routes)` | Assert method-override rejection or a matching refusal reason |
 | `m.exports(config, method, scopes?, facts?, access?)` | Inspect actual configured exports and help, including initialization errors |
@@ -1395,11 +1397,11 @@ available at every level.
 
 A native rule (databases, Redis, IMAP) is gated by one access row with a `read`
 level: the row its `access` field names, or the manifest's only row. A manifest
-with several rows must name it, and all native rules share it. Houston allows
-native mailbox/data writes only when that row is above `read`, so a `draft`
+with several rows must name it; native rules may share a row or use their own.
+Houston allows a rule's native mailbox/data writes only when its row is above `read`, so a `draft`
 level between read and write permits the writes the connector's own code then
 restricts. At `none` the native rule is off, so a connection can serve only its
-HTTP rules. Without a row, native writes are refused.
+other rules. Without a row, native writes are refused.
 
 ```json
 "proxy": [
@@ -1722,14 +1724,14 @@ cancel unfinished work but cannot undo completed provider changes.
 
 ### Native database queries
 
-A database connector uses its selected native protocol instead of HTTP. Bind its
+A database connector calls the global named after its protocol. Bind its
 host, credentials and TLS mode in the manifest. Here is a Postgres example;
 MySQL uses `?` and ClickHouse named placeholders such as `{id:String}`:
 
 ```lua
 local function findProject(id: string)
     assert(id ~= "", "id must be nonempty")
-    local result = await(db.query({
+    local result = await(postgres.query({
         sql = "SELECT id, name FROM projects WHERE id = $1",
         params = {id}, maxRows = 1,
     }))

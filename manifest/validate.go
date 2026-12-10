@@ -293,7 +293,6 @@ func (m *Manifest) Validate() error {
 			return e
 		}
 	}
-	natives := map[string]bool{}
 	for i, p := range m.Proxy {
 		if e := m.validatePredicate(p.If, "proxy", used); e != nil {
 			return fmt.Errorf("proxy[%d].if: %w", i, e)
@@ -301,15 +300,9 @@ func (m *Manifest) Validate() error {
 		if e := m.validateRuleAccess(p); e != nil {
 			return fmt.Errorf("proxy[%d]: %w", i, e)
 		}
-		if p.Match.Protocol != "http" {
-			natives[m.nativeAccess(p)] = true
-		}
 		if e := m.validateProxy(p, used); e != nil {
 			return fmt.Errorf("proxy[%d]: %w", i, e)
 		}
-	}
-	if len(natives) > 1 {
-		return fmt.Errorf("native rules must share one access row")
 	}
 
 	labelUsed := map[string]bool{}
@@ -423,10 +416,9 @@ func (m *Manifest) validateRuleAccess(p Proxy) error {
 	return nil
 }
 
-// NativeWrites reports whether the native rules' access row allows writes: its
+// NativeWrites reports whether a native rule's access row allows writes: its
 // level is above read. Without a row, native writes are refused.
-func (m *Manifest) NativeWrites(access map[string]string) bool {
-	rule, _ := m.Proxy.Native()
+func (m *Manifest) NativeWrites(rule Proxy, access map[string]string) bool {
 	row, ok := m.AccessRow(m.nativeAccess(rule))
 	return ok && row.Rank(access[row.Name]) > row.Rank("read")
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,6 +120,7 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		Facts      map[string]string   `json:"facts"`
 		Text       string              `json:"text"`
 		Auth       manifest.AuthMethod `json:"auth"`
+		Protocol   string              `json:"protocol"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, err
@@ -173,9 +175,13 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 	case "render_paths":
 		return in.Rules.RenderPaths(in.Context)
 	case "database":
-		rule, ok := in.Rules.Native()
+		protocol := in.Protocol
+		if natives := slices.DeleteFunc(in.Rules.Protocols(), func(p string) bool { return p == "http" }); protocol == "" && len(natives) == 1 {
+			protocol = natives[0]
+		}
+		rule, ok := in.Rules.Native(protocol)
 		if !ok {
-			return nil, fmt.Errorf("expected an active native proxy rule")
+			return nil, fmt.Errorf("expected an active native proxy rule; name its protocol when there are several")
 		}
 		return rule.ResolveDatabase(in.Context)
 	case "credentials":

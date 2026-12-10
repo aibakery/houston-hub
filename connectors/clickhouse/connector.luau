@@ -92,7 +92,7 @@ function exports.schema(options: SchemaOptions?): SchemaResult
 			error("schema after.table must match the selected table")
 		end
 	end
-	local result: Result = await(db.query({
+	local result: Result = await(clickhouse.query({
 		sql = [[SELECT t.name AS table_name,
     substringUTF8(t.comment, 1, 4096) AS table_comment,
     lengthUTF8(t.comment) > 4096 AS table_comment_truncated,
@@ -178,7 +178,7 @@ help.functions.query = {
 	annotations = {readOnlyHint = true, openWorldHint = true},
 }
 function exports.query(sql: string, params: Params?): Result
-	return await(db.query({sql = sql, params = params, maxRows = MAX_ROWS, readOnly = true}))
+	return await(clickhouse.query({sql = sql, params = params, maxRows = MAX_ROWS, readOnly = true}))
 end
 
 if houston.allows("data:write") then
@@ -198,7 +198,7 @@ if houston.allows("data:write") then
 		annotations = {readOnlyHint = false, openWorldHint = true},
 	}
 	function exports.execute(sql: string, params: Params?): Result
-		return await(db.query({sql = sql, params = params, readOnly = false}))
+		return await(clickhouse.query({sql = sql, params = params, readOnly = false}))
 	end
 end
 
