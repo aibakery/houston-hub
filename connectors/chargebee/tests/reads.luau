@@ -63,6 +63,9 @@ return {
 		assert(entry.subscription.subscription_items[1].quantity == 3 and entry.subscription.mrr == 4500 and entry.card.masked_number == "************1111")
 		assert(page.next_offset == '["1767225600000","sub_1"]', "next_offset changed")
 
+		cb.transactions.list({payment_method = {is = "card"}, status = {is = "failure"}})
+		get(API .. "/transactions?limit=100&payment_method%5Bis%5D=card&status%5Bis%5D=failure")
+
 		payload = '{"customer":{"id":"cus_1","email":"ann@example.com"},"card":{"last4":"1111"}}'
 		assert(cb.customers.retrieve("cus_1").customer.email == "ann@example.com")
 		get(API .. "/customers/cus_1")

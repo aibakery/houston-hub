@@ -1,11 +1,11 @@
 -- Chargebee Billing API v2, Product Catalog 2.0 (https://apidocs.chargebee.com/docs/api). Arguments and results keep Chargebee's native field names.
 type Options = {[string]: any}
 
-local SITE = string.lower(tostring(config.site))
+local SITE = if type(config.site) == "string" then string.lower(config.site) else ""
 local READ = {readOnlyHint = true, openWorldHint = true}
 
--- Parameters that carry card or bank details or payment tokens. Chargebee's terms require PCI-compliant
--- handling of cardholder data, so the connector never sends them.
+-- Body parameters that carry card or bank details or payment tokens. Chargebee's terms require PCI-compliant
+-- handling of cardholder data, so the connector never sends them. List filters of the same name stay allowed.
 local PAYMENT_DETAILS = {card = true, bank_account = true, payment_method = true, payment_intent = true, token_id = true, tmp_token = true}
 -- Parameters Chargebee takes as one JSON text value.
 local JSON_PARAMS = {meta_data = true, metadata = true, exemption_details = true, additional_information = true}
@@ -47,8 +47,7 @@ local function fields(value: Options, field: string): {string}?
 	return names
 end
 
-local function jsonArray(value: any, field: string): string
-	assert(type(value) == "table" and fields(value, field) == nil, field .. " must be a nonempty array")
+local function jsonArray(value: {any}, field: string): string
 	local items: {string} = {}
 	for _, item in value do
 		assert(type(item) ~= "table", field .. " must hold strings, numbers or booleans")
@@ -66,15 +65,17 @@ local function encode(parts: {string}, object: Options, query: boolean, scope: s
 		local value = object[key]
 		local name = if scope then scope .. "[" .. key .. "]" else key
 		if index ~= nil then name ..= "[" .. index .. "]" end
-		assert(scope ~= nil or not PAYMENT_DETAILS[key], key .. " is not accepted: this connection never sends card, bank or payment token details")
+		assert(query or scope ~= nil or not PAYMENT_DETAILS[key], key .. " is not accepted: this connection never sends card, bank or payment token details")
 		local function add(text: string) table.insert(parts, url.encode(name) .. "=" .. url.encode(text)) end
+		local nested = if type(value) == "table" and not JSON_PARAMS[key] then fields(value, name) else nil
 		if type(value) ~= "table" then
 			add(scalar(value, name))
 		elseif JSON_PARAMS[key] then
 			add(json.encode(value))
-		elseif ARRAY_OPERATORS[key] or (query and fields(value, name) == nil) then
+		elseif ARRAY_OPERATORS[key] or (query and nested == nil) then
+			assert(nested == nil, name .. " must be a nonempty array")
 			add(jsonArray(value, name))
-		elseif fields(value, name) == nil then
+		elseif nested == nil then
 			for position, item in value do
 				if type(item) == "table" then
 					encode(parts, item, query, name, position - 1)
@@ -96,7 +97,7 @@ local function id(value: any, field: string): string
 end
 
 local function fail(operation: string, response: HttpResponse): never
-	local raw = await(response.body:readPrefix(4096))
+	local raw = await(response.body:readPrefix(16384))
 	local ok, decoded = pcall(json.decode, raw)
 	local problem = if ok and type(decoded) == "table" then decoded else {}
 	local message = "Chargebee HTTP " .. response.statusCode
