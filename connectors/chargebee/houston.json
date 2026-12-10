@@ -43,14 +43,8 @@
     },
     "key_help": {
       "type": "markdown",
-      "content": "In Chargebee, open **Settings › Configure Chargebee › API Keys and Events** and click **+ Add API Key**. For Read access, create a **Read-Only Key** with **Read-only: All**. [Chargebee's API key guide](https://www.chargebee.com/docs/billing/2.0/site-configuration/api_keys) explains the key types.",
+      "content": "In Chargebee, open **Settings › Configure Chargebee › API Keys and Events** and click **+ Add API Key**. For Read access, create a **Read-Only Key** with **Read-only: All**. For Write access, create a **Full-Access Key** with **All**: a key limited to Chargebee's own **Write** option can't delete customers or comments. [Chargebee's API key guide](https://www.chargebee.com/docs/billing/2.0/site-configuration/api_keys) explains the key types.",
       "order": 4
-    },
-    "key_write_help": {
-      "type": "markdown",
-      "if": "{{ allows access.data \"write\" }}",
-      "content": "For Write access, create a **Full-Access Key** with **All** instead. With the **Write** option, deleting customers and comments fails.",
-      "order": 5
     }
   },
   "auth": {

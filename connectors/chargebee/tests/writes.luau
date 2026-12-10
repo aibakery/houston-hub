@@ -12,6 +12,7 @@ return {
 		http = {request = function(req)
 			table.insert(requests, req)
 			local reply = table.remove(replies, 1) or {status = 200, body = RESULT}
+			if reply.raise then error(reply.raise) end
 			return fixture.operation({statusCode = reply.status, headers = {}, body = fixture.reader(reply.body)})
 		end}
 	end,
@@ -157,6 +158,10 @@ return {
 		replies = {{status = 400, body = rejection}, {status = 403, body = '{"api_error_code":"api_authorization_failed"}'}}
 		ok, err = pcall(function() cb.subscriptions.cancelForItems("sub_1") end)
 		assert(not ok and not string.find(tostring(err), "Product Catalog 1.0", 1, true) and string.find(tostring(err), "HTTP 400", 1, true), tostring(err))
+		-- A failed check still reports Chargebee's original error.
+		replies = {{status = 400, body = rejection}, {raise = "connection reset"}}
+		ok, err = pcall(function() cb.subscriptions.cancelForItems("sub_1") end)
+		assert(not ok and string.find(tostring(err), "HTTP 400 configuration_incompatible", 1, true), tostring(err))
 
 		-- Every documented example runs.
 		replies = {}

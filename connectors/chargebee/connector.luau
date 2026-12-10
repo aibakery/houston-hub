@@ -100,13 +100,16 @@ local function id(value: any, field: string): string
 end
 
 -- Whether the site runs Product Catalog 1.0 only, which rejects the catalog 2.0 writes this connection makes.
+-- Any failure of the check counts as no, so the original error is reported.
 local function catalogV1Only(): boolean
-	local response = await(http.request({method = "GET", url = api() .. "/configurations", headers = {Accept = {"application/json"}}})) :: HttpResponse
-	if response.statusCode ~= 200 then
-		response.body:close()
-		return false
-	end
-	local ok, value = pcall(json.decode, await(response.body:readAll()))
+	local ok, value = pcall(function(): any
+		local response = await(http.request({method = "GET", url = api() .. "/configurations", headers = {Accept = {"application/json"}}})) :: HttpResponse
+		if response.statusCode ~= 200 then
+			response.body:close()
+			return nil
+		end
+		return json.decode(await(response.body:readPrefix(16384)))
+	end)
 	local site = if ok and type(value) == "table" and type(value.configurations) == "table" then value.configurations[1] else nil
 	return type(site) == "table" and site.product_catalog_version == "v1" and site.chargebee_response_schema_type == "plans_addons"
 end
@@ -940,7 +943,7 @@ if WRITE then
 			po_number = TEXT_VALUE, invoice_immediately = {type = "boolean"}, shipping_address = ADDRESS, meta_data = META_DATA,
 		}, {subscription_items = {{item_price_id = "silver-plan-USD-monthly", quantity = 3}}, idempotencyKey = "0b3d8c6e-1f4a-4e2b-8c5d-7a9e1b2c3d4f"},
 			{"subscription_items"})),
-		annotations = CHANGE,
+		annotations = DESTRUCTIVE,
 		outputSchema = returns("subscription", "customer"),
 	}
 	function subscriptions.createWithItems(customerId: string, params: Options): any
@@ -956,7 +959,7 @@ if WRITE then
 			changes_scheduled_at = TIMESTAMP, prorate = {type = "boolean"}, invoice_immediately = {type = "boolean"},
 			auto_collection = AUTO_COLLECTION, po_number = TEXT_VALUE, meta_data = META_DATA,
 		}, {subscription_items = {{item_price_id = "gold-plan-USD-monthly", quantity = 3}}, replace_items_list = true, change_option = "end_of_term"})),
-		annotations = CHANGE,
+		annotations = DESTRUCTIVE,
 		outputSchema = returns("subscription", "customer"),
 	}
 	function subscriptions.updateForItems(subscriptionId: string, params: Options?): any
@@ -1000,7 +1003,7 @@ if WRITE then
 			charges_handling = {type = "string", enum = {"invoice_immediately", "add_to_unbilled_charges"}},
 			unpaid_invoices_handling = {type = "string", enum = {"no_action", "schedule_payment_collection"}},
 		}, {resume_option = "immediately"})),
-		annotations = CHANGE,
+		annotations = DESTRUCTIVE,
 		outputSchema = returns("subscription", "customer"),
 	}
 	function subscriptions.resume(subscriptionId: string, params: Options?): any
@@ -1055,7 +1058,7 @@ if WRITE then
 		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
 			reactivate_from = TIMESTAMP, trial_end = TIMESTAMP, billing_cycles = {type = "integer", minimum = 1}, invoice_immediately = {type = "boolean"},
 		}, {invoice_immediately = true})),
-		annotations = CHANGE,
+		annotations = DESTRUCTIVE,
 		outputSchema = returns("subscription", "customer"),
 	}
 	function subscriptions.reactivate(subscriptionId: string, params: Options?): any
@@ -1074,7 +1077,7 @@ if WRITE then
 			create_pending_invoice = {type = "boolean"}, payment_source_id = TEXT_VALUE, invoice_date = TIMESTAMP,
 		}, {customer_id = "16BjgETyVrQbiGhA", charges = {{amount = 2500, description = "Onboarding session"}}, auto_collection = "off",
 			idempotencyKey = "4a7c9e1b-2d3f-4b5a-9c8d-6e7f1a2b3c4d"}),
-		annotations = CHANGE,
+		annotations = DESTRUCTIVE,
 		outputSchema = returns("invoice"),
 	}
 	invoices.help.functions.createForChargeItemsAndCharges.inputSchema.anyOf = {{required = {"customer_id"}}, {required = {"subscription_id"}}}
