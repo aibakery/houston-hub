@@ -183,7 +183,7 @@ connector unchanged. Nothing else is retried.
 
 The shared `assets` package validates icons in both the bundle checker and Houston.
 Use the provider's own mark for branded services. Provider-neutral official
-connectors such as Email (IMAP/SMTP) and CalDAV use Houston's clean hand-drawn
+connectors such as Email (IMAP/SMTP) and Calendar (CalDAV) use Houston's clean hand-drawn
 artwork: bold ink contours, warm cream surfaces, pale blue accents and sparse
 hatching. Keep the silhouette readable at 32–48 pixels and the background
 transparent. See [generic connector artwork](docs/generic-connector-icons.md)

@@ -1,6 +1,6 @@
 # Generic connector artwork
 
-Email (IMAP/SMTP) and CalDAV use matching Houston illustrations instead of a
+Email (IMAP/SMTP) and Calendar (CalDAV) use matching Houston illustrations instead of a
 provider logo. Branded connectors retain their provider marks.
 
 The style reference is Houston's landing-page
