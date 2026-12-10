@@ -1,0 +1,166 @@
+{
+  "connection_label": [
+    {
+      "value": "{{config.site}}"
+    }
+  ],
+  "schema_version": 2,
+  "name": "Chargebee",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "config": {
+    "site": {
+      "type": "string",
+      "label": "Site name",
+      "placeholder": "acme",
+      "required": true,
+      "max_length": 50,
+      "order": 1
+    },
+    "site_help": {
+      "type": "markdown",
+      "content": "The first part of your Chargebee address: **acme** for `acme.chargebee.com`. Test sites end in **-test**, such as `acme-test`, and need their own API key.",
+      "order": 2
+    },
+    "key_help": {
+      "type": "markdown",
+      "content": "In Chargebee, open **Settings › Configure Chargebee › API Keys and Events**, click **+ Add API Key**, and create a **Read-Only Key** with **Read-only: All**. [Chargebee's API key guide](https://www.chargebee.com/docs/billing/2.0/site-configuration/api_keys) explains the key types.",
+      "order": 4
+    }
+  },
+  "auth": {
+    "key": {
+      "type": "manual",
+      "label": "Chargebee API key",
+      "config": {
+        "api_key": {
+          "type": "secret",
+          "label": "API key",
+          "required": true,
+          "order": 3
+        }
+      }
+    }
+  },
+  "proxy": [
+    {
+      "action": {
+        "basic_auth": {
+          "password": "",
+          "username": "{{auth.key.api_key}}"
+        },
+        "headers": {
+          "remove": [
+            "chargebee-async-callback-url",
+            "Prefer",
+            "chargebee-request-id",
+            "chargebee-event-actions",
+            "chargebee-event-email",
+            "chargebee-event-webhook",
+            "chargebee-request-origin-ip",
+            "chargebee-request-origin-user",
+            "chargebee-request-origin-user-encoded",
+            "chargebee-request-origin-device",
+            "chargebee-business-entity-id",
+            "chargebee-response-schema-type",
+            "chargebee-idempotency-key"
+          ]
+        }
+      },
+      "match": {
+        "colon_path_parameters": [
+          "id"
+        ],
+        "host": [
+          "*.chargebee.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/api/v2/configurations",
+          "/api/v2/customers",
+          "/api/v2/customers/{id}",
+          "/api/v2/customers/{id}/contacts",
+          "/api/v2/customers/{id}/upcoming_invoices_estimate",
+          "/api/v2/subscriptions",
+          "/api/v2/subscriptions/{id}",
+          "/api/v2/subscriptions/{id}/retrieve_with_scheduled_changes",
+          "/api/v2/subscriptions/{id}/discounts",
+          "/api/v2/subscriptions/{id}/renewal_estimate",
+          "/api/v2/invoices",
+          "/api/v2/invoices/{id}",
+          "/api/v2/credit_notes",
+          "/api/v2/credit_notes/{id}",
+          "/api/v2/transactions",
+          "/api/v2/transactions/{id}",
+          "/api/v2/payment_sources",
+          "/api/v2/payment_sources/{id}",
+          "/api/v2/item_families",
+          "/api/v2/item_families/{id}",
+          "/api/v2/items",
+          "/api/v2/items/{id}",
+          "/api/v2/items/{id}/attached_items",
+          "/api/v2/item_prices",
+          "/api/v2/item_prices/{id}",
+          "/api/v2/coupons",
+          "/api/v2/coupons/{id}",
+          "/api/v2/coupon_codes",
+          "/api/v2/events",
+          "/api/v2/events/{id}",
+          "/api/v2/comments",
+          "/api/v2/comments/{id}",
+          "/api/v2/promotional_credits",
+          "/api/v2/promotional_credits/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "basic_auth": {
+          "password": "",
+          "username": "{{auth.key.api_key}}"
+        },
+        "headers": {
+          "remove": [
+            "chargebee-async-callback-url",
+            "Prefer",
+            "chargebee-request-id",
+            "chargebee-event-actions",
+            "chargebee-event-email",
+            "chargebee-event-webhook",
+            "chargebee-request-origin-ip",
+            "chargebee-request-origin-user",
+            "chargebee-request-origin-user-encoded",
+            "chargebee-request-origin-device",
+            "chargebee-business-entity-id",
+            "chargebee-response-schema-type",
+            "chargebee-idempotency-key"
+          ]
+        }
+      },
+      "match": {
+        "colon_path_parameters": [
+          "id"
+        ],
+        "host": [
+          "*.chargebee.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/api/v2/invoices/{id}/pdf",
+          "/api/v2/credit_notes/{id}/pdf",
+          "/api/v2/estimates/create_subscription_for_items",
+          "/api/v2/estimates/update_subscription_for_items",
+          "/api/v2/estimates/create_invoice_for_items"
+        ],
+        "protocol": "http"
+      }
+    }
+  ]
+}
