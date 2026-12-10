@@ -1,10 +1,10 @@
 ---
-description: Give agents SQL access to a PostgreSQL database, read-only unless you allow changes.
+description: Let your AI explore your PostgreSQL data, with changes only when you allow them.
 ---
 # PostgreSQL
 
-Connect agents to a PostgreSQL database so they can answer questions from your
-data with SQL.
+Connect your AI to a PostgreSQL database to find records, explore tables and
+answer questions from your data.
 
 ## Explore your data
 
@@ -14,7 +14,7 @@ data with SQL.
 
 ## Make changes when you allow it
 
-With **Write** access, agents can also insert, update, and delete rows
+With **Write** access, your AI can also insert, update, and delete rows
 or change the schema. With **Read** access, every statement runs in a
 read-only transaction, so data and schema cannot change. Your database user's permissions
 always apply.

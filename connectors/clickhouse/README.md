@@ -1,20 +1,15 @@
 ---
-description: Give your AI documented schemas and SQL access to ClickHouse for fast analytics, read-only unless you allow changes.
+description: Let your AI explore your ClickHouse data and answer analytics questions.
 ---
 # ClickHouse
 
-Connect your AI to ClickHouse so it can explore events and metrics with fast
-analytical SQL.
+Connect your AI to ClickHouse to analyze events and metrics, with table and column
+documentation to help it understand your data.
 
-## Analyze your data
+**Read** access uses ClickHouse’s read-only setting to block changes to persistent
+tables. Use a dedicated database user with only SELECT grants on the data you
+want to share. **Write** also lets your AI change or delete data and tables,
+within that user’s permissions.
 
-- Count, group, and chart large tables in seconds.
-- Read arrays, maps, and tuples as structured data.
-- Discover tables and columns together with their documentation, using bounded pages or a focused table selection.
-
-## Make changes when you allow it
-
-With **Write** access, your AI can also insert data and create or alter
-tables. With **Read** access, every query runs with ClickHouse's read-only
-setting, so data, schema and settings cannot change. Your user's grants and settings profile always
-apply.
+The selected database is the starting point. Your database user’s grants determine
+which databases and tables your AI can access.

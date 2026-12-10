@@ -163,7 +163,10 @@ help.functions.query = {
   keep ClickHouse's text form, such as '2026-01-31 09:30:00'. Select hex(column)
   for binary strings.
   At most 10,000 rows or 4 MiB are returned; truncated tells when more exist,
-  so add LIMIT, filters or aggregation. Give duplicate column names an alias.]],
+  so add LIMIT, filters or aggregation. Give duplicate column names an alias.
+  readonly=1 blocks changes to persistent tables; it is not a substitute for
+  narrow database grants. For example, ClickHouse still permits BACKUP when the
+  user has that privilege. Use a dedicated user with SELECT-only grants.]],
 	args = {"sql", "params"},
 	inputSchema = {
 		type = "object",

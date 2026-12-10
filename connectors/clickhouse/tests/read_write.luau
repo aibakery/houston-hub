@@ -13,5 +13,7 @@ return {
 		local result = fixture.example("execute")
 		assert(#result.rows == 0 and result.affectedRows == nil)
 		assert(requests[1].readOnly == false and requests[1].params.event == "signup")
+		fixture.example("query")
+		assert(requests[2].readOnly == true, "query must stay read-only with Write access")
 	end,
 }

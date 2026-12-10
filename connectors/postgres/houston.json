@@ -1,46 +1,61 @@
 {
-  "connection_label": [
-    {
-      "value": "{{config.host}} / {{config.database}}"
-    }
-  ],
   "schema_version": 2,
   "name": "PostgreSQL",
   "files": [
     "connector.luau"
   ],
   "icon": "icon.svg",
+  "connection_label": [
+    {
+      "value": "{{config.host}} / {{config.database}}"
+    }
+  ],
   "access": [
     {
-      "name": "data",
+      "default": "read",
       "label": "Access",
       "levels": [
         {
-          "value": "read",
-          "label": "Read"
+          "label": "Read",
+          "value": "read"
         },
         {
-          "value": "write",
-          "label": "Write"
+          "label": "Write",
+          "value": "write"
         }
       ],
-      "default": "read"
+      "name": "data"
     }
   ],
   "config": {
+    "name_help": {
+      "content": "Choose a name you’ll recognize, such as “Product analytics”.",
+      "order": 0,
+      "type": "markdown"
+    },
+    "read_help": {
+      "content": "Your AI can explore tables and query data allowed by your database user’s permissions.",
+      "if": "{{ allows access.data \"read\" }}",
+      "order": 1,
+      "type": "markdown"
+    },
+    "write_help": {
+      "content": "Your AI can also insert, update and delete data, or change the schema. Grant your database user only the changes you want to allow.",
+      "if": "{{ allows access.data \"write\" }}",
+      "order": 1,
+      "type": "markdown"
+    },
     "host": {
       "label": "Host",
       "order": 2,
+      "placeholder": "db.example.com",
       "required": true,
       "type": "string"
     },
-    "port": {
-      "default": 5432,
-      "label": "Port",
-      "maximum": 65535,
-      "minimum": 1,
+    "host_help": {
+      "content": "Use the hostname from your database provider’s connection details, without `postgresql://`, a port or a path.",
       "order": 3,
-      "type": "integer"
+      "type": "markdown"
     },
     "database": {
       "label": "Database",
@@ -54,15 +69,35 @@
       "required": true,
       "type": "string"
     },
+    "username_help": {
+      "content": "Use a dedicated database user with access only to the tables your AI needs.",
+      "order": 6,
+      "type": "markdown"
+    },
     "password": {
       "label": "Password",
-      "order": 6,
+      "order": 7,
       "required": true,
       "type": "secret"
     },
+    "port": {
+      "advanced": true,
+      "default": 5432,
+      "label": "Port",
+      "maximum": 65535,
+      "minimum": 1,
+      "order": 8,
+      "type": "integer"
+    },
+    "port_help": {
+      "advanced": true,
+      "content": "Change this only if your provider specifies a different PostgreSQL port.",
+      "order": 9,
+      "type": "markdown"
+    },
     "tls_mode": {
+      "advanced": true,
       "default": "verify-full",
-      "description": "How Houston checks who the server is. Every mode encrypts the connection. Use the recommended mode for production data.",
       "label": "TLS mode",
       "options": [
         {
@@ -78,38 +113,67 @@
           "value": "require"
         }
       ],
-      "order": 7,
+      "order": 10,
       "required": true,
       "type": "string"
     },
+    "tls_ca_help": {
+      "advanced": true,
+      "content": "\u003e Checks the certificate authority but not the hostname. A CA certificate is required; prefer full verification when possible.",
+      "if": "{{ is config.tls_mode \"verify-ca\" }}",
+      "order": 11,
+      "type": "markdown"
+    },
+    "tls_full_help": {
+      "advanced": true,
+      "content": "Checks the server’s certificate and hostname. Keep this setting for production data.",
+      "if": "{{ is config.tls_mode \"verify-full\" }}",
+      "order": 11,
+      "type": "markdown"
+    },
+    "tls_require_help": {
+      "advanced": true,
+      "content": "\u003e This mode encrypts traffic without verifying the server. Someone intercepting the connection could read your password and data. Use only for disposable test data.",
+      "if": "{{ is config.tls_mode \"require\" }}",
+      "order": 11,
+      "type": "markdown"
+    },
     "ca_certificate": {
-      "description": "The PEM certificate of the authority that signed your server's certificate, or the server's own self-signed certificate. Required with “Verify certificate only”. With the recommended mode, Houston then trusts only this authority instead of public ones.",
+      "advanced": true,
       "format": "pem",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
       "label": "CA certificate",
       "max_length": 65536,
       "multiline": true,
-      "order": 8,
+      "order": 12,
       "placeholder": "-----BEGIN CERTIFICATE-----",
       "type": "string"
+    },
+    "ca_help": {
+      "advanced": true,
+      "content": "For a private authority, paste its PEM certificate; for a self-signed server, paste the server certificate. Include the `BEGIN CERTIFICATE` and `END CERTIFICATE` lines, never a private key. This replaces the public certificate authorities for this connection.",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
+      "order": 13,
+      "type": "markdown"
     }
   },
   "proxy": [
     {
-      "match": {
-        "protocol": "postgres"
-      },
       "action": {
         "connection": {
-          "host": "{{config.host}}",
-          "port": "{{config.port}}",
           "database": "{{config.database}}",
-          "user": "{{config.username}}",
+          "host": "{{config.host}}",
           "password": "{{config.password}}",
+          "port": "{{config.port}}",
           "tls": {
-            "mode": "{{config.tls_mode}}",
-            "ca": "{{config.ca_certificate}}"
-          }
+            "ca": "{{config.ca_certificate}}",
+            "mode": "{{config.tls_mode}}"
+          },
+          "user": "{{config.username}}"
         }
+      },
+      "match": {
+        "protocol": "postgres"
       }
     }
   ]

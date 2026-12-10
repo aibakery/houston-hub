@@ -158,6 +158,12 @@ return {
 		payloads = {'{"columns":["n"],"types":[["n","Int64"]],"results":[],"hasMore":false}'}
 		local empty = posthog.query(12345, "select 1 where 0")
 		assert(json.encode(empty.results) == "[]" and empty.truncated == false)
+		payloads = {'{"columns":["missing","items"],"results":[[null,[]]],"hasMore":false}'}
+		local nullable = posthog.query(12345, "select null as missing, [] as items")
+		assert(nullable.results[1][1] == NULL and json.encode(nullable.results[1][2]) == "[]", "query cells must preserve null and empty arrays")
+		payloads = {'{"columns":["n"],"results":[[1]],"hasMore":null}'}
+		local limited = posthog.query(12345, "select 1 as n limit 1")
+		assert(limited.results[1][1] == 1 and limited.hasMore == NULL and limited.truncated == false, "explicit LIMIT queries may have unknown hasMore")
 
 		rejected(function() posthog.listEvents() end, "project must be")
 		rejected(function() posthog.listEvents(0) end, "project must be")

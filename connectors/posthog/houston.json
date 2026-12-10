@@ -1,21 +1,22 @@
 {
-  "connection_label": [
-    {
-      "value": "API key"
-    }
-  ],
   "schema_version": 2,
   "name": "PostHog",
   "files": [
     "connector.luau"
   ],
   "icon": "icon.svg",
+  "connection_label": [{"value": "{{config.region}}"}],
   "config": {
+    "name_help": {
+      "type": "markdown",
+      "content": "Use any name that helps you recognize this account, such as “Product analytics”.",
+      "order": 0
+    },
     "region": {
       "type": "string",
       "label": "Cloud region",
-      "description": "Where your PostHog organization is hosted: the address you use to open PostHog.",
       "default": "us.posthog.com",
+      "order": 1,
       "options": [
         {
           "label": "US Cloud (us.posthog.com)",
@@ -26,6 +27,28 @@
           "value": "eu.posthog.com"
         }
       ]
+    },
+    "region_help": {
+      "type": "markdown",
+      "content": "Choose the region in the address you use to open PostHog. Self-hosted PostHog is not supported.",
+      "order": 2
+    },
+    "us_key_help": {
+      "type": "markdown",
+      "if": "{{ is config.region \"us.posthog.com\" }}",
+      "content": "Create a [personal API key in US Cloud](https://us.posthog.com/settings/user-api-keys), name it “Houston”, and paste the `phx_` key here. The public project token won’t work.",
+      "order": 4
+    },
+    "eu_key_help": {
+      "type": "markdown",
+      "if": "{{ is config.region \"eu.posthog.com\" }}",
+      "content": "Create a [personal API key in EU Cloud](https://eu.posthog.com/settings/user-api-keys), name it “Houston”, and paste the `phx_` key here. The public project token won’t work.",
+      "order": 4
+    },
+    "key_permissions": {
+      "type": "markdown",
+      "content": "Select the organizations to share and grant **Read** for **Insight**, **Query**, **Person**, **Feature flag**, **Organization** and **Project**. Write permissions are unnecessary. Your AI can only read what your key and PostHog role allow.\n\n## Advanced\n\nA key limited to specific projects cannot discover organizations or projects. Give your AI the project ID from your PostHog address or project settings. Your organization admin may need to allow personal keys. See the [personal API key guide](https://posthog.com/docs/api/personal-api-keys).",
+      "order": 5
     }
   },
   "auth": {
@@ -36,8 +59,8 @@
         "token": {
           "type": "secret",
           "label": "Personal API key",
-          "description": "A PostHog personal API key with read scopes, starting with phx_.",
-          "required": true
+          "required": true,
+          "order": 3
         }
       }
     }
