@@ -488,10 +488,13 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 	protocols := active.Protocols()
 	if len(protocols) == 0 || len(protocols) > 2 || len(protocols) == 2 && !slices.Contains(protocols, "http") {
 		r.ProxyIndices = nil
-		if !draft {
-			return r, fmt.Errorf("require active proxy rules with HTTP and at most one native protocol")
+		if draft {
+			return r, nil
 		}
-		return r, nil
+		if len(protocols) == 0 {
+			return r, fmt.Errorf("no proxy rule is active; raise an access row above none")
+		}
+		return r, fmt.Errorf("require active proxy rules with HTTP and at most one native protocol")
 	}
 	if _, native := active.Native(); native && selected != "" && m.Auth[selected].RequiresAuthorization() {
 		return r, fmt.Errorf("OAuth requires HTTP proxy")

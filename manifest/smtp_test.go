@@ -39,8 +39,8 @@ func TestMixedConnectionGatesMailOnItsRow(t *testing.T) {
 			}
 			resolved, err := m.Resolve(Inputs{Access: map[string]string{"events": events, "mail": mail}, Config: config})
 			if events == "none" && mail == "none" {
-				if err == nil {
-					t.Fatal("a connection without any active rule resolved")
+				if err == nil || !strings.Contains(err.Error(), "raise an access row above none") {
+					t.Fatalf("a connection without any active rule: %v", err)
 				}
 				continue
 			}
@@ -89,6 +89,38 @@ func TestMixedConnectionGatesMailOnItsRow(t *testing.T) {
 	}
 	if _, err := m.Resolve(Inputs{Access: map[string]string{"events": "read", "mail": "send"}, Config: map[string]any{"password": "private-secret"}}); err == nil {
 		t.Fatal("sending accepted without SMTP host")
+	}
+}
+
+// The Email connector's layout: one row combines mailbox and sending levels,
+// and its IMAP rule relies on that only row without naming it.
+func TestSMTPSingleRowWithoutNamedAccess(t *testing.T) {
+	m, err := Parse([]byte(`{
+		"schema_version":2,"name":"Mail","files":["main.luau"],
+		"access":[{"name":"sending","label":"Access","levels":[{"value":"read","label":"Read"},{"value":"draft","label":"Draft"},{"value":"organize","label":"Organize"},{"value":"send","label":"Send"}],"default":"read"}],
+		"config":{"password":{"type":"secret","label":"Password","required":true}},
+		"proxy":[{"match":{"protocol":"imap"},"action":{
+			"connection":{"host":"imap.example.com","user":"ada@example.com","password":"{{config.password}}"},
+			"smtp":{"mode":"tls","connection":{"host":"smtp.example.com","user":"ada@example.com","password":"{{config.password}}"}}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range []string{"read", "draft", "organize", "send"} {
+		resolved, err := m.Resolve(Inputs{Access: map[string]string{"sending": level}, Config: map[string]any{"password": "private-secret"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rule, ok := resolved.Proxy.Native()
+		if !ok {
+			t.Fatalf("%s: no native rule", level)
+		}
+		target, err := rule.ResolveDatabase(resolved.Context)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (target.SMTP != nil) != (level == "send") || m.NativeWrites(resolved.Access) != (level != "read") {
+			t.Fatalf("%s: SMTP=%v writes=%v", level, target.SMTP, m.NativeWrites(resolved.Access))
+		}
 	}
 }
 

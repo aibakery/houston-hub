@@ -992,7 +992,7 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 	if out.Port, e = resolvePort(v.Port, c, out.Port); e != nil {
 		return out, e
 	}
-	if smtp := p.Action.SMTP; smtp != nil && p.accessLevel(c) == "send" {
+	if smtp := p.Action.SMTP; smtp != nil && c.Access[p.Access].Level == "send" {
 		enabled, err := EvaluatePredicate(smtp.If, c)
 		if err != nil {
 			return out, err
@@ -1024,18 +1024,6 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 		}
 	}
 	return out, nil
-}
-
-// accessLevel is the level of the rule's access row, which defaults to the
-// connection's only row, as in Manifest.nativeAccess.
-func (p Proxy) accessLevel(c Context) string {
-	name := p.Access
-	if name == "" && len(c.Access) == 1 {
-		for only := range c.Access {
-			name = only
-		}
-	}
-	return c.Access[name].Level
 }
 
 func resolvePort(value any, c Context, fallback int) (int, error) {
