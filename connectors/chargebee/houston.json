@@ -10,6 +10,23 @@
     "connector.luau"
   ],
   "icon": "icon.svg",
+  "access": [
+    {
+      "name": "data",
+      "label": "Access",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        }
+      ],
+      "default": "read"
+    }
+  ],
   "config": {
     "site": {
       "type": "string",
@@ -26,7 +43,7 @@
     },
     "key_help": {
       "type": "markdown",
-      "content": "In Chargebee, open **Settings › Configure Chargebee › API Keys and Events**, click **+ Add API Key**, and create a **Read-Only Key** with **Read-only: All**. [Chargebee's API key guide](https://www.chargebee.com/docs/billing/2.0/site-configuration/api_keys) explains the key types.",
+      "content": "In Chargebee, open **Settings › Configure Chargebee › API Keys and Events** and click **+ Add API Key**. For Read access, create a **Read-Only Key** with **Read-only: All**. For Write access, create a **Full-Access Key** with **All**: a key limited to Chargebee's own **Write** option can't delete customers or comments. [Chargebee's API key guide](https://www.chargebee.com/docs/billing/2.0/site-configuration/api_keys) explains the key types.",
       "order": 4
     }
   },
@@ -158,6 +175,72 @@
           "/api/v2/estimates/create_subscription_for_items",
           "/api/v2/estimates/update_subscription_for_items",
           "/api/v2/estimates/create_invoice_for_items"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "if": "{{ allows access.data \"write\" }}",
+      "action": {
+        "basic_auth": {
+          "password": "",
+          "username": "{{auth.key.api_key}}"
+        },
+        "headers": {
+          "remove": [
+            "chargebee-async-callback-url",
+            "Prefer",
+            "chargebee-request-id",
+            "chargebee-event-actions",
+            "chargebee-event-email",
+            "chargebee-event-webhook",
+            "chargebee-request-origin-ip",
+            "chargebee-request-origin-user",
+            "chargebee-request-origin-user-encoded",
+            "chargebee-request-origin-device",
+            "chargebee-business-entity-id",
+            "chargebee-response-schema-type"
+          ]
+        }
+      },
+      "match": {
+        "colon_path_parameters": [
+          "id"
+        ],
+        "host": [
+          "*.chargebee.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/api/v2/customers",
+          "/api/v2/customers/{id}",
+          "/api/v2/customers/{id}/update_billing_info",
+          "/api/v2/customers/{id}/delete",
+          "/api/v2/customers/{id}/subscription_for_items",
+          "/api/v2/subscriptions/{id}/update_for_items",
+          "/api/v2/subscriptions/{id}/change_term_end",
+          "/api/v2/subscriptions/{id}/pause",
+          "/api/v2/subscriptions/{id}/resume",
+          "/api/v2/subscriptions/{id}/cancel_for_items",
+          "/api/v2/subscriptions/{id}/remove_scheduled_cancellation",
+          "/api/v2/subscriptions/{id}/remove_scheduled_pause",
+          "/api/v2/subscriptions/{id}/reactivate",
+          "/api/v2/invoices/create_for_charge_items_and_charges",
+          "/api/v2/invoices/{id}/record_payment",
+          "/api/v2/invoices/{id}/collect_payment",
+          "/api/v2/invoices/{id}/refund",
+          "/api/v2/invoices/{id}/record_refund",
+          "/api/v2/invoices/{id}/void",
+          "/api/v2/invoices/{id}/apply_credits",
+          "/api/v2/credit_notes",
+          "/api/v2/credit_notes/{id}/void",
+          "/api/v2/credit_notes/{id}/refund",
+          "/api/v2/comments",
+          "/api/v2/comments/{id}/delete",
+          "/api/v2/promotional_credits/add",
+          "/api/v2/promotional_credits/deduct"
         ],
         "protocol": "http"
       }

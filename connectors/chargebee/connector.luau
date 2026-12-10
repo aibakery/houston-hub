@@ -2,7 +2,10 @@
 type Options = {[string]: any}
 
 local SITE = if type(config.site) == "string" then string.lower(config.site) else ""
+local WRITE = houston.allows("data:write")
 local READ = {readOnlyHint = true, openWorldHint = true}
+local CHANGE = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true}
+local DESTRUCTIVE = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true}
 
 -- Body parameters that carry card or bank details or payment tokens. Chargebee's terms require PCI-compliant
 -- handling of cardholder data, so the connector never sends them. List filters of the same name stay allowed.
@@ -96,7 +99,22 @@ local function id(value: any, field: string): string
 	return segment
 end
 
-local function fail(operation: string, response: HttpResponse): never
+-- Whether the site runs Product Catalog 1.0 only, which rejects the catalog 2.0 writes this connection makes.
+-- Any failure of the check counts as no, so the original error is reported.
+local function catalogV1Only(): boolean
+	local ok, value = pcall(function(): any
+		local response = await(http.request({method = "GET", url = api() .. "/configurations", headers = {Accept = {"application/json"}}})) :: HttpResponse
+		if response.statusCode ~= 200 then
+			response.body:close()
+			return nil
+		end
+		return json.decode(await(response.body:readPrefix(16384)))
+	end)
+	local site = if ok and type(value) == "table" and type(value.configurations) == "table" then value.configurations[1] else nil
+	return type(site) == "table" and site.product_catalog_version == "v1" and site.chargebee_response_schema_type == "plans_addons"
+end
+
+local function fail(operation: string, response: HttpResponse, catalog: boolean?): never
 	local raw = await(response.body:readPrefix(16384))
 	local ok, decoded = pcall(json.decode, raw)
 	local problem = if ok and type(decoded) == "table" then decoded else {}
@@ -107,16 +125,31 @@ local function fail(operation: string, response: HttpResponse): never
 	if type(problem.param) == "string" then message ..= " (param " .. string.sub(problem.param, 1, 200) .. ")" end
 	local retry = response.headers["retry-after"]
 	if retry and retry[1] then message ..= "; Retry-After: " .. string.sub(retry[1], 1, 100) end
+	if catalog and (response.statusCode == 400 or response.statusCode == 404) and catalogV1Only() then
+		message = "This Chargebee site runs Product Catalog 1.0 only, and this connection supports Product Catalog 2.0. " .. message
+	end
 	return houston.fail({operation = operation, layer = "upstream", upstream_status = response.statusCode,
 		retryable = response.statusCode == 429 or response.statusCode >= 500, message = message})
 end
 
-local function request(operation: string, method: string, path: string, params: Options?, list: boolean?): any
+-- kind is "list" for paged lists, "write" for changes, and "catalogWrite" for changes that only Product Catalog 2.0
+-- sites accept.
+local function request(operation: string, method: string, path: string, params: Options?, kind: string?): any
 	local base = api()
 	assert(params == nil or type(params) == "table", operation .. " params must be an object")
 	if params ~= nil and next(params) ~= nil then assert(fields(params, "params") ~= nil, operation .. " params must be an object") end
 	local args: Options = if params then table.clone(params) else {}
-	if list then
+	local headers: HttpHeaders = {Accept = {"application/json"}}
+	if kind == "write" or kind == "catalogWrite" then
+		local key = args.idempotencyKey
+		args.idempotencyKey = nil
+		if key ~= nil then
+			assert(type(key) == "string" and key ~= "" and #key <= 100 and string.find(key, "%c") == nil,
+				"idempotencyKey must be 1 to 100 characters without control characters")
+			headers["chargebee-idempotency-key"] = {key}
+		end
+	end
+	if kind == "list" then
 		if args.limit == nil then args.limit = 100 end
 		local limit = args.limit
 		assert(type(limit) == "number" and limit == math.floor(limit) and limit >= 1 and limit <= 100, "limit must be an integer from 1 to 100")
@@ -124,7 +157,6 @@ local function request(operation: string, method: string, path: string, params: 
 	local parts: {string} = {}
 	if next(args) ~= nil then encode(parts, args, method == "GET") end
 	local target = base .. path
-	local headers: HttpHeaders = {Accept = {"application/json"}}
 	local body: string? = nil
 	if method == "GET" then
 		if #parts > 0 then target ..= "?" .. table.concat(parts, "&") end
@@ -133,10 +165,10 @@ local function request(operation: string, method: string, path: string, params: 
 		body = table.concat(parts, "&")
 	end
 	local response = await(http.request({method = method, url = target, headers = headers, body = body})) :: HttpResponse
-	if response.statusCode ~= 200 then fail(operation, response) end
+	if response.statusCode ~= 200 then fail(operation, response, kind == "catalogWrite") end
 	local raw = await(response.body:readAll())
 	local ok, value = pcall(json.decode, raw)
-	if not ok or type(value) ~= "table" or string.match(raw, "^%s*{") == nil or (list and type(value.list) ~= "table") then
+	if not ok or type(value) ~= "table" or string.match(raw, "^%s*{") == nil or (kind == "list" and type(value.list) ~= "table") then
 		houston.fail({operation = operation, layer = "upstream", upstream_status = response.statusCode, retryable = false,
 			message = "Chargebee returned an invalid JSON object"})
 	end
@@ -197,7 +229,16 @@ local function byId(name: string, example: string, extra: Options?): Options
 		properties.params = extra
 		sample.params = extra.examples[1]
 	end
-	return {type = "object", properties = properties, required = {"id"}, additionalProperties = false, examples = {sample}}
+	local required = if extra and extra.required then {"id", "params"} else {"id"}
+	return {type = "object", properties = properties, required = required, additionalProperties = false, examples = {sample}}
+end
+-- The options object of a write: Chargebee's parameters, of which the most useful are listed, and idempotencyKey.
+local function writeParams(properties: Options, example: Options, required: {string}?): Options
+	properties.idempotencyKey = {
+		type = "string", minLength = 1, maxLength = 100,
+		description = "Optional. A unique key, such as a UUID, for this one intended change. Within 30 minutes, the same key with the same parameters returns the first result instead of repeating the change.",
+	}
+	return {type = "object", properties = properties, required = required, additionalProperties = true, examples = {example}}
 end
 local PDF_PARAMS = {
 	type = "object",
@@ -223,14 +264,26 @@ Cards appear masked only. Event content omits virtual bank accounts, payment tok
 Sites still running Product Catalog 1.0 alongside 2.0 may return plan_id and addons instead of subscription_items.
 
 Errors report the HTTP status, Chargebee's api_error_code, message and param. Chargebee limits each site to as few
-as 150 requests a minute, shared with its other integrations; 429 and 5xx are retryable, with Retry-After when sent.]],
+as 150 requests a minute, shared with its other integrations; 429 and 5xx are retryable, with Retry-After when sent.]]
+		.. (if WRITE then [[
+
+
+Writes act on the live site as the Chargebee app would: they can charge or refund customers' payment methods and send
+Chargebee's emails and webhooks. Read the record first and preview subscription changes with estimates. A write takes
+idempotencyKey in its options: one unique key, such as a UUID, per intended change. Retrying with the same key and
+parameters within 30 minutes returns the first result instead of repeating the change. Chargebee also stores 5xx
+replies under the key, so after a 5xx or a timeout, retrieve the record to see whether the change happened, and only
+then retry with a new key. 409 invalid_state_for_request means the record's state doesn't allow the change; it is not
+retryable.]] else ""),
 	functions = {} :: {[string]: any},
 	namespaces = {
 		configurations = "The site's name and product catalog version.",
-		customers = "Read customers and their contacts.",
-		subscriptions = "Read subscriptions, their scheduled changes and discounts.",
-		invoices = "Read invoices and get their PDFs.",
-		creditNotes = "Read credit notes and get their PDFs.",
+		customers = if WRITE then "Read, create, update and delete customers." else "Read customers and their contacts.",
+		subscriptions = if WRITE then "Read, create and change subscriptions: change items, pause, resume, cancel and reactivate."
+			else "Read subscriptions, their scheduled changes and discounts.",
+		invoices = if WRITE then "Read invoices and get their PDFs; create one-off invoices, record or collect payments, refund, void and apply credits."
+			else "Read invoices and get their PDFs.",
+		creditNotes = if WRITE then "Read, create, refund and void credit notes, and get their PDFs." else "Read credit notes and get their PDFs.",
 		transactions = "Read payments, refunds and other transactions.",
 		paymentSources = "Read customers' payment sources, with masked card and bank details.",
 		itemFamilies = "Read product families.",
@@ -241,8 +294,10 @@ as 150 requests a minute, shared with its other integrations; 429 and 5xx are re
 		couponCodes = "Read coupon codes.",
 		estimates = "Preview invoices: upcoming invoices, renewals and the cost of new or changed subscriptions.",
 		events = "Read the site's change history.",
-		comments = "Read comments on customers, subscriptions, invoices and other records.",
-		promotionalCredits = "Read promotional credits given to or taken from customers.",
+		comments = if WRITE then "Read, add and delete comments on customers, subscriptions, invoices and other records."
+			else "Read comments on customers, subscriptions, invoices and other records.",
+		promotionalCredits = if WRITE then "Read, add and deduct customers' promotional credits."
+			else "Read promotional credits given to or taken from customers.",
 	},
 }
 local function namespace(name: string): Options
@@ -289,7 +344,7 @@ customers.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function customers.list(params: Options?): any
-	return request("customers.list", "GET", "/customers", params, true)
+	return request("customers.list", "GET", "/customers", params, "list")
 end
 
 customers.help.functions.retrieve = {
@@ -311,7 +366,7 @@ customers.help.functions.contactsForCustomer = {
 	outputSchema = LIST_OUTPUT,
 }
 function customers.contactsForCustomer(customerId: string, params: Options?): any
-	return request("customers.contactsForCustomer", "GET", "/customers/" .. id(customerId, "id") .. "/contacts", params, true)
+	return request("customers.contactsForCustomer", "GET", "/customers/" .. id(customerId, "id") .. "/contacts", params, "list")
 end
 
 subscriptions.help.functions.list = {
@@ -329,7 +384,7 @@ subscriptions.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function subscriptions.list(params: Options?): any
-	return request("subscriptions.list", "GET", "/subscriptions", params, true)
+	return request("subscriptions.list", "GET", "/subscriptions", params, "list")
 end
 
 subscriptions.help.functions.retrieve = {
@@ -362,7 +417,7 @@ subscriptions.help.functions.listDiscounts = {
 	outputSchema = LIST_OUTPUT,
 }
 function subscriptions.listDiscounts(subscriptionId: string, params: Options?): any
-	return request("subscriptions.listDiscounts", "GET", "/subscriptions/" .. id(subscriptionId, "id") .. "/discounts", params, true)
+	return request("subscriptions.listDiscounts", "GET", "/subscriptions/" .. id(subscriptionId, "id") .. "/discounts", params, "list")
 end
 
 invoices.help.functions.list = {
@@ -378,7 +433,7 @@ invoices.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function invoices.list(params: Options?): any
-	return request("invoices.list", "GET", "/invoices", params, true)
+	return request("invoices.list", "GET", "/invoices", params, "list")
 end
 
 invoices.help.functions.retrieve = {
@@ -419,7 +474,7 @@ creditNotes.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function creditNotes.list(params: Options?): any
-	return request("creditNotes.list", "GET", "/credit_notes", params, true)
+	return request("creditNotes.list", "GET", "/credit_notes", params, "list")
 end
 
 creditNotes.help.functions.retrieve = {
@@ -460,7 +515,7 @@ transactions.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function transactions.list(params: Options?): any
-	return request("transactions.list", "GET", "/transactions", params, true)
+	return request("transactions.list", "GET", "/transactions", params, "list")
 end
 
 transactions.help.functions.retrieve = {
@@ -484,7 +539,7 @@ paymentSources.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function paymentSources.list(params: Options?): any
-	return request("paymentSources.list", "GET", "/payment_sources", params, true)
+	return request("paymentSources.list", "GET", "/payment_sources", params, "list")
 end
 
 paymentSources.help.functions.retrieve = {
@@ -508,7 +563,7 @@ itemFamilies.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function itemFamilies.list(params: Options?): any
-	return request("itemFamilies.list", "GET", "/item_families", params, true)
+	return request("itemFamilies.list", "GET", "/item_families", params, "list")
 end
 
 itemFamilies.help.functions.retrieve = {
@@ -535,7 +590,7 @@ items.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function items.list(params: Options?): any
-	return request("items.list", "GET", "/items", params, true)
+	return request("items.list", "GET", "/items", params, "list")
 end
 
 items.help.functions.retrieve = {
@@ -561,7 +616,7 @@ itemPrices.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function itemPrices.list(params: Options?): any
-	return request("itemPrices.list", "GET", "/item_prices", params, true)
+	return request("itemPrices.list", "GET", "/item_prices", params, "list")
 end
 
 itemPrices.help.functions.retrieve = {
@@ -585,7 +640,7 @@ attachedItems.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function attachedItems.list(itemId: string, params: Options?): any
-	return request("attachedItems.list", "GET", "/items/" .. id(itemId, "id") .. "/attached_items", params, true)
+	return request("attachedItems.list", "GET", "/items/" .. id(itemId, "id") .. "/attached_items", params, "list")
 end
 
 coupons.help.functions.list = {
@@ -598,7 +653,7 @@ coupons.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function coupons.list(params: Options?): any
-	return request("coupons.list", "GET", "/coupons", params, true)
+	return request("coupons.list", "GET", "/coupons", params, "list")
 end
 
 coupons.help.functions.retrieve = {
@@ -621,7 +676,7 @@ couponCodes.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function couponCodes.list(params: Options?): any
-	return request("couponCodes.list", "GET", "/coupon_codes", params, true)
+	return request("couponCodes.list", "GET", "/coupon_codes", params, "list")
 end
 
 estimates.help.functions.upcomingInvoicesEstimate = {
@@ -745,7 +800,7 @@ events.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function events.list(params: Options?): any
-	local page = request("events.list", "GET", "/events", params, true)
+	local page = request("events.list", "GET", "/events", params, "list")
 	for _, entry in page.list do redact(if type(entry) == "table" then entry.event else nil) end
 	return page
 end
@@ -773,7 +828,7 @@ comments.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function comments.list(params: Options?): any
-	return request("comments.list", "GET", "/comments", params, true)
+	return request("comments.list", "GET", "/comments", params, "list")
 end
 
 comments.help.functions.retrieve = {
@@ -796,7 +851,7 @@ promotionalCredits.help.functions.list = {
 	outputSchema = LIST_OUTPUT,
 }
 function promotionalCredits.list(params: Options?): any
-	return request("promotionalCredits.list", "GET", "/promotional_credits", params, true)
+	return request("promotionalCredits.list", "GET", "/promotional_credits", params, "list")
 end
 
 promotionalCredits.help.functions.retrieve = {
@@ -808,6 +863,405 @@ promotionalCredits.help.functions.retrieve = {
 }
 function promotionalCredits.retrieve(creditId: string): any
 	return request("promotionalCredits.retrieve", "GET", "/promotional_credits/" .. id(creditId, "id"))
+end
+
+if WRITE then
+	local TEXT_VALUE = {type = "string", minLength = 1}
+	local TIMESTAMP = {type = "integer", description = "Unix time in seconds."}
+	local AMOUNT_VALUE = {type = "integer", minimum = 1, description = "In the currency's minor unit."}
+	local AUTO_COLLECTION = {type = "string", enum = {"on", "off"}}
+	local META_DATA = {type = "object", description = "Key-value pairs, sent as JSON."}
+	local CREDIT_NOTE_REASON = {type = "object", properties = {
+		reason_code = {type = "string", enum = {"product_unsatisfactory", "service_unsatisfactory", "order_change", "order_cancellation", "waiver", "other"}},
+		create_reason_code = {type = "string", description = "A reason code from the site's settings, instead of reason_code."},
+	}, additionalProperties = false}
+
+	customers.help.functions.create = {
+		description = "Create a customer: {customer}. id is generated unless given. Card, bank and payment token details are refused: customers add their payment methods in Chargebee's own pages.",
+		inputSchema = writeParams({
+			id = {type = "string", minLength = 1, maxLength = 50}, first_name = TEXT_VALUE, last_name = TEXT_VALUE, email = TEXT_VALUE,
+			company = TEXT_VALUE, phone = TEXT_VALUE, preferred_currency_code = TEXT_VALUE, locale = TEXT_VALUE,
+			auto_collection = AUTO_COLLECTION, net_term_days = {type = "integer", minimum = 0}, vat_number = TEXT_VALUE,
+			taxability = {type = "string", enum = {"taxable", "exempt", "zero_rated"}}, billing_address = ADDRESS,
+			invoice_notes = TEXT_VALUE, meta_data = META_DATA,
+		}, {first_name = "Ann", last_name = "Lee", email = "ann@example.com", company = "Acme", billing_address = {country = "US", zip = "94105"}}),
+		annotations = CHANGE,
+		outputSchema = returns("customer"),
+	}
+	function customers.create(params: Options?): any
+		return request("customers.create", "POST", "/customers", params, "write")
+	end
+
+	customers.help.functions.update = {
+		description = "Update a customer's details: {customer}. Only the given fields change. Use updateBillingInfo for the billing address and VAT number.",
+		args = {"id", "params"},
+		inputSchema = byId("Customer", "16BjgETyVrQbiGhA", writeParams({
+			first_name = TEXT_VALUE, last_name = TEXT_VALUE, email = TEXT_VALUE, company = TEXT_VALUE, phone = TEXT_VALUE,
+			locale = TEXT_VALUE, auto_collection = AUTO_COLLECTION, net_term_days = {type = "integer", minimum = 0},
+			taxability = {type = "string", enum = {"taxable", "exempt", "zero_rated"}}, invoice_notes = TEXT_VALUE, meta_data = META_DATA,
+		}, {email = "billing@acme.example", idempotencyKey = "6f1c2a0e-7b0d-4a35-9d7e-3c1f2b8a9e10"})),
+		annotations = CHANGE,
+		outputSchema = returns("customer"),
+	}
+	function customers.update(customerId: string, params: Options?): any
+		local segment = id(customerId, "id")
+		-- POST /customers/{id} is also the shape of /customers/move and /customers/merge.
+		assert(string.lower(segment) ~= "move" and string.lower(segment) ~= "merge", "id must be a customer ID, not move or merge")
+		return request("customers.update", "POST", "/customers/" .. segment, params, "write")
+	end
+
+	customers.help.functions.updateBillingInfo = {
+		description = "Update a customer's billing address and tax details: {customer}.",
+		args = {"id", "params"},
+		inputSchema = byId("Customer", "16BjgETyVrQbiGhA", writeParams({
+			billing_address = ADDRESS, vat_number = TEXT_VALUE, business_customer_without_vat_number = {type = "boolean"},
+		}, {billing_address = {line1 = "1 Market St", city = "San Francisco", state_code = "CA", zip = "94105", country = "US"}})),
+		annotations = CHANGE,
+		outputSchema = returns("customer"),
+	}
+	function customers.updateBillingInfo(customerId: string, params: Options?): any
+		return request("customers.updateBillingInfo", "POST", "/customers/" .. id(customerId, "id") .. "/update_billing_info", params, "write")
+	end
+
+	customers.help.functions.delete = {
+		description = "Permanently delete a customer, with their subscriptions, after a few minutes: {customer}. This can't be undone; to stop billing and keep the records, cancel or pause the subscriptions instead. delete_payment_method true also removes their payment methods from the gateway.",
+		args = {"id", "params"},
+		inputSchema = byId("Customer", "16BjgETyVrQbiGhA", writeParams({delete_payment_method = {type = "boolean"}}, {delete_payment_method = false})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("customer"),
+	}
+	function customers.delete(customerId: string, params: Options?): any
+		return request("customers.delete", "POST", "/customers/" .. id(customerId, "id") .. "/delete", params, "write")
+	end
+
+	subscriptions.help.functions.createWithItems = {
+		description = "Create a subscription for a customer: {subscription, customer, card?, invoice?, unbilled_charges?}. It starts at once unless start_date or trial_end says otherwise, and with auto_collection on Chargebee charges the customer's payment method immediately. Preview it with estimates.createSubItemEstimate first.",
+		args = {"id", "params"},
+		inputSchema = byId("Customer", "16BjgETyVrQbiGhA", writeParams({
+			subscription_items = SUBSCRIPTION_ITEMS, coupon_ids = COUPON_IDS, start_date = TIMESTAMP, trial_end = TIMESTAMP,
+			billing_cycles = {type = "integer", minimum = 1}, auto_collection = AUTO_COLLECTION, payment_source_id = TEXT_VALUE,
+			po_number = TEXT_VALUE, invoice_immediately = {type = "boolean"}, shipping_address = ADDRESS, meta_data = META_DATA,
+		}, {subscription_items = {{item_price_id = "silver-plan-USD-monthly", quantity = 3}}, idempotencyKey = "0b3d8c6e-1f4a-4e2b-8c5d-7a9e1b2c3d4f"},
+			{"subscription_items"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.createWithItems(customerId: string, params: Options): any
+		return request("subscriptions.createWithItems", "POST", "/customers/" .. id(customerId, "id") .. "/subscription_for_items", params, "catalogWrite")
+	end
+
+	subscriptions.help.functions.updateForItems = {
+		description = "Change a subscription's items, quantities, coupons or terms: {subscription, customer, card?, invoice?, unbilled_charges?, credit_notes?}. subscription_items are added or updated; replace_items_list true replaces them all. change_option end_of_term applies the change at renewal; prorate controls credits and charges for a change mid-term. Preview it with estimates.updateSubscriptionForItems first.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			subscription_items = SUBSCRIPTION_ITEMS, replace_items_list = {type = "boolean"}, coupon_ids = COUPON_IDS,
+			replace_coupon_list = {type = "boolean"}, change_option = {type = "string", enum = {"immediately", "end_of_term", "specific_date"}},
+			changes_scheduled_at = TIMESTAMP, prorate = {type = "boolean"}, invoice_immediately = {type = "boolean"},
+			auto_collection = AUTO_COLLECTION, po_number = TEXT_VALUE, meta_data = META_DATA,
+		}, {subscription_items = {{item_price_id = "gold-plan-USD-monthly", quantity = 3}}, replace_items_list = true, change_option = "end_of_term"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.updateForItems(subscriptionId: string, params: Options?): any
+		return request("subscriptions.updateForItems", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/update_for_items", params, "catalogWrite")
+	end
+
+	subscriptions.help.functions.changeTermEnd = {
+		description = "Move the end of a subscription's current term, which is its next billing date: {subscription, customer, card?, invoice?, unbilled_charges?, credit_notes?}. term_ends_at must be in the future; prorate adds prorated charges or credits.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			term_ends_at = TIMESTAMP, prorate = {type = "boolean"}, invoice_immediately = {type = "boolean"},
+		}, {term_ends_at = 1769904000, prorate = false}, {"term_ends_at"})),
+		annotations = CHANGE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.changeTermEnd(subscriptionId: string, params: Options): any
+		return request("subscriptions.changeTermEnd", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/change_term_end", params, "write")
+	end
+
+	subscriptions.help.functions.pause = {
+		description = "Pause a subscription: {subscription, customer, card?, invoice?, unbilled_charges?, credit_notes?}. pause_option is immediately, end_of_term, specific_date (with pause_date) or billing_cycles (with skip_billing_cycles); resume_date schedules the resumption.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			pause_option = {type = "string", enum = {"immediately", "end_of_term", "specific_date", "billing_cycles"}},
+			pause_date = TIMESTAMP, resume_date = TIMESTAMP, skip_billing_cycles = {type = "integer", minimum = 1},
+			unbilled_charges_handling = {type = "string", enum = {"no_action", "invoice"}},
+			invoice_dunning_handling = {type = "string", enum = {"continue", "stop"}},
+		}, {pause_option = "end_of_term", resume_date = 1772323200})),
+		annotations = CHANGE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.pause(subscriptionId: string, params: Options?): any
+		return request("subscriptions.pause", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/pause", params, "write")
+	end
+
+	subscriptions.help.functions.resume = {
+		description = "Resume a paused subscription: {subscription, customer, card?, invoice?, unbilled_charges?}. resume_option is immediately or specific_date (with resume_date). Resuming immediately can invoice and charge the customer.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			resume_option = {type = "string", enum = {"immediately", "specific_date"}}, resume_date = TIMESTAMP,
+			charges_handling = {type = "string", enum = {"invoice_immediately", "add_to_unbilled_charges"}},
+			unpaid_invoices_handling = {type = "string", enum = {"no_action", "schedule_payment_collection"}},
+		}, {resume_option = "immediately"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.resume(subscriptionId: string, params: Options?): any
+		return request("subscriptions.resume", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/resume", params, "write")
+	end
+
+	subscriptions.help.functions.cancelForItems = {
+		description = "Cancel a subscription: {subscription, customer, card?, invoice?, unbilled_charges?, credit_notes?}. cancel_option is immediately, end_of_term, specific_date (with cancel_at) or end_of_billing_term; subscriptions with a contract term take contract_term_cancel_option instead. credit_option_for_current_term_charges, unbilled_charges_option, account_receivables_handling and refundable_credits_handling decide credits, final invoices, write-offs and refunds. An immediate cancellation can't be undone except by reactivate.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			cancel_option = {type = "string", enum = {"immediately", "end_of_term", "specific_date", "end_of_billing_term"}},
+			cancel_at = TIMESTAMP,
+			contract_term_cancel_option = {type = "string", enum = {"terminate_immediately", "end_of_contract_term", "specific_date", "end_of_subscription_billing_term"}},
+			credit_option_for_current_term_charges = {type = "string", enum = {"none", "prorate", "full", "consumption_based"}},
+			unbilled_charges_option = {type = "string", enum = {"invoice", "delete"}},
+			account_receivables_handling = {type = "string", enum = {"no_action", "schedule_payment_collection", "write_off"}},
+			refundable_credits_handling = {type = "string", enum = {"no_action", "schedule_refund"}},
+			cancel_reason_code = TEXT_VALUE,
+		}, {cancel_option = "end_of_term", cancel_reason_code = "Not satisfied"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.cancelForItems(subscriptionId: string, params: Options?): any
+		return request("subscriptions.cancelForItems", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/cancel_for_items", params, "catalogWrite")
+	end
+
+	subscriptions.help.functions.removeScheduledCancellation = {
+		description = "Keep a subscription that is set to cancel at the end of its term (status non_renewing): {subscription, customer, card?}. billing_cycles limits how many more cycles it runs.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({billing_cycles = {type = "integer", minimum = 0}}, {billing_cycles = 12})),
+		annotations = CHANGE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.removeScheduledCancellation(subscriptionId: string, params: Options?): any
+		return request("subscriptions.removeScheduledCancellation", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/remove_scheduled_cancellation", params, "write")
+	end
+
+	subscriptions.help.functions.removeScheduledPause = {
+		description = "Remove a subscription's scheduled pause: {subscription, customer, card?}.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({}, {idempotencyKey = "9e2f4b1a-3c5d-4e6f-8a7b-1c2d3e4f5a6b"})),
+		annotations = CHANGE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.removeScheduledPause(subscriptionId: string, params: Options?): any
+		return request("subscriptions.removeScheduledPause", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/remove_scheduled_pause", params, "write")
+	end
+
+	subscriptions.help.functions.reactivate = {
+		description = "Reactivate a cancelled subscription: {subscription, customer, card?, invoice?, unbilled_charges?}. A new term starts at once or at reactivate_from, and Chargebee may invoice and charge the customer; trial_end restarts it in trial.",
+		args = {"id", "params"},
+		inputSchema = byId("Subscription", "AzZlGJTgO9I1t3Kk", writeParams({
+			reactivate_from = TIMESTAMP, trial_end = TIMESTAMP, billing_cycles = {type = "integer", minimum = 1}, invoice_immediately = {type = "boolean"},
+		}, {invoice_immediately = true})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("subscription", "customer"),
+	}
+	function subscriptions.reactivate(subscriptionId: string, params: Options?): any
+		return request("subscriptions.reactivate", "POST", "/subscriptions/" .. id(subscriptionId, "id") .. "/reactivate", params, "write")
+	end
+
+	invoices.help.functions.createForChargeItemsAndCharges = {
+		description = "Create a one-off invoice for a customer or subscription: {invoice}. item_prices are prices of charge items; charges are ad hoc amounts with descriptions. With auto_collection on, Chargebee charges the customer's payment method at once; create_pending_invoice true creates it without collecting. Preview it with estimates.createInvoiceForItems first.",
+		inputSchema = writeParams({
+			customer_id = TEXT_VALUE, subscription_id = TEXT_VALUE, currency_code = TEXT_VALUE,
+			item_prices = {type = "array", minItems = 1, items = {type = "object", required = {"item_price_id"}, additionalProperties = true,
+				properties = {item_price_id = TEXT_VALUE, quantity = {type = "integer", minimum = 1}, unit_price = {type = "integer"}, date_from = TIMESTAMP, date_to = TIMESTAMP}}},
+			charges = {type = "array", minItems = 1, items = {type = "object", required = {"amount", "description"}, additionalProperties = true,
+				properties = {amount = AMOUNT_VALUE, description = TEXT_VALUE, date_from = TIMESTAMP, date_to = TIMESTAMP}}},
+			coupon_ids = COUPON_IDS, invoice_note = TEXT_VALUE, po_number = TEXT_VALUE, auto_collection = AUTO_COLLECTION,
+			create_pending_invoice = {type = "boolean"}, payment_source_id = TEXT_VALUE, invoice_date = TIMESTAMP,
+		}, {customer_id = "16BjgETyVrQbiGhA", charges = {{amount = 2500, description = "Onboarding session"}}, auto_collection = "off",
+			idempotencyKey = "4a7c9e1b-2d3f-4b5a-9c8d-6e7f1a2b3c4d"}),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("invoice"),
+	}
+	invoices.help.functions.createForChargeItemsAndCharges.inputSchema.anyOf = {{required = {"customer_id"}}, {required = {"subscription_id"}}}
+	function invoices.createForChargeItemsAndCharges(params: Options): any
+		return request("invoices.createForChargeItemsAndCharges", "POST", "/invoices/create_for_charge_items_and_charges", params, "catalogWrite")
+	end
+
+	invoices.help.functions.recordPayment = {
+		description = "Record a payment received outside Chargebee, such as a check or bank transfer, against an invoice: {invoice, transaction}. transaction.payment_method is cash, check, bank_transfer, other or custom; amount defaults to the amount due.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({
+			transaction = {type = "object", required = {"payment_method"}, additionalProperties = true, properties = {
+				payment_method = {type = "string", enum = {"cash", "check", "bank_transfer", "other", "custom"}}, amount = AMOUNT_VALUE,
+				date = TIMESTAMP, reference_number = TEXT_VALUE,
+			}},
+			comment = TEXT_VALUE,
+		}, {transaction = {payment_method = "bank_transfer", amount = 49999, date = 1767225600, reference_number = "WIRE-2026-118"}}, {"transaction"})),
+		annotations = CHANGE,
+		outputSchema = returns("invoice", "transaction"),
+	}
+	function invoices.recordPayment(invoiceId: string, params: Options): any
+		return request("invoices.recordPayment", "POST", "/invoices/" .. id(invoiceId, "id") .. "/record_payment", params, "write")
+	end
+
+	invoices.help.functions.collectPayment = {
+		description = "Charge the customer's payment method for an invoice now: {invoice, transaction}. This moves money. amount defaults to the amount to collect; payment_source_id picks a payment method other than the primary one.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({
+			amount = AMOUNT_VALUE, payment_source_id = TEXT_VALUE, comment = TEXT_VALUE,
+		}, {amount = 49999, idempotencyKey = "c2e4f6a8-1b3d-4f5a-8c7e-9d1b3f5a7c9e"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("invoice", "transaction"),
+	}
+	function invoices.collectPayment(invoiceId: string, params: Options?): any
+		return request("invoices.collectPayment", "POST", "/invoices/" .. id(invoiceId, "id") .. "/collect_payment", params, "write")
+	end
+
+	invoices.help.functions.refund = {
+		description = "Refund an online payment on an invoice to the customer's payment method: {invoice, transaction, credit_note?}. This moves money and can't be undone. refund_amount defaults to the whole refundable amount; an invoice with several payments is refunded one payment at a time.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({
+			refund_amount = AMOUNT_VALUE, comment = TEXT_VALUE, customer_notes = TEXT_VALUE, credit_note = CREDIT_NOTE_REASON,
+		}, {refund_amount = 1000, credit_note = {reason_code = "service_unsatisfactory"}, idempotencyKey = "d3f5a7c9-2e4b-4a6c-9e8f-1a3c5e7b9d2f"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("invoice", "transaction"),
+	}
+	function invoices.refund(invoiceId: string, params: Options?): any
+		return request("invoices.refund", "POST", "/invoices/" .. id(invoiceId, "id") .. "/refund", params, "write")
+	end
+
+	invoices.help.functions.recordRefund = {
+		description = "Record a refund made outside Chargebee, such as by check or bank transfer, for a paid invoice: {invoice, transaction?, credit_note?}. transaction needs payment_method and date; amount defaults to the refundable amount.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({
+			transaction = {type = "object", required = {"payment_method", "date"}, additionalProperties = true, properties = {
+				payment_method = {type = "string", enum = {"cash", "check", "chargeback", "bank_transfer", "other", "custom"}}, amount = AMOUNT_VALUE,
+				date = TIMESTAMP, reference_number = TEXT_VALUE,
+			}},
+			comment = TEXT_VALUE, customer_notes = TEXT_VALUE, credit_note = CREDIT_NOTE_REASON,
+		}, {transaction = {payment_method = "bank_transfer", amount = 1000, date = 1767225600}, credit_note = {reason_code = "waiver"}}, {"transaction"})),
+		annotations = CHANGE,
+		outputSchema = returns("invoice"),
+	}
+	function invoices.recordRefund(invoiceId: string, params: Options): any
+		return request("invoices.recordRefund", "POST", "/invoices/" .. id(invoiceId, "id") .. "/record_refund", params, "write")
+	end
+
+	invoices.help.functions.voidInvoice = {
+		description = "Void an invoice created in error: {invoice, credit_note?}. It stays on record as voided and can't be reopened. Payments and credits applied to it must be removed first.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({comment = TEXT_VALUE, void_reason_code = TEXT_VALUE}, {comment = "Created with the wrong quantity"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("invoice"),
+	}
+	function invoices.voidInvoice(invoiceId: string, params: Options?): any
+		return request("invoices.voidInvoice", "POST", "/invoices/" .. id(invoiceId, "id") .. "/void", params, "write")
+	end
+
+	invoices.help.functions.applyCredits = {
+		description = "Apply a customer's refundable credit notes to an unpaid invoice: {invoice}. Without credit_notes, Chargebee applies the available ones automatically.",
+		args = {"id", "params"},
+		inputSchema = byId("Invoice", "1043", writeParams({
+			credit_notes = {type = "array", minItems = 1, items = {type = "object", required = {"id"}, additionalProperties = false,
+				properties = {id = TEXT_VALUE, amount = AMOUNT_VALUE}}},
+			comment = TEXT_VALUE,
+		}, {credit_notes = {{id = "CN-12", amount = 1000}}})),
+		annotations = CHANGE,
+		outputSchema = returns("invoice"),
+	}
+	function invoices.applyCredits(invoiceId: string, params: Options?): any
+		return request("invoices.applyCredits", "POST", "/invoices/" .. id(invoiceId, "id") .. "/apply_credits", params, "write")
+	end
+
+	creditNotes.help.functions.create = {
+		description = "Create a credit note: {credit_note, invoice?}. type adjustment reduces what reference_invoice_id still owes; refundable credits a paid invoice and can then be refunded or applied to other invoices. Give total, or line_items with reference_line_item_id, and reason_code or create_reason_code.",
+		inputSchema = writeParams({
+			type = {type = "string", enum = {"adjustment", "refundable", "store"}}, reference_invoice_id = TEXT_VALUE, customer_id = TEXT_VALUE,
+			total = AMOUNT_VALUE, line_items = {type = "array", minItems = 1, items = {type = "object", additionalProperties = true, properties = {
+				reference_line_item_id = TEXT_VALUE, amount = AMOUNT_VALUE, quantity = {type = "integer", minimum = 1}, description = TEXT_VALUE,
+			}}},
+			reason_code = CREDIT_NOTE_REASON.properties.reason_code, create_reason_code = TEXT_VALUE, date = TIMESTAMP,
+			customer_notes = TEXT_VALUE, comment = TEXT_VALUE, currency_code = TEXT_VALUE,
+		}, {type = "refundable", reference_invoice_id = "1043", total = 1000, reason_code = "service_unsatisfactory", idempotencyKey = "e4a6c8e1-3f5b-4b7d-8f9a-2b4d6f8a1c3e"},
+			{"type"}),
+		annotations = CHANGE,
+		outputSchema = returns("credit_note"),
+	}
+	function creditNotes.create(params: Options): any
+		return request("creditNotes.create", "POST", "/credit_notes", params, "write")
+	end
+
+	creditNotes.help.functions.voidCreditNote = {
+		description = "Void a credit note created in error: {credit_note}. It stays on record as voided and can't be reopened. A refundable credit note's allocations and offline refunds must be removed first.",
+		args = {"id", "params"},
+		inputSchema = byId("Credit note", "CN-12", writeParams({comment = TEXT_VALUE}, {comment = "Issued for the wrong invoice"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("credit_note"),
+	}
+	function creditNotes.voidCreditNote(creditNoteId: string, params: Options?): any
+		return request("creditNotes.voidCreditNote", "POST", "/credit_notes/" .. id(creditNoteId, "id") .. "/void", params, "write")
+	end
+
+	creditNotes.help.functions.refund = {
+		description = "Refund a refundable credit note to the customer's payment method, for online payments only: {credit_note, transaction}. This moves money and can't be undone. refund_amount defaults to the credit note's refundable amount.",
+		args = {"id", "params"},
+		inputSchema = byId("Credit note", "CN-12", writeParams({
+			refund_amount = AMOUNT_VALUE, customer_notes = TEXT_VALUE, refund_reason_code = TEXT_VALUE,
+		}, {refund_amount = 1000, idempotencyKey = "f5b7d9f2-4a6c-4c8e-9a1b-3c5e7a9b2d4f"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("credit_note", "transaction"),
+	}
+	function creditNotes.refund(creditNoteId: string, params: Options?): any
+		return request("creditNotes.refund", "POST", "/credit_notes/" .. id(creditNoteId, "id") .. "/refund", params, "write")
+	end
+
+	comments.help.functions.create = {
+		description = "Add an internal comment to a record: {comment}. Comments are visible to the site's team, not to customers.",
+		inputSchema = writeParams({
+			entity_type = comments.help.functions.list.inputSchema.properties.entity_type, entity_id = TEXT_VALUE, notes = TEXT_VALUE,
+		}, {entity_type = "customer", entity_id = "16BjgETyVrQbiGhA", notes = "Asked to move to annual billing in March."}, {"entity_type", "entity_id", "notes"}),
+		annotations = CHANGE,
+		outputSchema = returns("comment"),
+	}
+	function comments.create(params: Options): any
+		return request("comments.create", "POST", "/comments", params, "write")
+	end
+
+	comments.help.functions.delete = {
+		description = "Delete a comment: {comment}.",
+		args = {"id", "params"},
+		inputSchema = byId("Comment", "cmt_16BPgETyVrQbiGhA", writeParams({}, {idempotencyKey = "a6c8e1a3-5b7d-4d9f-8b2c-4d6f8b1c3e5a"})),
+		annotations = DESTRUCTIVE,
+		outputSchema = returns("comment"),
+	}
+	function comments.delete(commentId: string, params: Options?): any
+		return request("comments.delete", "POST", "/comments/" .. id(commentId, "id") .. "/delete", params, "write")
+	end
+
+	local PROMOTIONAL_CREDIT = {
+		customer_id = TEXT_VALUE, amount = AMOUNT_VALUE, currency_code = TEXT_VALUE, description = TEXT_VALUE,
+		credit_type = {type = "string", enum = {"loyalty_credits", "referral_rewards", "general"}}, reference = TEXT_VALUE,
+	}
+
+	promotionalCredits.help.functions.add = {
+		description = "Give a customer promotional credits, which Chargebee applies to their next invoices: {customer, promotional_credit}.",
+		inputSchema = writeParams(table.clone(PROMOTIONAL_CREDIT),
+			{customer_id = "16BjgETyVrQbiGhA", amount = 2000, description = "Referral reward", credit_type = "referral_rewards"}, {"customer_id", "amount", "description"}),
+		annotations = CHANGE,
+		outputSchema = returns("customer", "promotional_credit"),
+	}
+	function promotionalCredits.add(params: Options): any
+		return request("promotionalCredits.add", "POST", "/promotional_credits/add", params, "write")
+	end
+
+	promotionalCredits.help.functions.deduct = {
+		description = "Take promotional credits back from a customer: {customer, promotional_credit}. Without amount, Chargebee deducts the whole balance.",
+		inputSchema = writeParams(table.clone(PROMOTIONAL_CREDIT),
+			{customer_id = "16BjgETyVrQbiGhA", amount = 500, description = "Correction of a duplicate reward"}, {"customer_id", "description"}),
+		annotations = CHANGE,
+		outputSchema = returns("customer", "promotional_credit"),
+	}
+	function promotionalCredits.deduct(params: Options): any
+		return request("promotionalCredits.deduct", "POST", "/promotional_credits/deduct", params, "write")
+	end
 end
 
 return {
