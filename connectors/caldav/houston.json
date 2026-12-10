@@ -9,7 +9,7 @@
   "files": [
     "connector.luau"
   ],
-  "icon": "icon.svg",
+  "icon": "icon.png",
   "access": [
     {
       "name": "events",
