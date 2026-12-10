@@ -184,9 +184,10 @@ connector unchanged. Nothing else is retried.
 The shared `assets` package validates icons in both the bundle checker and Houston.
 Use the provider's own mark for branded services. Provider-neutral official
 connectors such as Email (IMAP/SMTP) and Calendar (CalDAV) use Houston's clean hand-drawn
-artwork: expressive thin-to-thick ink contours, warm cream surfaces, blue accents
-and selective fine hatching. Keep the main silhouette readable at 32–48 pixels
-without uniformly heavy outlines, and preserve background transparency.
+artwork: crisp ink contours with restrained pressure variation, warm ivory
+surfaces and blue accents. Use finer structural lines to describe folds and
+layers; avoid decorative scratches and exaggerated black wedges. Review line
+hierarchy and contrast together at 32–48 pixels, and preserve background transparency.
 Crop to the visible artwork bounds with no empty border rows or columns;
 the consuming UI owns spacing. See [generic connector artwork](docs/generic-connector-icons.md)
 for the reference and generation prompts. PNG icons must be 1024×1024 pixels.
