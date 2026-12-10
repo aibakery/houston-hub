@@ -596,6 +596,10 @@ Publisher-owned clients use `publisher.client_id` and `publisher.client_secret`:
 the publisher registers one application whose redirect URI serves every connection
 of the publication, and connection admins only authorize their account. OAuth
 scopes are ordered groups of `{values: [...]}` with optional `if` predicates.
+The connection form shows requested permissions by default. Set `hide_scopes: true`
+on an OAuth method to hide that section. This is presentation only: Houston still
+requests those scopes and validates the granted permissions. Omit the option or
+set it to `false` to show the section, regardless of scope names.
 OAuth exchanges and refreshes default to form-encoded bodies. Providers can select `token_encoding: "json"` and supply literal `token_headers`
 when their token endpoint requires them (see the
 [Notion manifest](connectors/notion/houston.json)). These headers cannot replace authentication or

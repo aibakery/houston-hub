@@ -84,6 +84,7 @@
               "client_auth": false,
               "client_id": false,
               "client_secret": false,
+              "hide_scopes": false,
               "pkce": false,
               "refresh_params": false,
               "refresh_response": false,
@@ -149,6 +150,7 @@
               "client_id": false,
               "client_secret": false,
               "config": false,
+              "hide_scopes": false,
               "pkce": false,
               "refresh_params": false,
               "refresh_response": false,
@@ -275,6 +277,10 @@
         },
         "description": {
           "type": "string"
+        },
+        "hide_scopes": {
+          "description": "Hide the requested-permissions section in the connection form. Defaults to false. Presentation only: requested scopes and grant validation are unchanged.",
+          "type": "boolean"
         },
         "if": {
           "pattern": "^\\s*\\{\\{.+\\}\\}\\s*$",

@@ -166,6 +166,7 @@ type AuthMethod struct {
 	TokenHeaders    map[string]string `json:"token_headers,omitempty"`
 	PKCE            string            `json:"pkce,omitempty"`
 	Scopes          []ScopeGroup      `json:"scopes,omitempty"`
+	HideScopes      bool              `json:"hide_scopes,omitempty"`
 	ScopeParameter  string            `json:"scope_parameter,omitempty"`
 	ScopeSeparator  string            `json:"scope_separator,omitempty"`
 	AuthorizeParams map[string]string `json:"authorize_params,omitempty"`
