@@ -143,6 +143,7 @@ func Schema() ([]byte, error) {
 	props("TokenResponse")["scopes_unreported"].(map[string]any)["description"] = "token_response only: the provider reports granted scopes unreliably, so Houston keeps the requested scopes on the exchange and the previous ones on refresh. Requires checks that prove the grant; forbids scopes."
 
 	props("AuthMethod")["config"].(map[string]any)["minProperties"] = 1
+	props("AuthMethod")["hide_scopes"].(map[string]any)["description"] = "Hide the requested-permissions section in the connection form. Defaults to false. Presentation only: requested scopes and grant validation are unchanged."
 	// Conditional requirements mirror discriminated unions without adding aliases.
 	condition := func(key string, value any) map[string]any {
 		return map[string]any{"properties": map[string]any{key: map[string]any{"const": value}}, "required": []string{key}}
@@ -175,12 +176,12 @@ func Schema() ([]byte, error) {
 
 	props("AuthMethod")["refresh_response"] = map[string]any{"allOf": []any{props("AuthMethod")["refresh_response"], forbid("facts", "label")}}
 
-	manualKeys := []string{"brand", "authorize_url", "token_url", "client_id", "client_secret", "client_auth", "token_encoding", "token_headers", "pkce", "scopes", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "account", "shared", "api_key", "auth_config_id", "app"}
+	manualKeys := []string{"brand", "authorize_url", "token_url", "client_id", "client_secret", "client_auth", "token_encoding", "token_headers", "pkce", "scopes", "hide_scopes", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "account", "shared", "api_key", "auth_config_id", "app"}
 	manual := forbid(manualKeys...)
 	manual["required"] = []string{"config"}
 	oauth := forbid("config", "api_key", "auth_config_id", "app", "setup_url", "setup_params")
 	oauth["required"] = []string{"authorize_url", "token_url", "client_id"}
-	composio := forbid("setup_url", "setup_params", "scopes", "client_id", "client_secret", "config", "authorize_url", "token_url", "client_auth", "token_encoding", "token_headers", "pkce", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "shared")
+	composio := forbid("setup_url", "setup_params", "scopes", "hide_scopes", "client_id", "client_secret", "config", "authorize_url", "token_url", "client_auth", "token_encoding", "token_headers", "pkce", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "shared")
 	composio["required"] = []string{"api_key", "auth_config_id", "app"}
 	def("AuthMethod")["allOf"] = []any{
 		map[string]any{"if": condition("type", "manual"), "then": manual},

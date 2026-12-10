@@ -23,6 +23,7 @@
       "client_auth": "none",
       "pkce": "S256",
       "scopes": [{"values": ["mcp"]}],
+      "hide_scopes": true,
       "authorize_params": {"resource": "https://mcp-beta.amo.co/mcp"},
       "token_params": {"resource": "https://mcp-beta.amo.co/mcp"},
       "refresh_params": {"resource": "https://mcp-beta.amo.co/mcp"}
