@@ -61,6 +61,24 @@ return {
 		upstream(200, "<html>Maintenance</html>", {}, events, {"unexpected response", '"retryable":false'})
 		upstream(200, "[]", {}, insight, {"unexpected response"})
 		upstream(200, '{"next":null,"results":null}', {}, events, {"unexpected response"})
+		for _, body in {
+			'{"results":{}}', '{"results":{"record":{"id":"e1"}}}',
+			'{"results":[null]}', '{"results":["e1"]}', '{"results":[{}]}',
+			'{"results":[],"next":17}',
+		} do
+			upstream(200, body, {}, events, {"unexpected response", '"retryable":false'})
+		end
+		upstream(200, '{"results":[{"id":"e1"},{"id":"e2"}]}', {},
+			function() posthog.listEvents(12345, {limit = 1}) end, {"unexpected response"})
+		upstream(200, '{}', {}, insight, {"unexpected response"})
+		for _, body in {
+			'{"results":{},"columns":[]}', '{"results":{"n":1},"columns":["n"]}',
+			'{"results":[1],"columns":["n"]}', '{"results":[[1]],"columns":{}}',
+			'{"results":[[1]],"columns":[null]}', '{"results":[[1,2]],"columns":["n"]}',
+			'{"results":[],"columns":[],"hasMore":"false"}',
+		} do
+			upstream(200, body, {}, query, {"unexpected response", '"retryable":false'})
+		end
 		upstream(200, '{"query_status":{"id":"q1","complete":false}}', {}, query, {"still running the query", '"retryable":true'})
 		upstream(200, '{"columns":[]}', {}, query, {"unexpected response", '"retryable":false'})
 		upstream(200, '{"results":[' .. string.rep('"x",', 4 * 1024 * 1024 // 4) .. '"x"]}', {}, query, {"more than 4 MiB", "lower LIMIT", '"retryable":false'})

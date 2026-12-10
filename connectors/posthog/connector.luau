@@ -33,7 +33,7 @@ local lists: {[string]: List} = {
 	listEvents = {path = "/api/projects/{project}/events/",
 		query = {event = "text", after = "text", before = "text", distinct_id = "text", person_id = "text", properties = "filters", include_person = BOOLEAN},
 		fields = {"id", "distinct_id", "event", "timestamp", "properties", "person"},
-		about = "Events, newest first: `{id, distinct_id, event, timestamp, properties, person?}`. Without after, only the last 24 hours. after and before take ISO 8601 times; event is an event name such as `$pageview`; person_id is a person uuid; include_person = true adds `person = {distinct_ids, properties, is_identified}`. Needs query:read. Prefer query for counts and aggregates."},
+		about = "Events, newest first: `{id, distinct_id, event, timestamp, properties, person?}`. PostHog has deprecated this endpoint; use query for new ad-hoc event analysis. Without after, only the last 24 hours. after and before take ISO 8601 times; event is an event name such as `$pageview`; person_id is a person uuid; include_person = true adds `person = {distinct_ids, properties, is_identified}`. Needs query:read."},
 	listPersons = {path = "/api/projects/{project}/persons/", query = {search = "text", distinct_id = "text", email = "text", properties = "filters"},
 		fields = {"id", "uuid", "name", "distinct_ids", "properties", "created_at", "last_seen_at"},
 		about = "Persons, newest first: `{id, uuid, name, distinct_ids, properties, created_at, last_seen_at}`. search matches email, name, person id or distinct id; email and distinct_id match exactly. Needs person:read."},
@@ -168,6 +168,18 @@ local function object(operation: string, raw: string): any
 	return value
 end
 
+-- JSON arrays have dense numeric keys; only empty tables need encoding to distinguish [] from {}.
+local function array(value: any): boolean
+	if type(value) ~= "table" then return false end
+	local length = #value
+	local count = 0
+	for key in value do
+		if type(key) ~= "number" or key % 1 ~= 0 or key < 1 or key > length then return false end
+		count += 1
+	end
+	return count == length and (count > 0 or json.encode(value) == "[]")
+end
+
 local function pick(value: any, fields: {string}): any
 	if type(value) ~= "table" then return value end
 	local kept: Options = {}
@@ -215,7 +227,15 @@ local function page(name: string, path: string, query: {string}, size: number, t
 	local raw = fetch(name, {method = "GET", url = API .. path .. "?" .. table.concat(parts, "&"), headers = {Accept = {"application/json"}}},
 		times, budget, "pass a lower limit")
 	local value = object(name, raw)
-	if type(value.results) ~= "table" then fail(name, 200, false, "PostHog returned an unexpected response") end
+	if not array(value.results) or #value.results > size
+		or (value.next ~= nil and value.next ~= NULL and type(value.next) ~= "string") then
+		fail(name, 200, false, "PostHog returned an unexpected response")
+	end
+	for _, item in value.results do
+		if type(item) ~= "table" or (type(item.id) ~= "string" and not numeric(item.id)) then
+			fail(name, 200, false, "PostHog returned an unexpected response")
+		end
+	end
 	return value, #raw
 end
 
@@ -281,8 +301,10 @@ local function getInsight(project: any, id: any, input: any): any
 	if args.refresh ~= nil then query = "?refresh=" .. choice(args.refresh, "refresh", REFRESH) end
 	args.refresh = nil
 	noneLeft(args, "getInsight")
-	return row(object("getInsight", fetch("getInsight", {method = "GET", url = API .. "/api/projects/" .. projectId(project) .. "/insights/" .. insight .. "/" .. query,
-		headers = {Accept = {"application/json"}}}, QUERY_TIME, MAX_BYTES, "the insight's results are too large; run a narrower query instead")), INSIGHT_FIELDS)
+	local value = object("getInsight", fetch("getInsight", {method = "GET", url = API .. "/api/projects/" .. projectId(project) .. "/insights/" .. insight .. "/" .. query,
+		headers = {Accept = {"application/json"}}}, QUERY_TIME, MAX_BYTES, "the insight's results are too large; run a narrower query instead"))
+	if not numeric(value.id) then fail("getInsight", 200, false, "PostHog returned an unexpected response") end
+	return row(value, INSIGHT_FIELDS)
 end
 
 local function runQuery(project: any, hogql: any, input: any): any
@@ -303,9 +325,19 @@ local function runQuery(project: any, hogql: any, input: any): any
 		headers = {Accept = {"application/json"}, ["Content-Type"] = {"application/json"}}, body = body},
 		QUERY_TIME, MAX_BYTES, "add a lower LIMIT or select fewer columns"))
 	local rows = value.results
-	if type(rows) ~= "table" then
+	if rows == nil or rows == NULL then
 		if type(value.query_status) == "table" then fail("query", 200, true, "PostHog is still running the query; retry") end
 		fail("query", 200, false, "PostHog returned an unexpected response")
+	end
+	if not array(rows) or not array(value.columns)
+		or (value.hasMore ~= nil and value.hasMore ~= NULL and type(value.hasMore) ~= "boolean") then
+		fail("query", 200, false, "PostHog returned an unexpected response")
+	end
+	for _, column in value.columns do
+		if type(column) ~= "string" then fail("query", 200, false, "PostHog returned an unexpected response") end
+	end
+	for _, result in rows do
+		if not array(result) or #result ~= #value.columns then fail("query", 200, false, "PostHog returned an unexpected response") end
 	end
 	local truncated = #rows > MAX_ROWS
 	if truncated then

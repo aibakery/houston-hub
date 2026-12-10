@@ -28,35 +28,71 @@
     }
   ],
   "config": {
+    "name_help": {
+      "type": "markdown",
+      "content": "Choose a name you will recognize, such as “Product analytics”.",
+      "order": 0
+    },
+    "read_help": {
+      "type": "markdown",
+      "if": "{{ allows access.data \"read\" }}",
+      "content": "Your AI can explore tables and analyze data. For Read access, use a dedicated database user with only **SELECT** grants on the data you want to share.",
+      "order": 1
+    },
+    "write_help": {
+      "type": "markdown",
+      "if": "{{ allows access.data \"write\" }}",
+      "content": "Your AI can also change or delete data and tables. Ask your administrator for only the [grants](https://clickhouse.com/docs/sql-reference/statements/grant) you need, such as **INSERT** on a specific table. Choosing Write does not add database permissions.",
+      "order": 1
+    },
     "host": {
       "label": "Host",
       "order": 2,
+      "placeholder": "your-service.clickhouse.cloud",
       "required": true,
       "type": "string"
+    },
+    "host_help": {
+      "type": "markdown",
+      "content": "In [ClickHouse Cloud](https://console.clickhouse.cloud), open your service’s **Connect** panel and choose **HTTPS**. Copy just the host, without `https://`, a port or a path. For a self-managed server, ask your administrator for its HTTPS host.",
+      "order": 3
     },
     "port": {
       "default": 8443,
       "label": "HTTPS port",
       "maximum": 65535,
       "minimum": 1,
-      "order": 3,
+      "description": "Use the HTTPS port shown in your connection details, usually 8443. The native protocol port is not supported.",
+      "order": 4,
       "type": "integer"
     },
     "database": {
       "default": "default",
       "label": "Database",
-      "order": 4,
+      "order": 5,
       "type": "string"
+    },
+    "database_help": {
+      "type": "markdown",
+      "content": "Choose the database your AI should start with. Database grants determine what it can access, including other databases.",
+      "order": 6
     },
     "username": {
       "label": "Username",
-      "order": 5,
+      "placeholder": "houston",
+      "order": 7,
       "required": true,
       "type": "string"
     },
+    "username_help": {
+      "type": "markdown",
+      "content": "Use a dedicated [database user](https://clickhouse.com/docs/sql-reference/statements/create/user).\n\n## Advanced: Create a user\n\nAsk your database administrator to run this example with your database name and a strong password:\n\n```sql\nCREATE USER houston IDENTIFIED BY 'replace-with-a-strong-password';\nGRANT SELECT ON analytics.* TO houston;\n```\n\nReplace `analytics` with the database you want to share. This grants read access to its tables.",
+      "order": 8
+    },
     "password": {
       "label": "Password",
-      "order": 6,
+      "description": "Enter this database user’s password, not your ClickHouse Cloud account password.",
+      "order": 9,
       "required": true,
       "type": "secret"
     }
