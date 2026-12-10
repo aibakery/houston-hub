@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "name": "Colissimo",
+  "description": "Create shipments and printable labels, manage returns and track Colissimo parcels.",
+  "files": ["connector.luau"],
+  "icon": "icon.svg",
+  "connection_label": [{"value": "Colissimo business account"}],
+  "access": [{"name": "shipments", "label": "Shipping", "levels": [{"value": "read", "label": "Read"}, {"value": "write", "label": "Create shipments and collections"}], "default": "read"}],
+  "auth": {"api_key": {"type": "manual", "label": "Colissimo Box API key", "config": {"token": {"type": "secret", "label": "API key", "required": true, "description": "Generate a Web Services connection key in your Colissimo Box profile. Your contract must enable shipping, pickup points and Tracking Timeline; tracking may require Houston's outgoing IP addresses to be authorized by Colissimo."}}}},
+  "proxy": [
+    {"match": {"protocol": "http", "host": ["ws.colissimo.fr"], "method": ["POST"], "path": ["/sls-ws/SlsServiceWSRest/3.1/checkGenerateLabel", "/sls-ws/SlsServiceWSRest/3.1/getLabel", "/sls-ws/SlsServiceWSRest/3.1/getProductInter", "/sls-ws/SlsServiceWSRest/3.1/getListMailBoxPickingDates"]}, "action": {"headers": {"remove": ["Authorization", "login", "password"], "set": {"apiKey": "{{auth.api_key.token}}"}}}},
+    {"if": "{{ allows access.shipments \"write\" }}", "match": {"protocol": "http", "host": ["ws.colissimo.fr"], "method": ["POST"], "path": ["/sls-ws/SlsServiceWSRest/3.1/generateLabel", "/sls-ws/SlsServiceWSRest/3.1/generateToken", "/sls-ws/SlsServiceWSRest/3.1/generateCN23", "/sls-ws/SlsServiceWSRest/3.1/generateBordereauByParcelsNumbers", "/sls-ws/SlsServiceWSRest/3.1/planPickup"]}, "action": {"headers": {"remove": ["Authorization", "login", "password"], "set": {"apiKey": "{{auth.api_key.token}}"}}}},
+    {"match": {"protocol": "http", "host": ["ws.colissimo.fr"], "method": ["POST"], "path": ["/pointretrait-ws-cxf/rest/v2/pointretrait/findRDVPointRetraitAcheminement", "/pointretrait-ws-cxf/rest/v2/pointretrait/findPointRetraitAcheminementByLongitudeLatitude", "/pointretrait-ws-cxf/rest/v2/pointretrait/findPointRetraitAcheminementByID"]}, "action": {"headers": {"remove": ["Authorization", "apiKey", "login", "password"]}, "body": {"json": {"set": [{"path": "/apikey", "value": "{{auth.api_key.token}}"}]}}}},
+    {"match": {"protocol": "http", "host": ["ws.colissimo.fr"], "method": ["POST"], "path": ["/tracking-timeline-ws/rest/tracking/timelineCompany"]}, "action": {"headers": {"remove": ["Authorization", "apiKey", "login", "password"]}, "body": {"json": {"set": [{"path": "/apiKey", "value": "{{auth.api_key.token}}"}]}}}}
+  ]
+}

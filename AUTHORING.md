@@ -810,6 +810,58 @@ Echoed credentials are redacted from response headers and decoded bodies.
 an `Authorization` set. `action: {}` intentionally passes a matching request
 through. Signed-upload rules can explicitly remove `Authorization`.
 
+#### Structured request-body credentials
+
+`action.body` declares exactly one of `json` or `xml`. Only the trusted Go
+transport prepares it, after the original request has selected its route.
+Connector code sends empty string placeholders; neither the runtime nor an agent
+receives the resolved body or signing key. Templates use the same references as
+header values, and publisher-owned credentials require publisher-controlled
+recipients. Native database and IMAP rules cannot declare this action.
+
+For JSON, `json.set` is an array of `{ "path": "/apiKey", "value":
+"{{auth.api_key.token}}" }`. Paths are JSON Pointers through objects; each target
+must already be a string. The proxy replaces that string, rejects duplicate object
+keys and ambiguous/missing targets, preserves number precision, and serializes the
+result. It never searches or substitutes arbitrary placeholder text.
+
+Set entries default to private. For a public account identifier needed in returned
+label URLs, `public: true` prevents that identifier from being treated as a secret.
+This flag is rejected if its value references a secret field or any auth input,
+including through fallback expressions. Use a public root config field instead.
+Passwords, API keys and signing keys must never use this flag.
+
+For XML, `xml.set` is an array of `{ "path": [{ "namespace": "urn:carrier",
+"name": "Request" }, { "namespace": "urn:carrier", "name": "Password" }],
+"value": "{{auth.carrier.password}}" }`. Paths begin at the document root and
+compare namespace URI plus local name, independently of prefix spelling. Each
+must select exactly one existing text-only element. Empty paired and self-closing
+elements are accepted. The proxy replaces its content with escaped text; unrelated
+bytes and namespace prefixes remain intact. Duplicate targets, malformed XML,
+undeclared namespace prefixes, DTDs, external entities and processing instructions
+other than the initial XML declaration are rejected. A SOAP envelope must have
+exactly one Body containing exactly one operation.
+
+`xml.signatures` optionally contains one `{ "path": [...], "algorithm":
+"md5_upper", "fields": [[...], [...]], "secret": "{{auth.carrier.api1_key}}" }`.
+Each source and target is an exact XML path. The proxy concatenates source text
+in the declared order **after** applying `set`, appends the private key, hashes
+UTF-8 bytes with MD5 and writes uppercase hexadecimal to the target. Only this
+legacy provider algorithm is supported; it is not a general signing API or a
+security-strength claim. Keys require secret-field references. Use separate
+rules for each operation's exact paths and signing order.
+
+Body recipes accept buffered UTF-8 `application/json`, `text/xml`,
+`application/xml` or `application/soap+xml`, as appropriate. Encoded request bodies are rejected. Runtime body resources are buffered by the
+trusted transport after framing validation, up to the same 8 MiB limit. Limits are 8 MiB per body, depth 64, 32 set targets,
+one signature and 128 signature source fields; XML has a 100,000-token limit.
+Body-authenticated responses are buffered to 8 MiB after decompression. XML and
+JSON scalar values are decoded before redaction, including numeric entities,
+CDATA and Unicode escapes; short injected values and derived signatures are also
+redacted. Malformed structured responses fail closed. These responses have their
+Content-Encoding and Content-Length headers removed because their bytes changed.
+Do not use body credentials for large streaming transfers.
+
 Rule predicates may test selected-method markers and nonsecret settings. They
 may also use `isDefined` for stored root, publisher, or selected manual-auth
 secrets. Required credentials are validated first; absence cannot silently select
@@ -823,6 +875,8 @@ account headers are separate lifecycle declarations and retain their original
 The query and authority stay unchanged. A prefix mismatch fails the selected rule.
 Trailing slashes, templates, wildcard/placeholder syntax, percent escapes, dot
 segments, and repeated slashes are invalid prefixes.
+
+The trusted HTTP transport retries brief 429 responses only for buffered GET and HEAD requests. POST, PUT, PATCH and DELETE are never replayed automatically, including shipment creation. After an ambiguous write failure, inspect provider state before retrying.
 
 Unmatched requests fail before transport, and redirects are not followed
 automatically. A new provider endpoint must match a host filter in the pinned
@@ -1241,6 +1295,7 @@ They contain no provider names or registration lists.
 | `m.resolve(publisher, config, authConfig, method, access?)`, `m.draft(...)` | Resolve submitted inputs or an unfinished setup form; return value and error. Rows missing from `access` take their defaults |
 | `m.recipe(connection, method, url, headers?)` | Select the production HTTP proxy recipe |
 | `m.prepare(recipe, connection.Context, headers?)`, `m.prepareUrl(recipe, connection.Context)` | Check injected headers and rendered query credentials |
+| `m.prepareBody(recipe, connection.Context, body)` | Prepare JSON/XML text using synthetic fixture credentials; returns prepared text and error. This helper exists only in the contract harness, never in connector/runtime code |
 | `m.database(connection)`, `m.credentials(connection.Context)` | Resolve a native connection or check required credentials |
 | `m.routes(connection, authorization, allowed, routes)` | Assert route selection and replacement of a forged Authorization header |
 | `m.rejectOverrides(connection, routes)`, `m.refused(connection, reason, routes)` | Assert method-override rejection or a matching refusal reason |

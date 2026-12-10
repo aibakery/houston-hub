@@ -1072,7 +1072,7 @@ func checkPresence(data []byte) error {
 						return fmt.Errorf("native protocol forbids HTTP filters")
 					}
 				}
-				for _, key := range []string{"headers", "query", "rewrite", "basic_auth"} {
+				for _, key := range []string{"headers", "query", "body", "rewrite", "basic_auth"} {
 					if _, exists := action[key]; exists {
 						return fmt.Errorf("native protocol forbids HTTP actions")
 					}

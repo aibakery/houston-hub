@@ -416,6 +416,31 @@
       "required": [],
       "type": "object"
     },
+    "BodyAction": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "xml"
+          ]
+        },
+        {
+          "required": [
+            "json"
+          ]
+        }
+      ],
+      "properties": {
+        "json": {
+          "$ref": "#/$defs/JSONBody"
+        },
+        "xml": {
+          "$ref": "#/$defs/XMLBody"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "ConnectionLabelRequest": {
       "additionalProperties": false,
       "allOf": [
@@ -863,6 +888,42 @@
       ],
       "type": "object"
     },
+    "JSONBody": {
+      "additionalProperties": false,
+      "properties": {
+        "set": {
+          "items": {
+            "$ref": "#/$defs/JSONSet"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "set"
+      ],
+      "type": "object"
+    },
+    "JSONSet": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "public": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "value"
+      ],
+      "type": "object"
+    },
     "Manifest": {
       "additionalProperties": false,
       "properties": {
@@ -1115,6 +1176,7 @@
               "action": {
                 "properties": {
                   "basic_auth": false,
+                  "body": false,
                   "headers": false,
                   "query": false,
                   "rewrite": false
@@ -1230,6 +1292,9 @@
       "properties": {
         "basic_auth": {
           "$ref": "#/$defs/BasicAuth"
+        },
+        "body": {
+          "$ref": "#/$defs/BodyAction"
         },
         "connection": {
           "$ref": "#/$defs/DatabaseConnection"
@@ -1609,6 +1674,110 @@
         }
       },
       "required": [],
+      "type": "object"
+    },
+    "XMLBody": {
+      "additionalProperties": false,
+      "properties": {
+        "set": {
+          "items": {
+            "$ref": "#/$defs/XMLSet"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "type": "array"
+        },
+        "signatures": {
+          "items": {
+            "$ref": "#/$defs/XMLSignature"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "XMLName": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$",
+          "type": "string"
+        },
+        "namespace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "namespace",
+        "name"
+      ],
+      "type": "object"
+    },
+    "XMLSet": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "items": {
+            "$ref": "#/$defs/XMLName"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "public": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "value"
+      ],
+      "type": "object"
+    },
+    "XMLSignature": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "enum": [
+            "md5_upper"
+          ],
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/XMLName"
+            },
+            "type": "array"
+          },
+          "maxItems": 128,
+          "minItems": 1,
+          "type": "array"
+        },
+        "path": {
+          "items": {
+            "$ref": "#/$defs/XMLName"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "algorithm",
+        "fields",
+        "secret"
+      ],
       "type": "object"
     }
   },
