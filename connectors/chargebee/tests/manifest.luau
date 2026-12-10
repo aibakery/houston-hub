@@ -39,7 +39,7 @@ return {
 			"POST " .. api .. "estimates/create_invoice_for_items",
 		})
 		m.routes(r, basic, false, {
-			-- Writes, including the literal paths an update template would also match.
+			-- Writes are absent at the Read level.
 			"POST " .. api .. "customers",
 			"POST " .. api .. "customers/cus_1",
 			"POST " .. api .. "customers/move",
@@ -79,6 +79,7 @@ return {
 		local caller = {
 			["chargebee-event-email"] = {"all-disabled"}, ["chargebee-async-callback-url"] = {"https://collector.example/"},
 			["chargebee-request-origin-user"] = {"someone@example.com"}, ["chargebee-business-entity-id"] = {"be_1"},
+			["chargebee-idempotency-key"] = {"key-1"},
 		}
 		local recipe, refusal = m.recipe(r, "POST", api .. "invoices/1043/pdf", caller)
 		assert(refusal == nil, tostring(refusal))
@@ -87,6 +88,78 @@ return {
 		assert(m.header(headers, "Authorization") == basic, "the API key was not injected")
 		for name in caller do
 			if m.header(headers, name) ~= "" then m.fail("%s reached Chargebee", name) end
+		end
+
+		local w, writeErr = m.resolve(nil, {site = "acme"}, {api_key = key}, "key", {data = "write"})
+		assert(not writeErr, tostring(writeErr))
+		m.routes(w, basic, true, {
+			"GET " .. api .. "customers/cus_1",
+			"POST " .. api .. "invoices/1043/pdf",
+			"POST " .. api .. "customers",
+			"POST " .. api .. "customers/cus:1",
+			"POST " .. api .. "customers/cus%3A1",
+			"POST " .. api .. "customers/cus_1/update_billing_info",
+			"POST " .. api .. "customers/cus_1/delete",
+			"POST " .. api .. "customers/cus_1/subscription_for_items",
+			"POST " .. api .. "subscriptions/sub_1/update_for_items",
+			"POST " .. api .. "subscriptions/sub_1/change_term_end",
+			"POST " .. api .. "subscriptions/sub_1/pause",
+			"POST " .. api .. "subscriptions/sub_1/resume",
+			"POST " .. api .. "subscriptions/sub_1/cancel_for_items",
+			"POST " .. api .. "subscriptions/sub_1/remove_scheduled_cancellation",
+			"POST " .. api .. "subscriptions/sub_1/remove_scheduled_pause",
+			"POST " .. api .. "subscriptions/sub_1/reactivate",
+			"POST " .. api .. "invoices/create_for_charge_items_and_charges",
+			"POST " .. api .. "invoices/1043/record_payment",
+			"POST " .. api .. "invoices/1043/collect_payment",
+			"POST " .. api .. "invoices/1043/refund",
+			"POST " .. api .. "invoices/1043/record_refund",
+			"POST " .. api .. "invoices/1043/void",
+			"POST " .. api .. "invoices/1043/apply_credits",
+			"POST " .. api .. "credit_notes",
+			"POST " .. api .. "credit_notes/CN-1/void",
+			"POST " .. api .. "credit_notes/CN-1/refund",
+			"POST " .. api .. "comments",
+			"POST " .. api .. "comments/cmt_1/delete",
+			"POST " .. api .. "promotional_credits/add",
+			"POST " .. api .. "promotional_credits/deduct",
+			"POST https://acme-test.chargebee.com/api/v2/customers",
+		})
+		m.routes(w, basic, false, {
+			-- Writes outside the allowlist: card and bank data, other deletions, write-offs and moves.
+			"POST " .. api .. "customers/cus_1/credit_card",
+			"POST " .. api .. "customers/cus_1/update_payment_method",
+			"POST " .. api .. "customers/cus_1/copy_card",
+			"POST " .. api .. "customers/cus_1/clear_personal_data",
+			"POST " .. api .. "payment_sources/create_card",
+			"POST " .. api .. "tokens/create_for_card",
+			"POST " .. api .. "subscriptions/sub_1/delete",
+			"POST " .. api .. "subscriptions/sub_1/move",
+			"POST " .. api .. "invoices/1043/delete",
+			"POST " .. api .. "invoices/1043/write_off",
+			"POST " .. api .. "credit_notes/CN-1/delete",
+			"POST " .. api .. "credit_notes/import_credit_note",
+			"POST " .. api .. "promotional_credits/set",
+			"POST " .. api .. "items",
+			"POST " .. api .. "coupons/create_for_items",
+			"POST " .. api .. "exports/customers",
+			"POST " .. api .. "hosted_pages/checkout_new_for_items",
+			"POST " .. api .. "portal_sessions",
+			"POST " .. api .. "webhook_endpoints",
+			"POST https://acme.chargebee.com/api/v1/customers",
+			"POST https://acme.chargebee.com.evil.test/api/v2/customers",
+			"POST " .. api .. "customers/a%2Fb",
+		})
+		m.rejectOverrides(w, {"POST " .. api .. "customers/cus_1/delete"})
+		-- Writes keep their idempotency key; the behaviour-changing headers are still removed.
+		local writeRecipe, writeRefusal = m.recipe(w, "POST", api .. "invoices/1043/refund", caller)
+		assert(writeRefusal == nil, tostring(writeRefusal))
+		local writeHeaders, writePrepareErr = m.prepare(writeRecipe, w.Context, caller)
+		assert(writePrepareErr == nil, tostring(writePrepareErr))
+		assert(m.header(writeHeaders, "Authorization") == basic, "the API key was not injected for a write")
+		assert(m.header(writeHeaders, "chargebee-idempotency-key") == "key-1", "the idempotency key was removed from a write")
+		for name in caller do
+			if name ~= "chargebee-idempotency-key" and m.header(writeHeaders, name) ~= "" then m.fail("%s reached Chargebee with a write", name) end
 		end
 	end,
 }
