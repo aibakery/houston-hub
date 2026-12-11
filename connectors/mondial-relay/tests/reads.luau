@@ -24,7 +24,7 @@ return {
 		end
 	end,
 	run = function(c)
-		assert(c.createShipment == nil and c.createReturn == nil)
+		assert(c.createShipment == nil and c.createReturn == nil and c.downloadLabel == nil)
 		assert(#requests == 0, "initialization and help must be pure")
 		queue("WSI2_TracingColisDetaille", '<STAT>82</STAT><Libelle01>Colis livré</Libelle01><Libelle02>Retiré</Libelle02><Relais_Num>012345</Relais_Num><Relais_Libelle>LIBRAIRIE</Relais_Libelle><Tracing><ret_WSI2_sub_TracingColisDetaille><Libelle>Pris en charge</Libelle><Date>07/12/2026</Date><Heure>10:15</Heure><Emplacement>LILLE</Emplacement></ret_WSI2_sub_TracingColisDetaille><ret_WSI2_sub_TracingColisDetaille><Libelle>Livré &amp; retiré</Libelle><Date>09/12/2026</Date><Heure>14:12</Heure><Relais_Num>012345</Relais_Num><Relais_Pays>FR</Relais_Pays></ret_WSI2_sub_TracingColisDetaille></Tracing>')
 		local tracked = c.trackShipment("12345678")
@@ -72,19 +72,8 @@ return {
 			function() c.findPickupPoints({countryCode = "FR", pickupPointId = "FR-012345"}) end,
 			function() c.findPostalCodes({countryCode = "FR", city = "PA"}) end,
 			function() c.getStatusDescription("97<x>") end,
-			function() c.downloadLabel({url = "https://connect.mondialrelay.com.evil.test/x", path = "label.pdf"}) end,
-			function() c.downloadLabel({url = "https://connect.mondialrelay.com/admin", path = "label.pdf"}) end,
 		} do rejects(call) end
 		assert(#requests == before, "invalid arguments must fail before I/O")
-		table.insert(responses, {statusCode = 200, headers = {["content-type"] = {"application/pdf"}}, body = fixture.reader("%PDF-1.7 fixture")})
-		local label = c.downloadLabel({url = "http://connect.mondialrelay.com//TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=synthetic", path = "labels/existing.pdf"})
-		assert(label.path == "labels/existing.pdf" and label.format == "PDF" and label.url == "https://houston.test/labels/existing.pdf")
-		assert(requests[#requests].url == "https://connect.mondialrelay.com/TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=synthetic")
-		local file = fs.open(label.path, "r")
-		assert(await(file:readAll()) == "%PDF-1.7 fixture")
-		await(file:close())
-		table.insert(responses, {statusCode = 200, headers = {["content-type"] = {"text/html"}}, body = fixture.reader("<html>login</html>")})
-		rejects(function() c.downloadLabel({url = label.sourceUrl, path = "bad.pdf"}) end, "non-PDF")
 		queue("WSI2_TracingColisDetaille", "<STAT>0</STAT>", 503)
 		rejects(function() c.trackShipment("12345678") end, "HTTP 503")
 		table.insert(responses, {statusCode = 200, headers = {}, body = fixture.reader('<!DOCTYPE x [<!ENTITY x SYSTEM "file:///secret">]><x/>')})

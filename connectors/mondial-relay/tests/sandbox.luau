@@ -1,5 +1,5 @@
 return {
-	scenario = {publisher = {}, config = {environment = "sandbox", api1_customer = "TEST1234", api2_customer = "TEST1234"}, access = {shipments = "write"}, auth_method = "carrier", auth_config = {api1_key = "fixture-key", api2_login = "fixture-sandbox-login", api2_password = "fixture-sandbox-password"}},
+	scenario = {publisher = {}, config = {environment = "sandbox", api2_customer = "TEST1234"}, access = {tracking = "none", shipments = "write"}, auth_method = "carrier", auth_config = {api2_login = "fixture-sandbox-login", api2_password = "fixture-sandbox-password"}},
 	configure = function()
 		fs = fixture.files()
 		http = {request = function(req)

@@ -102,6 +102,12 @@ PDF labels are available in 10×15 cm, A4 and A5. Thermal labels use the documen
 | Town and postal-code search | API1 `WSI2_RechercheCP` |
 | Translate carrier status codes | API1 `WSI2_STAT_Label` |
 
+Setup independently offers **Track parcels** (API1 tracking and pickup-point
+searches) and **Create shipments** (API2 creation and label downloads). Each
+choice enables only its own inputs, exports and proxy routes. Creation alone
+needs only API2 credentials; callers supply an already-known pickup-point ID
+when the delivery mode requires one.
+
 Shipment inputs use kilograms and centimetres. Pickup search accepts kilograms and converts to API1 grams. Results preserve carrier status codes and tracking events; pickup points include addresses, opening hours, closure dates and distance in metres. Use the returned `locationId` when creating a pickup shipment. Return shipments use the customer as sender and the merchant as recipient.
 
 One call creates one shipment, with up to ten parcels only when the contract supports the XL delivery service. A result can contain a confirmed shipment number and label errors; keep that number and retrieve the label in Connect instead of creating another shipment. A timeout or transport error can also occur after the carrier accepted a shipment. Check Connect before retrying.

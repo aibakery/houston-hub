@@ -116,99 +116,103 @@ local function bound(schema: Object): Object
 	return input({options = schema}, {"options"})
 end
 
-help.functions.trackShipment = {
-	description = "Get one 8-digit shipment's current status and events in provider order. Status is registered, in_transit, delivered, exception or unknown; providerStatus retains STAT. Events keep date/time as supplied (local carrier time). Query at most 4–6 times per day and stop after delivery.",
-	args = {"trackingNumber"}, inputSchema = input({trackingNumber = {type = "string", pattern = "^[0-9]{8}$"}}, {"trackingNumber"}), outputSchema = resultSchema,
-	annotations = {readOnlyHint = true, openWorldHint = true},
-}
-help.functions.trackShipment.inputSchema.examples = {{trackingNumber = "12345678"}}
-function exports.trackShipment(trackingNumber: string): Object
-	assert(type(trackingNumber) == "string" and string.match(trackingNumber, "^%d%d%d%d%d%d%d%d$"), "trackingNumber must contain exactly 8 digits")
-	local result = soap("trackShipment", "WSI2_TracingColisDetaille", {{"Expedition", trackingNumber}, {"Langue", config.language or "FR"}}, true)
-	local code = value(result, NS, "STAT")
-	local statuses: {[number]: string} = {[80] = "registered", [81] = "in_transit", [82] = "delivered", [83] = "exception"}
-	local events = json.decode("[]")
-	for _, event in children(child(result, NS, "Tracing"), NS, "ret_WSI2_sub_TracingColisDetaille") do
-		table.insert(events, {description = value(event, NS, "Libelle"), date = value(event, NS, "Date"), time = value(event, NS, "Heure"), location = value(event, NS, "Emplacement"), pickupPointId = value(event, NS, "Relais_Num"), countryCode = value(event, NS, "Relais_Pays")})
-	end
-	return {trackingNumber = trackingNumber, status = statuses[tonumber(code) :: number] or "unknown", providerStatus = code, description = value(result, NS, "Libelle01"), detail = value(result, NS, "Libelle02"), pickupPointId = value(result, NS, "Relais_Num"), pickupPointName = value(result, NS, "Relais_Libelle"), events = events}
-end
-
-help.functions.findPickupPoints = {
-	description = "Find up to 30 currently eligible Point Relais/lockers by countryCode plus postalCode, coordinates, or pickupPointId. action APM finds lockers, REL collection points, 24R general pickup delivery (default), MED/24L larger points, SMA small parcels, XOH D+1. Search APM/SMA/MED results use productCode 24R when creating. radiusKm defaults to carrier 50; 0 ignores radius subject to carrier caps. Recheck saved points before each shipment. Returns points with 6-digit id, shipment locationId (FR-123456), address, coordinates, distanceMeters, openingHours (four HHMM slots per day) and closure periods.",
-	args = {"options"}, inputSchema = bound(input({countryCode = stringSchema, postalCode = stringSchema, pickupPointId = stringSchema, latitude = {type = "number"}, longitude = {type = "number"}, weightKg = {type = "number", minimum = 0.015}, action = {type = "string", enum = {"SMA", "APM", "REL", "MED", "24R", "24L", "XOH"}}, dispatchDelayDays = {type = "integer", minimum = 0, maximum = 99}, radiusKm = {type = "integer", minimum = 0, maximum = 9999}, activityType = stringSchema, limit = {type = "integer", minimum = 1, maximum = 30}}, {"countryCode"})), outputSchema = resultSchema,
-	annotations = {readOnlyHint = true, openWorldHint = true},
-}
-help.functions.findPickupPoints.inputSchema.examples = {{options = {countryCode = "FR", postalCode = "75001", action = "APM", limit = 10}}}
-function exports.findPickupPoints(opts: Object): Object
-	options(opts, "countryCode postalCode pickupPointId latitude longitude weightKg action dispatchDelayDays radiusKm activityType limit")
-	local originCountry = country(opts.countryCode)
-	local latitude, longitude = "", ""
-	if opts.latitude ~= nil or opts.longitude ~= nil then
-		latitude = string.format("%010.7f", number(opts.latitude, "latitude", -90, 90))
-		longitude = string.format("%010.7f", number(opts.longitude, "longitude", -180, 180))
-	end
-	local postalCode = text(opts.postalCode, "postalCode", 10, true)
-	local point = text(opts.pickupPointId, "pickupPointId", 6, true)
-	assert(point == "" or string.match(point, "^%d%d%d%d%d%d$"), "pickupPointId must contain six digits")
-	assert(postalCode ~= "" or latitude ~= "" or point ~= "", "provide postalCode, coordinates or pickupPointId")
-	local action = opts.action or "24R"
-	assert(table.find({"SMA", "APM", "REL", "MED", "24R", "24L", "XOH"}, action), "unsupported action")
-	local weight = if opts.weightKg ~= nil then tostring(math.floor(number(opts.weightKg, "weightKg", 0.015, 999.999) * 1000 + 0.5)) else ""
-	local result = soap("findPickupPoints", "WSI4_PointRelais_Recherche", {{"Pays", originCountry}, {"NumPointRelais", point}, {"Ville", ""}, {"CP", postalCode}, {"Latitude", latitude}, {"Longitude", longitude}, {"Taille", ""}, {"Poids", weight}, {"Action", action}, {"DelaiEnvoi", if opts.dispatchDelayDays ~= nil then tostring(number(opts.dispatchDelayDays, "dispatchDelayDays", 0, 99, true)) else ""}, {"RayonRecherche", if opts.radiusKm ~= nil then tostring(number(opts.radiusKm, "radiusKm", 0, 9999, true)) else ""}, {"TypeActivite", text(opts.activityType, "activityType", 100, true)}, {"NACE", ""}, {"NombreResultats", tostring(number(opts.limit or 10, "limit", 1, 30, true))}})
-	local points = json.decode("[]")
-	for _, p in children(child(result, NS, "PointsRelais"), NS, "PointRelais_Details") do
-		local status = value(p, NS, "STAT")
-		assert(status == "" or tonumber(status) == 0, "Mondial Relay returned an unavailable pickup point")
-		local id, cc = value(p, NS, "Num"), value(p, NS, "Pays")
-		assert(id ~= "" and cc ~= "", "Mondial Relay returned a pickup point without its identifier")
-		local hours: Object = {}
-		for _, day in {{"monday", "Lundi"}, {"tuesday", "Mardi"}, {"wednesday", "Mercredi"}, {"thursday", "Jeudi"}, {"friday", "Vendredi"}, {"saturday", "Samedi"}, {"sunday", "Dimanche"}} do
-			local slots = json.decode("[]")
-			for _, slot in children(child(p, NS, "Horaires_" .. day[2]), NS, "string") do table.insert(slots, slot.text) end
-			hours[day[1]] = slots
+if houston.allows("tracking:read") then
+	help.functions.trackShipment = {
+		description = "Get one 8-digit shipment's current status and events in provider order. Status is registered, in_transit, delivered, exception or unknown; providerStatus retains STAT. Events keep date/time as supplied (local carrier time). Query at most 4–6 times per day and stop after delivery.",
+		args = {"trackingNumber"}, inputSchema = input({trackingNumber = {type = "string", pattern = "^[0-9]{8}$"}}, {"trackingNumber"}), outputSchema = resultSchema,
+		annotations = {readOnlyHint = true, openWorldHint = true},
+	}
+	help.functions.trackShipment.inputSchema.examples = {{trackingNumber = "12345678"}}
+	function exports.trackShipment(trackingNumber: string): Object
+		assert(type(trackingNumber) == "string" and string.match(trackingNumber, "^%d%d%d%d%d%d%d%d$"), "trackingNumber must contain exactly 8 digits")
+		local result = soap("trackShipment", "WSI2_TracingColisDetaille", {{"Expedition", trackingNumber}, {"Langue", config.language or "FR"}}, true)
+		local code = value(result, NS, "STAT")
+		local statuses: {[number]: string} = {[80] = "registered", [81] = "in_transit", [82] = "delivered", [83] = "exception"}
+		local events = json.decode("[]")
+		for _, event in children(child(result, NS, "Tracing"), NS, "ret_WSI2_sub_TracingColisDetaille") do
+			table.insert(events, {description = value(event, NS, "Libelle"), date = value(event, NS, "Date"), time = value(event, NS, "Heure"), location = value(event, NS, "Emplacement"), pickupPointId = value(event, NS, "Relais_Num"), countryCode = value(event, NS, "Relais_Pays")})
 		end
-		local closures = json.decode("[]")
-		for _, period in children(child(p, NS, "Informations_Dispo"), NS, "Periode") do table.insert(closures, {startDate = value(period, NS, "Debut"), endDate = value(period, NS, "Fin")}) end
-		table.insert(points, {id = id, locationId = cc .. "-" .. id, name = value(p, NS, "LgAdr1"), address = {name = value(p, NS, "LgAdr2"), address = value(p, NS, "LgAdr3"), address2 = value(p, NS, "LgAdr4"), postalCode = value(p, NS, "CP"), city = value(p, NS, "Ville"), countryCode = cc}, latitude = tonumber(value(p, NS, "Latitude")), longitude = tonumber(value(p, NS, "Longitude")), distanceMeters = tonumber(value(p, NS, "Distance")), openingHours = hours, closures = closures, activityType = value(p, NS, "TypeActivite"), information = value(p, NS, "Information"), locationDetails = {value(p, NS, "Localisation1"), value(p, NS, "Localisation2")}, photoUrl = value(p, NS, "URL_Photo"), mapUrl = value(p, NS, "URL_Plan")})
+		return {trackingNumber = trackingNumber, status = statuses[tonumber(code) :: number] or "unknown", providerStatus = code, description = value(result, NS, "Libelle01"), detail = value(result, NS, "Libelle02"), pickupPointId = value(result, NS, "Relais_Num"), pickupPointName = value(result, NS, "Relais_Libelle"), events = events}
 	end
-	return {points = points}
+
+	help.functions.findPickupPoints = {
+		description = "Find up to 30 currently eligible Point Relais/lockers by countryCode plus postalCode, coordinates, or pickupPointId. action APM finds lockers, REL collection points, 24R general pickup delivery (default), MED/24L larger points, SMA small parcels, XOH D+1. Search APM/SMA/MED results use productCode 24R when creating. radiusKm defaults to carrier 50; 0 ignores radius subject to carrier caps. Recheck saved points before each shipment. Returns points with 6-digit id, shipment locationId (FR-123456), address, coordinates, distanceMeters, openingHours (four HHMM slots per day) and closure periods.",
+		args = {"options"}, inputSchema = bound(input({countryCode = stringSchema, postalCode = stringSchema, pickupPointId = stringSchema, latitude = {type = "number"}, longitude = {type = "number"}, weightKg = {type = "number", minimum = 0.015}, action = {type = "string", enum = {"SMA", "APM", "REL", "MED", "24R", "24L", "XOH"}}, dispatchDelayDays = {type = "integer", minimum = 0, maximum = 99}, radiusKm = {type = "integer", minimum = 0, maximum = 9999}, activityType = stringSchema, limit = {type = "integer", minimum = 1, maximum = 30}}, {"countryCode"})), outputSchema = resultSchema,
+		annotations = {readOnlyHint = true, openWorldHint = true},
+	}
+	help.functions.findPickupPoints.inputSchema.examples = {{options = {countryCode = "FR", postalCode = "75001", action = "APM", limit = 10}}}
+	function exports.findPickupPoints(opts: Object): Object
+		options(opts, "countryCode postalCode pickupPointId latitude longitude weightKg action dispatchDelayDays radiusKm activityType limit")
+		local originCountry = country(opts.countryCode)
+		local latitude, longitude = "", ""
+		if opts.latitude ~= nil or opts.longitude ~= nil then
+			latitude = string.format("%010.7f", number(opts.latitude, "latitude", -90, 90))
+			longitude = string.format("%010.7f", number(opts.longitude, "longitude", -180, 180))
+		end
+		local postalCode = text(opts.postalCode, "postalCode", 10, true)
+		local point = text(opts.pickupPointId, "pickupPointId", 6, true)
+		assert(point == "" or string.match(point, "^%d%d%d%d%d%d$"), "pickupPointId must contain six digits")
+		assert(postalCode ~= "" or latitude ~= "" or point ~= "", "provide postalCode, coordinates or pickupPointId")
+		local action = opts.action or "24R"
+		assert(table.find({"SMA", "APM", "REL", "MED", "24R", "24L", "XOH"}, action), "unsupported action")
+		local weight = if opts.weightKg ~= nil then tostring(math.floor(number(opts.weightKg, "weightKg", 0.015, 999.999) * 1000 + 0.5)) else ""
+		local result = soap("findPickupPoints", "WSI4_PointRelais_Recherche", {{"Pays", originCountry}, {"NumPointRelais", point}, {"Ville", ""}, {"CP", postalCode}, {"Latitude", latitude}, {"Longitude", longitude}, {"Taille", ""}, {"Poids", weight}, {"Action", action}, {"DelaiEnvoi", if opts.dispatchDelayDays ~= nil then tostring(number(opts.dispatchDelayDays, "dispatchDelayDays", 0, 99, true)) else ""}, {"RayonRecherche", if opts.radiusKm ~= nil then tostring(number(opts.radiusKm, "radiusKm", 0, 9999, true)) else ""}, {"TypeActivite", text(opts.activityType, "activityType", 100, true)}, {"NACE", ""}, {"NombreResultats", tostring(number(opts.limit or 10, "limit", 1, 30, true))}})
+		local points = json.decode("[]")
+		for _, p in children(child(result, NS, "PointsRelais"), NS, "PointRelais_Details") do
+			local status = value(p, NS, "STAT")
+			assert(status == "" or tonumber(status) == 0, "Mondial Relay returned an unavailable pickup point")
+			local id, cc = value(p, NS, "Num"), value(p, NS, "Pays")
+			assert(id ~= "" and cc ~= "", "Mondial Relay returned a pickup point without its identifier")
+			local hours: Object = {}
+			for _, day in {{"monday", "Lundi"}, {"tuesday", "Mardi"}, {"wednesday", "Mercredi"}, {"thursday", "Jeudi"}, {"friday", "Vendredi"}, {"saturday", "Samedi"}, {"sunday", "Dimanche"}} do
+				local slots = json.decode("[]")
+				for _, slot in children(child(p, NS, "Horaires_" .. day[2]), NS, "string") do table.insert(slots, slot.text) end
+				hours[day[1]] = slots
+			end
+			local closures = json.decode("[]")
+			for _, period in children(child(p, NS, "Informations_Dispo"), NS, "Periode") do table.insert(closures, {startDate = value(period, NS, "Debut"), endDate = value(period, NS, "Fin")}) end
+			table.insert(points, {id = id, locationId = cc .. "-" .. id, name = value(p, NS, "LgAdr1"), address = {name = value(p, NS, "LgAdr2"), address = value(p, NS, "LgAdr3"), address2 = value(p, NS, "LgAdr4"), postalCode = value(p, NS, "CP"), city = value(p, NS, "Ville"), countryCode = cc}, latitude = tonumber(value(p, NS, "Latitude")), longitude = tonumber(value(p, NS, "Longitude")), distanceMeters = tonumber(value(p, NS, "Distance")), openingHours = hours, closures = closures, activityType = value(p, NS, "TypeActivite"), information = value(p, NS, "Information"), locationDetails = {value(p, NS, "Localisation1"), value(p, NS, "Localisation2")}, photoUrl = value(p, NS, "URL_Photo"), mapUrl = value(p, NS, "URL_Plan")})
+		end
+		return {points = points}
+	end
+
+	help.functions.findPostalCodes = {
+		description = "Find up to 15 towns/postal codes using a countryCode and a city prefix (3–26 characters); optional postalCode narrows the search. Returns locations containing city, postalCode and countryCode.",
+		args = {"options"}, inputSchema = bound(input({countryCode = stringSchema, city = {type = "string", minLength = 3, maxLength = 26}, postalCode = stringSchema, limit = {type = "integer", minimum = 1, maximum = 15}}, {"countryCode", "city"})), outputSchema = resultSchema,
+		annotations = {readOnlyHint = true, openWorldHint = true},
+	}
+	help.functions.findPostalCodes.inputSchema.examples = {{options = {countryCode = "FR", city = "PAR", limit = 5}}}
+	function exports.findPostalCodes(opts: Object): Object
+		options(opts, "countryCode city postalCode limit")
+		local city = text(opts.city, "city", 26)
+		assert(#city >= 3, "city must contain at least three characters")
+		local result = soap("findPostalCodes", "WSI2_RechercheCP", {{"Pays", country(opts.countryCode)}, {"Ville", city}, {"CP", text(opts.postalCode, "postalCode", 10, true)}, {"NbResult", tostring(number(opts.limit or 10, "limit", 1, 15, true))}})
+		local locations = json.decode("[]")
+		for _, item in children(child(result, NS, "Liste"), NS, "Commune") do table.insert(locations, {postalCode = value(item, NS, "CP"), city = value(item, NS, "Ville"), countryCode = value(item, NS, "Pays")}) end
+		return {locations = locations}
+	end
+
+	help.functions.getStatusDescription = {
+		description = "Translate a numeric API1 STAT code into Mondial Relay's French description; this does not query a shipment.", args = {"statusCode"}, inputSchema = input({statusCode = {type = "string", pattern = "^[0-9]{1,3}$"}}, {"statusCode"}), outputSchema = resultSchema, annotations = {readOnlyHint = true, openWorldHint = true},
+	}
+	help.functions.getStatusDescription.inputSchema.examples = {{statusCode = "97"}}
+	function exports.getStatusDescription(statusCode: string): Object
+		assert(type(statusCode) == "string" and #statusCode <= 3 and string.match(statusCode, "^%d+$"), "statusCode must contain 1–3 digits")
+		local result = soap("getStatusDescription", "WSI2_STAT_Label", {{"STAT_ID", statusCode}, {"Langue", "FR"}})
+		assert(result.text ~= "", "Mondial Relay returned an empty status description")
+		return {statusCode = statusCode, description = result.text}
+	end
 end
 
-help.functions.findPostalCodes = {
-	description = "Find up to 15 towns/postal codes using a countryCode and a city prefix (3–26 characters); optional postalCode narrows the search. Returns locations containing city, postalCode and countryCode.",
-	args = {"options"}, inputSchema = bound(input({countryCode = stringSchema, city = {type = "string", minLength = 3, maxLength = 26}, postalCode = stringSchema, limit = {type = "integer", minimum = 1, maximum = 15}}, {"countryCode", "city"})), outputSchema = resultSchema,
-	annotations = {readOnlyHint = true, openWorldHint = true},
-}
-help.functions.findPostalCodes.inputSchema.examples = {{options = {countryCode = "FR", city = "PAR", limit = 5}}}
-function exports.findPostalCodes(opts: Object): Object
-	options(opts, "countryCode city postalCode limit")
-	local city = text(opts.city, "city", 26)
-	assert(#city >= 3, "city must contain at least three characters")
-	local result = soap("findPostalCodes", "WSI2_RechercheCP", {{"Pays", country(opts.countryCode)}, {"Ville", city}, {"CP", text(opts.postalCode, "postalCode", 10, true)}, {"NbResult", tostring(number(opts.limit or 10, "limit", 1, 15, true))}})
-	local locations = json.decode("[]")
-	for _, item in children(child(result, NS, "Liste"), NS, "Commune") do table.insert(locations, {postalCode = value(item, NS, "CP"), city = value(item, NS, "Ville"), countryCode = value(item, NS, "Pays")}) end
-	return {locations = locations}
-end
-
-help.functions.getStatusDescription = {
-	description = "Translate a numeric API1 STAT code into Mondial Relay's French description; this does not query a shipment.", args = {"statusCode"}, inputSchema = input({statusCode = {type = "string", pattern = "^[0-9]{1,3}$"}}, {"statusCode"}), outputSchema = resultSchema, annotations = {readOnlyHint = true, openWorldHint = true},
-}
-help.functions.getStatusDescription.inputSchema.examples = {{statusCode = "97"}}
-function exports.getStatusDescription(statusCode: string): Object
-	assert(type(statusCode) == "string" and #statusCode <= 3 and string.match(statusCode, "^%d+$"), "statusCode must contain 1–3 digits")
-	local result = soap("getStatusDescription", "WSI2_STAT_Label", {{"STAT_ID", statusCode}, {"Langue", "FR"}})
-	assert(result.text ~= "", "Mondial Relay returned an empty status description")
-	return {statusCode = statusCode, description = result.text}
-end
-
-help.functions.downloadLabel = {
-	description = "Download an existing API2 PDF label URL into a session file. Pass the sourceUrl returned by createShipment/createReturn. Returns path, signed url, format and sourceUrl. Save labels promptly; generating another shipment is not a reprint.", args = {"options"}, inputSchema = bound(input({url = stringSchema, path = stringSchema}, {"url", "path"})), outputSchema = resultSchema, annotations = {readOnlyHint = true, openWorldHint = true},
-}
-help.functions.downloadLabel.inputSchema.examples = {{options = {url = "https://connect.mondialrelay.com/TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=provider-token", path = "labels/shipment.pdf"}}}
-function exports.downloadLabel(opts: Object): Object
-	options(opts, "url path")
-	return download(opts.url, opts.path)
+if houston.allows("shipments:write") then
+	help.functions.downloadLabel = {
+		description = "Download an existing API2 PDF label URL into a session file. Pass the sourceUrl returned by createShipment/createReturn. Returns path, signed url, format and sourceUrl. Save labels promptly; generating another shipment is not a reprint.", args = {"options"}, inputSchema = bound(input({url = stringSchema, path = stringSchema}, {"url", "path"})), outputSchema = resultSchema, annotations = {readOnlyHint = true, openWorldHint = true},
+	}
+	help.functions.downloadLabel.inputSchema.examples = {{options = {url = "https://connect.mondialrelay.com/TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=provider-token", path = "labels/shipment.pdf"}}}
+	function exports.downloadLabel(opts: Object): Object
+		options(opts, "url path")
+		return download(opts.url, opts.path)
+	end
 end
 
 local function address(a: Address): string
@@ -242,7 +246,7 @@ local function create(opts: ShipmentOptions, isReturn: boolean): Object
 	assert((isReturn and delivery == "LCC" and collection == "REL") or (not isReturn and delivery ~= "LCC"), "returns require productCode LCC and collectionMode REL; use createReturn")
 	local location = text(opts.pickupPointId, "pickupPointId", 10, true)
 	if delivery == "24R" or delivery == "24L" then
-		assert(string.match(location, "^[A-Z][A-Z]%-%d+$"), "pickupPointId must be the locationId from findPickupPoints, such as FR-123456")
+		assert(string.match(location, "^[A-Z][A-Z]%-%d+$"), "pickupPointId must be a location ID such as FR-123456")
 		assert(string.sub(location, 1, 2) == opts.recipient.countryCode, "pickup point and recipient countries must match")
 	else assert(location == "", "pickupPointId is only valid for pickup delivery") end
 	local collectionPoint = text(opts.collectionPointId, "collectionPointId", 10, true)

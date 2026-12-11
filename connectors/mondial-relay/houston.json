@@ -2,11 +2,26 @@
   "access": [
     {
       "default": "read",
-      "label": "Shipments",
+      "label": "Track parcels",
       "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
         {
           "label": "Read",
           "value": "read"
+        }
+      ],
+      "name": "tracking"
+    },
+    {
+      "default": "none",
+      "label": "Create shipments",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
         },
         {
           "label": "Create",
@@ -22,15 +37,18 @@
         "access_help": {
           "advanced": true,
           "content": "Missing API configuration in Connect? Ask an administrator to enable that permission for your user, then sign in again.",
+          "if": "{{ or (allows access.tracking \"read\") (allows access.shipments \"write\") }}",
           "order": 10,
           "type": "markdown"
         },
         "api1_help": {
           "content": "Use a business account with API access. In [Connect](https://connect.mondialrelay.com), open **Administration → API configuration → API Version V1.0**.",
+          "if": "{{ allows access.tracking \"read\" }}",
           "order": 5,
           "type": "markdown"
         },
         "api1_key": {
+          "if": "{{ allows access.tracking \"read\" }}",
           "label": "API1 private key",
           "order": 4,
           "required": true,
@@ -64,6 +82,7 @@
   "config": {
     "api1_customer": {
       "description": "Enter the code exactly as issued, including any spaces.",
+      "if": "{{ allows access.tracking \"read\" }}",
       "label": "API1 merchant code",
       "order": 3,
       "required": true,
@@ -79,6 +98,7 @@
     "culture": {
       "advanced": true,
       "default": "fr-FR",
+      "if": "{{ allows access.shipments \"write\" }}",
       "label": "Label language",
       "options": [
         {
@@ -121,7 +141,7 @@
       "type": "string"
     },
     "environment_help": {
-      "content": "Sandbox applies to shipment creation only; tracking uses API1.",
+      "content": "Use your sandbox credentials to create test shipments.",
       "if": "{{ and (allows access.shipments \"write\") (is config.environment \"sandbox\") }}",
       "order": 2,
       "type": "markdown"
@@ -129,6 +149,7 @@
     "language": {
       "advanced": true,
       "default": "FR",
+      "if": "{{ allows access.tracking \"read\" }}",
       "label": "Tracking language",
       "options": [
         {
@@ -152,16 +173,16 @@
       "required": true,
       "type": "string"
     },
-    "tracking_help": {
-      "content": "Your AI can track parcels and find pickup points.",
-      "if": "{{ allows access.shipments \"read\" }}",
-      "order": 1,
-      "type": "markdown"
-    },
     "shipping_help": {
       "content": "Shipments are charged to your contract.",
       "if": "{{ and (allows access.shipments \"write\") (is config.environment \"production\") }}",
       "order": 2,
+      "type": "markdown"
+    },
+    "tracking_help": {
+      "content": "Your AI can track parcels and find pickup points.",
+      "if": "{{ allows access.tracking \"read\" }}",
+      "order": 1,
       "type": "markdown"
     }
   },
@@ -283,6 +304,7 @@
           }
         }
       },
+      "if": "{{ allows access.tracking \"read\" }}",
       "match": {
         "header": {
           "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_TracingColisDetaille"
@@ -608,6 +630,7 @@
           }
         }
       },
+      "if": "{{ allows access.tracking \"read\" }}",
       "match": {
         "header": {
           "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI4_PointRelais_Recherche"
@@ -771,6 +794,7 @@
           }
         }
       },
+      "if": "{{ allows access.tracking \"read\" }}",
       "match": {
         "header": {
           "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_RechercheCP"
@@ -898,6 +922,7 @@
           }
         }
       },
+      "if": "{{ allows access.tracking \"read\" }}",
       "match": {
         "header": {
           "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_STAT_Label"
@@ -1073,6 +1098,7 @@
           ]
         }
       },
+      "if": "{{ allows access.shipments \"write\" }}",
       "match": {
         "host": [
           "connect.mondialrelay.com"

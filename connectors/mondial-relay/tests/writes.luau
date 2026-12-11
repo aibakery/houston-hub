@@ -1,5 +1,5 @@
 return {
-	scenario = {publisher = {}, config = {api1_customer = "TEST1234", api2_customer = "TEST1234"}, access = {shipments = "write"}, auth_method = "carrier", auth_config = {api1_key = "fixture-api1-key", api2_login = "fixture-login", api2_password = "fixture-password"}},
+	scenario = {publisher = {}, config = {api2_customer = "TEST1234"}, access = {tracking = "none", shipments = "write"}, auth_method = "carrier", auth_config = {api2_login = "fixture-login", api2_password = "fixture-password"}},
 	configure = function()
 		requests, responses = {}, {}
 		fs = fixture.files()
@@ -33,7 +33,8 @@ return {
 		end
 	end,
 	run = function(c)
-		assert(c.createShipment and c.createReturn)
+		assert(c.createShipment and c.createReturn and c.downloadLabel)
+		assert(c.trackShipment == nil and c.findPickupPoints == nil and c.findPostalCodes == nil and c.getStatusDescription == nil)
 		local source = 'https://connect.mondialrelay.com/TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&amp;crc=synthetic'
 		queue(shipmentResponse(label(source), '<Status Code="10014" Level="Warning" Message="Order senderReference ignored"/>'))
 		table.insert(responses, {statusCode = 200, headers = {["content-type"] = {"application/pdf"}}, body = fixture.reader("%PDF-default")})
@@ -115,6 +116,18 @@ return {
 			opts = shipment(); mutate(opts)
 			rejects(function() c.createShipment(opts) end)
 		end
+		rejects(function() c.downloadLabel({url = "https://connect.mondialrelay.com.evil.test/x", path = "label.pdf"}) end)
+		rejects(function() c.downloadLabel({url = "https://connect.mondialrelay.com/admin", path = "label.pdf"}) end)
 		assert(#requests == before and #responses == 0)
+		table.insert(responses, {statusCode = 200, headers = {["content-type"] = {"application/pdf"}}, body = fixture.reader("%PDF-1.7 fixture")})
+		local label = c.downloadLabel({url = "http://connect.mondialrelay.com//TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=synthetic", path = "labels/existing.pdf"})
+		assert(label.path == "labels/existing.pdf" and label.format == "PDF" and label.url == "https://houston.test/labels/existing.pdf")
+		assert(requests[#requests].url == "https://connect.mondialrelay.com/TEST/etiquette/GetStickersExpeditionsAnonyme?expedition=12345678&crc=synthetic")
+		local file = fs.open(label.path, "r")
+		assert(await(file:readAll()) == "%PDF-1.7 fixture")
+		await(file:close())
+		table.insert(responses, {statusCode = 200, headers = {["content-type"] = {"text/html"}}, body = fixture.reader("<html>login</html>")})
+		rejects(function() c.downloadLabel({url = label.sourceUrl, path = "bad.pdf"}) end, "non-PDF")
+		assert(#responses == 0)
 	end,
 }
