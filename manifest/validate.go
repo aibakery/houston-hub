@@ -297,6 +297,9 @@ func (m *Manifest) Validate() error {
 		if e := m.validatePredicate(p.If, "proxy", used); e != nil {
 			return fmt.Errorf("proxy[%d].if: %w", i, e)
 		}
+		if e := m.validateRuleAccess(p); e != nil {
+			return fmt.Errorf("proxy[%d]: %w", i, e)
+		}
 		if e := m.validateProxy(p, used); e != nil {
 			return fmt.Errorf("proxy[%d]: %w", i, e)
 		}
@@ -335,7 +338,7 @@ func (m *Manifest) Validate() error {
 // MaxAccessRows and MaxAccessLevels bound the access matrix a form can present.
 const (
 	MaxAccessRows   = 32
-	MaxAccessLevels = 4
+	MaxAccessLevels = 5
 )
 
 // validateAccess checks the matrix: access is declared only as rows, each an
@@ -376,41 +379,48 @@ func (m *Manifest) validateAccess() error {
 			return fmt.Errorf("access.%s: conditional rows require a none level", row.Name)
 		}
 	}
-	if m.native() {
-		mailboxRows := 0
-		for _, row := range m.Access {
-			if m.Proxy[0].Match.Protocol == "imap" && row.Name == "sending" && row.Rank("read") < 0 {
-				if len(row.Levels) != 2 || row.Levels[0].Value != "none" || row.Levels[1].Value != "send" {
-					return fmt.Errorf("IMAP sending access must have none and send levels")
-				}
-				continue
-			}
-			mailboxRows++
-			if row.Rank("read") < 0 || mailboxRows > 1 {
-				return fmt.Errorf("native protocols allow one mailbox/data access row with a read level, and IMAP optionally allows sending")
-			}
-		}
-	}
 	return nil
 }
 
 var levelRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
-// native reports whether the connector reaches its service through a native
-// protocol, whose writes Houston gates without proxy rules.
-func (m *Manifest) native() bool {
-	return len(m.Proxy) > 0 && m.Proxy[0].Match.Protocol != "http"
+// nativeAccess names the access row gating a native rule: its own access
+// field, else the manifest's only row. Without rows it is empty.
+func (m *Manifest) nativeAccess(p Proxy) string {
+	if p.Access == "" && len(m.Access) == 1 {
+		return m.Access[0].Name
+	}
+	return p.Access
 }
 
-// NativeWrites reports whether a native connector's access row allows writes:
-// its level is above read. Without a row, native writes are never allowed.
-func (m *Manifest) NativeWrites(access map[string]string) bool {
-	for _, row := range m.Access {
-		if row.Rank("read") >= 0 {
-			return row.Rank(access[row.Name]) > row.Rank("read")
+// validateRuleAccess checks a rule's access row: native rules name a row with
+// a read level, unless the manifest has at most one row. HTTP rules gate
+// themselves with if predicates instead.
+func (m *Manifest) validateRuleAccess(p Proxy) error {
+	if p.Match.Protocol == "http" {
+		if p.Access != "" {
+			return fmt.Errorf("access is only for native rules; HTTP rules use if")
+		}
+		return nil
+	}
+	name := m.nativeAccess(p)
+	if name == "" && len(m.Access) > 1 {
+		return fmt.Errorf("a native rule must name its access row")
+	}
+	if name != "" {
+		row, ok := m.AccessRow(name)
+		if !ok || row.Rank("read") < 0 {
+			return fmt.Errorf("access row %q must exist and have a read level", name)
 		}
 	}
-	return false
+	return nil
+}
+
+// NativeWrites reports whether a native rule's access row allows writes: its
+// level is above read. Without a row, native writes are refused.
+func (m *Manifest) NativeWrites(rule Proxy, access map[string]string) bool {
+	row, ok := m.AccessRow(m.nativeAccess(rule))
+	return ok && row.Rank(access[row.Name]) > row.Rank("read")
 }
 
 // validateSetupLink checks a manual method's token creation link: a literal

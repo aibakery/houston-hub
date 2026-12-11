@@ -26,7 +26,7 @@ help.functions.query = {
 	annotations = {readOnlyHint = true, openWorldHint = true},
 }
 function exports.query(name: string, ...: Arg): any
-	return await(db.command({args = {name, ...}, readOnly = true}))
+	return await(redis.command({args = {name, ...}, readOnly = true}))
 end
 
 if houston.allows("data:write") then
@@ -45,7 +45,7 @@ if houston.allows("data:write") then
 		annotations = {readOnlyHint = false, openWorldHint = true},
 	}
 	function exports.execute(name: string, ...: Arg): any
-		return await(db.command({args = {name, ...}, readOnly = false}))
+		return await(redis.command({args = {name, ...}, readOnly = false}))
 	end
 end
 

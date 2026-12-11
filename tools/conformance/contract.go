@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,6 +120,7 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		Facts      map[string]string   `json:"facts"`
 		Text       string              `json:"text"`
 		Auth       manifest.AuthMethod `json:"auth"`
+		Protocol   string              `json:"protocol"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, err
@@ -134,9 +136,15 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 			Help      string   `json:"help,omitempty"`
 			Returns   []any    `json:"returns,omitempty"`
 		}
+		access := withDefaults(m, in.Access)
+		draft, _ := m.ResolveDraft(manifest.Inputs{Access: access, Config: in.Config, Method: in.AuthMethod})
+		var active manifest.ProxyRules
+		for _, i := range draft.ProxyIndices {
+			active = append(active, m.Proxy[i])
+		}
 		err := call(ctx, binary, "connector-host", map[string]any{
-			"files": m.Files, "modules": modules, "access": m.AccessLevels(withDefaults(m, in.Access)), "config": in.Config,
-			"protocol": m.Proxy[0].Match.Protocol, "args": []any{},
+			"files": m.Files, "modules": modules, "access": m.AccessLevels(access), "config": in.Config,
+			"protocols": active.Protocols(), "args": []any{},
 			"auth": m.DiscoveryAuth(in.AuthMethod, in.Scopes, in.Facts),
 		}, &result)
 		return result, err
@@ -167,10 +175,15 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 	case "render_paths":
 		return in.Rules.RenderPaths(in.Context)
 	case "database":
-		if len(in.Rules) != 1 {
-			return nil, fmt.Errorf("expected one database proxy rule")
+		protocol := in.Protocol
+		if natives := slices.DeleteFunc(in.Rules.Protocols(), func(p string) bool { return p == "http" }); protocol == "" && len(natives) == 1 {
+			protocol = natives[0]
 		}
-		return in.Rules[0].ResolveDatabase(in.Context)
+		rule, ok := in.Rules.Native(protocol)
+		if !ok {
+			return nil, fmt.Errorf("expected an active native proxy rule; name its protocol when there are several")
+		}
+		return rule.ResolveDatabase(in.Context)
 	case "credentials":
 		return nil, m.RequireCredentials(in.Context)
 	case "discovery":

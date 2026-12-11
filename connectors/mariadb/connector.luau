@@ -36,7 +36,7 @@ help.functions.query = {
 	annotations = {readOnlyHint = true, openWorldHint = true},
 }
 function exports.query(sql: string, params: Params?): Result
-	return await(db.query({sql = sql, params = params, maxRows = MAX_ROWS, readOnly = true}))
+	return await(mysql.query({sql = sql, params = params, maxRows = MAX_ROWS, readOnly = true}))
 end
 
 if houston.allows("data:write") then
@@ -56,7 +56,7 @@ if houston.allows("data:write") then
 		annotations = {readOnlyHint = false, openWorldHint = true},
 	}
 	function exports.execute(sql: string, params: Params?): Result
-		return await(db.query({sql = sql, params = params, readOnly = false}))
+		return await(mysql.query({sql = sql, params = params, readOnly = false}))
 	end
 end
 

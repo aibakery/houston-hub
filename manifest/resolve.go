@@ -467,6 +467,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 	r.ConnectionFields = m.connectionOrder(r.ConfigFields, r.AuthFields)
 
 	var active ProxyRules
+	native := false
 	for i, p := range m.Proxy {
 		yes, err := EvaluatePredicate(p.If, *c)
 		if err != nil {
@@ -475,26 +476,24 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			}
 			continue
 		}
+		if p.Match.Protocol != "http" {
+			p.Access = m.nativeAccess(p)
+			yes = yes && r.Access[p.Access] != "none"
+		}
 		if yes {
+			native = native || p.Match.Protocol != "http"
 			r.ProxyIndices = append(r.ProxyIndices, i)
 			active = append(active, p)
 		}
 	}
-	valid := len(active) > 0
-	for _, p := range active {
-		if p.Match.Protocol != active[0].Match.Protocol {
-			valid = false
+	if len(active) == 0 {
+		if draft {
+			return r, nil
 		}
+		return r, fmt.Errorf("no proxy rule is active; raise an access row above none")
 	}
-	if !valid {
-		r.ProxyIndices = nil
-		if !draft {
-			return r, fmt.Errorf("require active proxy rules with one protocol")
-		}
-		return r, nil
-	}
-	if selected != "" && m.Auth[selected].RequiresAuthorization() && active[0].Match.Protocol != "http" {
-		return r, fmt.Errorf("OAuth requires HTTP proxy")
+	if native && selected != "" && m.Auth[selected].RequiresAuthorization() {
+		return r, fmt.Errorf("OAuth cannot be combined with a native protocol")
 	}
 	if !draft {
 		var err error
@@ -514,14 +513,15 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		if _, err := active.RenderPaths(preparation); err != nil {
 			return r, err
 		}
-		for i, p := range active {
-			if p.Match.Protocol != "http" {
-				if i > 0 {
-					break
-				}
-				if _, err := p.ResolveDatabase(*c); err != nil {
+		for _, protocol := range active.Protocols() {
+			if rule, ok := active.Native(protocol); ok {
+				if _, err := rule.ResolveDatabase(*c); err != nil {
 					return r, err
 				}
+			}
+		}
+		for _, p := range active {
+			if p.Match.Protocol != "http" {
 				continue
 			}
 			recipe := p.Action.httpRecipe("")

@@ -154,8 +154,8 @@ return function(call, raw, modules)
 	function m.renderPaths(r, context)
 		return call("render_paths", { rules = r.Proxy, context = context })
 	end
-	function m.database(r)
-		return call("database", { rules = r.Proxy, context = r.Context })
+	function m.database(r, protocol)
+		return call("database", { rules = r.Proxy, context = r.Context, protocol = protocol })
 	end
 	function m.credentials(context)
 		local _, err = call("credentials", { context = context })

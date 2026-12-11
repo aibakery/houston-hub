@@ -123,9 +123,6 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 			access[key] = value
 		}
 		resolved, err := m.Resolve(manifest.Inputs{Publisher: scenario.Publisher, Access: access, Config: scenario.Config, Auth: scenario.AuthConfig, Method: scenario.AuthMethod})
-		if err == nil && m.Proxy[resolved.ProxyIndices[0]].Action.Connection != nil {
-			_, err = m.Proxy[resolved.ProxyIndices[0]].ResolveDatabase(resolved.Context)
-		}
 		if scenario.SettingsError != "" {
 			if err == nil || !strings.Contains(err.Error(), scenario.SettingsError) {
 				return fmt.Errorf("fixture %s settings: want an error containing %q, got %v", name, scenario.SettingsError, err)
@@ -135,7 +132,7 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 		if err != nil {
 			return fmt.Errorf("fixture %s settings: %w", name, err)
 		}
-		input := map[string]any{"files": m.Files, "modules": modules, "access": resolved.Context.Access, "config": resolved.PublicConfig, "protocol": m.Proxy[resolved.ProxyIndices[0]].Match.Protocol, "args": []any{}, "structured_help": true}
+		input := map[string]any{"files": m.Files, "modules": modules, "access": resolved.Context.Access, "config": resolved.PublicConfig, "protocols": resolved.Proxy.Protocols(), "args": []any{}, "structured_help": true}
 		for fact := range scenario.Facts {
 			if _, declared := m.Auth[scenario.AuthMethod].TokenResponse.Facts[fact]; !declared {
 				return fmt.Errorf("fixture %s fact %s is not declared by auth method %q", name, fact, scenario.AuthMethod)

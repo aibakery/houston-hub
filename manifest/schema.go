@@ -155,6 +155,7 @@ func Schema() ([]byte, error) {
 		}
 		return map[string]any{"properties": p}
 	}
+	props("Proxy")["access"].(map[string]any)["description"] = "Native rules only: the access row gating the rule. Writes need a level above read, SMTP needs send, and none turns the rule off. Optional when the manifest has one row."
 	def("Proxy")["allOf"] = []any{
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "imap")}},
@@ -162,7 +163,7 @@ func Schema() ([]byte, error) {
 		},
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "http")}},
-			"then": map[string]any{"properties": map[string]any{"match": map[string]any{"required": []string{"host"}}, "action": forbid("connection")}},
+			"then": map[string]any{"properties": map[string]any{"match": map[string]any{"required": []string{"host"}}, "action": forbid("connection"), "access": false}},
 			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": map[string]any{"required": []string{"connection"}, "properties": map[string]any{"headers": false, "query": false, "rewrite": false, "basic_auth": false}}}},
 		},
 		map[string]any{
