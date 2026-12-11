@@ -3,20 +3,58 @@
 Email (IMAP/SMTP) and Calendar (CalDAV) use matching Houston illustrations instead of a
 provider logo. Branded connectors retain their provider marks.
 
-The style reference is Houston's landing-page
-[connector-libraries illustration](https://github.com/aibakery/houston/blob/84f5149b/app/internal/web/static/illustrations/connector-libraries.webp).
-Both icons were created with the built-in imagegen tool, then resized to the
-connector contract's 1024×1024 PNG dimensions with alpha preserved. The shipping
-assets live in `connectors/imap/icon.png` and `connectors/caldav/icon.png`.
+## Drawing and review
 
-## Email prompt
+Use Houston's [approved hero](https://github.com/aibakery/houston/blob/84f5149b/brand/agent-supercomputer/master.png)
+and [original commissioned character sheet](https://github.com/aibakery/houston/blob/84f5149b/brand/agent-supercomputer/references/agent-characters.jpg)
+as direct references for the drawing finish. These icons depict service objects;
+the character sheet supplies the ink style, not characters to include.
 
-Reference: the landing-page illustration above (style only).
+Keep one crisp near-black contour per edge, with restrained natural pressure
+changes at turns and overlaps. Outer contours establish the silhouette; finer
+structural lines explain folds and paper layers. Use clean ivory and blue fills
+and discreet overlap shading. Hatching should describe form only where needed.
+Avoid inflated forms, large black wedges, broad shadow bands and decorative scratches.
 
-> Use case: stylized-concept. Create one production connector icon for Houston's generic Email (IMAP/SMTP) connector. The reference image is STYLE REFERENCE ONLY: match the landing page's clean hand-drawn ink contour, warm cream objects, restrained pale blue details, and small selective pen hatching. Subject: a single plump cream paper envelope, closed triangular flap facing us, at a very slight lively tilt, with one small pale blue postage stamp in the upper right. Compact recognizable envelope silhouette; broad confident almost-black hand-inked outlines, understated paper folds and only a few hatch strokes. Simplify strongly for legibility at 32 and 48 pixels; no surrounding scene, desk, computer, logo, letters, lettering, words, numbers, drop shadow, frame or decoration. Center with 10 percent clear margin on all sides. True transparent background, opaque cream paper, square 1024x1024 PNG. Clean warm analog illustration that belongs beside the referenced Houston artwork, not a flat geometric line icon or a photorealistic object.
+Review beside details from the original hero at enlarged and actual 32, 40 and
+48 pixel sizes, on light and dark backgrounds. Judge line hierarchy and contrast
+together: a dark source line can still fade when reduced below one display pixel.
+Preserve continuous main contours and clearly separated calendar date marks.
+Do not globally thin the artwork based only on its enlarged appearance.
 
-## Calendar prompt
+## Files and export
 
-Reference: the generated Email icon (style only).
+The shipping assets are `connectors/imap/icon.png` and
+`connectors/caldav/icon.png`. Both were created and refined with built-in imagegen.
+Crop to visible artwork bounds, ignoring near-transparent fringe pixels, then
+resize to the connector contract's 1024×1024 PNG dimensions with alpha preserved.
+Verify that visible artwork (at least 50% alpha) reaches every edge. Include no
+empty border rows or columns; transparent silhouette corners are intentional.
+Layout spacing belongs to the consuming UI, not the image file.
 
-> Use case: stylized-concept. Create one production connector icon for Houston's generic CalDAV calendar connector. Input image is STYLE REFERENCE ONLY, not an edit target. Make the matching calendar icon in exactly this clean hand-drawn style: warm cream fill, pale blue accent, near-black confidently inked irregular contour, just a few light diagonal hatch marks, opaque object on transparent background. Subject: a compact physical tear-off desk calendar, front facing with a very slight tilt, two chunky binding loops at the top, one pale blue horizontal header band, warm cream sheet and a simple grid of six generous dark marks suggesting dates, with one blue outlined square suggesting a selected day. No letters or numbers. Thick readable outer contour, subtle cream paper layers only at bottom edge. Strong simple silhouette legible at 32 and 48 pixels, not an elaborate scene or thin geometric line icon. Center with 10 percent clear margin on all sides. True transparent background. Square 1024x1024 PNG. No envelope, stamp, logo, text, border, cast shadow or surrounding decoration.
+## Email prompts
+
+Initial drawing inputs: original character sheet and approved hero.
+
+> Use case: stylized-concept. Draw a single Houston Email connector illustration. STYLE REFERENCES: image 1 is the original commissioned artist character sheet; image 2 is the approved Houston hero. Study the disciplined crisp black ink of the ChatGPT ribbon folds and the hero's cream computer casings. No characters or computers in the result. Subject: a simple closed warm-ivory square paper envelope, slightly tilted, modest rounded paper corners, one triangular flap, two subordinate lower seams, one small plain rectangular pale-blue postage stamp. This is folded stationery, thin and flat. Use one decisive clean near-black contour with naturally restrained pressure variation, slightly heavier at overlaps and rounded turns, thinner along lit edges. Keep ink substantial enough to read clearly at 32 and 40 pixels; no disappearing hairline outer edges. Interior folds are finer than the outer contour. Every line has a hard crisp edge and solid opaque dark core. Clean almost-flat ivory fill, a clear pale blue stamp, at most one discreet flat warm shadow plane beneath flap. Just one tiny group of 3 purposeful fine dark hatch marks. The paper shape should be calm and precise, like an object drawn by the artist of the references. No inflated pillow shape, marker outline, big black wedges, airbrush, glossy gradients, glow, paper texture, grain, smudges, doubled contours or pale scratch marks. Compose as a tightly framed standalone near-square silhouette, complete visible outline touching image bounds, zero padding, no shadow outside silhouette. True transparent background, opaque cream interior; clean alpha edges without colored/white fringe. Square PNG. No words, letters, numbers, borders, surrounding scene or extra objects.
+
+Cleanup inputs: initial Email drawing, approved hero and original character sheet.
+
+> Use case: precise-object-edit. Image1 is the Email edit target. Images2 and3 are the approved Houston hero and original artist sheet, authoritative for clean ink finish. Make a bounded ink cleanup, preserving the envelope silhouette, composition, ivory paper, small blue stamp, and strong readability. Keep the current average OUTER contour weight: do NOT globally thin it. Introduce subtle natural pen-pressure changes along its long contours, gently slimmer lit top spans and slightly stronger corners/overlaps, roughly2:1 maximum variation, with a solid crisp black core throughout. Make the flap's main V slightly subordinate to the outer silhouette by reducing only its heaviest portions about15%, with neat restrained tapered joins. Keep the lower seams fine but distinct. Remove the broad tan shadow band underneath the flap entirely; retain only a very narrow localized warm overlap accent near the bottom tip. Remove the three decorative black slash marks at upper left entirely. No replacement hatch decoration. Keep the drawing disciplined and simple like the hero's hardware: clean near-black ink, almost-flat bright ivory and pale blue, no texture, fuzz, gradients, smudges, marker wedges or inflated geometry. Preserve a complete crisp alpha silhouette, true transparency, opaque interior. Tight artwork crop, zero internal padding. No added objects or text.
+
+Optical-balance edit inputs: cleaned Email, cleaned Calendar, original character
+sheet and approved hero. This adjusts Email's main contour for prominence beside
+Calendar at actual UI sizes while keeping its folds subordinate.
+
+> Use case: precise-object-edit. Image1 is the cleaned Email icon to edit. Image2 is the Calendar companion for optical balance; image3 is the original artist sheet and image4 the approved hero. Preserve the Email's exact shape, tilt, warm ivory fill, blue stamp, layout and restrained drawing. Make ONE small-size optical correction: the outer envelope silhouette currently disappears into gray at32–40px beside the calendar. Increase ONLY the dominant outer contour by about1.7x, in clean solid near-black ink. At1024px final image this contour should be about28–34px wide, with gently slimmer lit upper edges22–26px and modestly heavier lower corners34–38px. The contour must have a continuous opaque-looking dark core when reduced to32px. Preserve natural restrained pressure variation, without pooled black wedges or inflated corners. Keep the flap V subordinate at about55–65% of the outer weight, with a tiny gentle thickening at its central overlap only; the two lower seams stay fine. Keep stamp lines unchanged. Absolutely no thickening of all details, no uniform marker border, no new texture/hatching/shadow bands. Maintain clean near-flat cream and blue fills, precise single edges, true transparent background and opaque interior. Zero padding: entire visible silhouette touches all four image boundaries, do not clip the outline. Square PNG. No new elements.
+
+## Calendar prompts
+
+Initial drawing inputs: original character sheet and approved hero.
+
+> Use case: stylized-concept. Create one compact Houston Calendar (CalDAV) illustration in the drawing style of the supplied sources. Reference1 is the original artist character sheet, reference2 is the approved hero; their precise editorial pen drawing is authoritative. Draw a small flat ivory paper calendar, slight natural tilt, a pale blue header, two small dark wire binding loops, six small dark ink date marks in two rows (one blue selected mark), and a subtle second sheet at the bottom. Clearly constructed paper object, modestly rounded corners, thin wire loops, no swollen shapes. Ink each edge with one confident clean black pen stroke, subtle organic pressure variation, slightly weighted joins and overlaps. Dominant contours should remain clear and dark at 32px, with slimmer structural interior lines and just two short delicate hatch strokes describing one paper overlap. Use a coherent contour hierarchy, not a uniform vector stroke and not large black taper wedges. Clean ivory and pale blue almost-flat fills; at most one tiny flat beige shadow where sheets overlap. No airbrushed shading, gloss, texture, grain, roughness, dry brush, glow, double edges or pale scratches. Six date marks should be small crisp solid ink rectangles or short dashes, not large outlined empty boxes. Keep the date sheet spacious. Compact near-square silhouette, tightly cropped to visible artwork without padding, full outline intact. True transparent background with opaque paper, clean alpha without colored or white fringe. Square PNG. No words, numbers, letters, characters, scenery, external cast shadow or decoration.
+
+Cleanup inputs: initial Calendar drawing, cleaned Email companion, approved hero
+and original character sheet.
+
+> Use case: precise-object-edit. Image1 is the Calendar edit target. Image2 is the cleaned Email companion; images3 and4 are the approved hero and original artist sheet. Make a bounded cleanup only. Preserve the calendar's complete form, compact charcoal wire loops, ivory sheet, blue header, six small solid date marks including one blue, tilt and thin layered lower paper edge. Remove the three decorative diagonal slash marks at lower right, without adding other hatching. Match the Email's disciplined near-black pen line: keep the current average contour strength for 32px legibility, with modest organic pressure variation along long contours and gently weighted turns/overlaps, not a uniform vector outline and not oversized calligraphic wedges. Structural header separator is slightly finer than outer silhouette. Refine to one clean decisive crisp line per edge. The wire loops stay slender and well defined. Clean almost-flat ivory and pale-blue fills, only one discreet flat overlap accent between pages; no airbrush, gloss, texture, gradients, fuzz, double edges or colored fringe. Preserve solid date marks; do not change them to hollow boxes. No change of composition, no added objects, symbols, text or scene. Square PNG, opaque object on genuine transparent background, tightly cropped to visible artwork with zero padding and complete outline.
