@@ -22,11 +22,12 @@ surface sharing a small request layer.
 
 1. Read the provider's official API and authentication documentation. List the
    operations, required permissions, pagination and file-transfer behavior.
-2. Create a bundle with a manifest, pure-initializing Luau entrypoints, official
-   provider icon, account-user README and SETUP, and behavior fixtures.
+2. Create a bundle with a manifest, optional pure-initializing Luau entrypoints,
+   official provider icon, account-user README and SETUP, and behavior fixtures.
 3. Implement operations using the runtime examples below. Keep credentials in
    manifest injection rules, and derive both exports and help from effective access.
-4. Validate the real bundle with Houston's current runtime and Luau fixtures.
+4. Validate the real bundle with Houston's current tools. Native-only volumes use
+   JSON settings fixtures; Lua functions use the runtime and Luau fixtures.
 5. Commit and push the source, then register its repository, revision and manifest
    path in Houston's Hub. Connection admins configure account credentials when adding a connection.
 6. Connect a test account using the same flow account users see. Check discovery,
@@ -37,8 +38,10 @@ Use [runtime examples](#runtime-examples), [Luau practices](docs/luau-practices.
 as the detailed references for these steps.
 
 A connector release serves one service through one selected native protocol. The
-manifest controls setup and credential injection. Its Luau entrypoints return
-plain tables of public functions, which Houston executes on the server. Caller
+manifest controls setup and credential injection. Native volume declarations
+can supply the entire connector, with manifest `help` describing their use.
+Optional Luau entrypoints return plain tables of public functions, which Houston
+executes on the server. Caller
 scripts invoke those functions with JSON data; they never receive transport
 handles, credentials, or connector source authority.
 
@@ -80,12 +83,14 @@ connectors/example/
   tests/behavior.luau
 ```
 
-Connector implementations and tests must be Luau (`.luau`, or Lua-compatible
-`.lua`). Keep provider expectations in each bundle's `tests/` directory.
+Connector function implementations and their tests must be Luau (`.luau`, or
+Lua-compatible `.lua`). Native-only connectors use JSON conformance scenarios.
+Keep provider expectations in each bundle's `tests/` directory.
 Shared Go code in `manifest/`, `assets/` and `tools/` validates all bundles;
 never add a provider-specific Go test or a provider list to the runner.
 The repository's `vet.yaml` enforces this source layout.
-`files` is a required nonempty array of entrypoints. Private imports use exact
+`files` is a nonempty array when present, required unless native `volumes` are
+declared. Omit it for a native-only connector. Private imports use exact
 canonical paths relative to the manifest, such as `require("lib/pagination.luau")`.
 Every imported file belongs to the pinned release; imports cannot cross bundles.
 Entrypoints return functions or nested namespace tables, plus optional `help`
@@ -924,6 +929,82 @@ draft return warnings alongside `sent = true`; do not repeat the send to repair
 filing. A lost final SMTP response reports an uncertain outcome, not permission
 to retry. SMTP submission requires the `houston-native-v2` runtime contract.
 
+SFTP, FTPS, SMB and NFS expose native filesystem bindings. The manifest declares
+`match.protocol = "sftp"` and
+`action.sftp` with `host`, optional `port` (22), `root`, `user`, `host_key` and
+exactly one resolved `password` or `private_key`; `key_passphrase` is optional
+with a private key. Credential fields reference secrets. `host_key` is a SHA256
+SSH fingerprint or public-key line. Only public internet destinations are
+supported; configure a server account confined to the intended directory.
+
+FTPS uses protocol `ftp` and `action.ftp` with `host`, `root`, `user`, a secret
+`password`, optional `port`, `mode` (`starttls` default or `tls`) and optional
+`ca` PEM trust roots. Both TLS modes verify the hostname and certificate on both
+channels. The server must implement MLST/MLSD and passive TLS transfers.
+SMB uses protocol `smb` and `action.smb` with `host`, `root`, `user`, a secret
+`password`, required `share`, optional `domain` and `port` (445). It requires
+encrypted SMB 3.1.1. Neither protocol permits an insecure downgrade.
+
+NFS uses protocol `nfs` and `action.nfs` with `host`, `root`, secret references
+`certificate` and `private_key`, optional `port` (2049), optional PEM `ca`, and
+public `uid`/`gid` integers or templates (default 65534, range 0–2147483647).
+It requires NFSv4.0 over verified mutual RPC-with-TLS (TLS 1.3, `sunrpc` ALPN).
+The server must restrict the client certificate to its export and user/group IDs.
+Plain NFS, NFSv3, referrals and Kerberos are not supported.
+
+File operations use canonical paths beneath the mount. Listings fail rather than
+truncate beyond 10,000 entries or 4 MiB metadata; files are limited to 256 MiB.
+Writes and filesystem mutations require native write access. Removal is
+nonrecursive. Writes stage a sibling file before atomic replacement; SFTP needs
+its POSIX rename extension, while SMB and NFS use native replacement. FTPS is
+read-only. Interrupted writes can leave staging files; `commit_unknown` means
+inspect the destination before retrying. Reads preserve binary bytes and fail
+on known credential echoes instead of substituting text.
+
+Optional `volumes` metadata binds the connection or named subobjects to the
+configured native storage transport:
+
+```json
+"volumes": {
+  ".": { "native": "storage", "root": "." },
+  "files.archive": { "native": "storage", "root": "archive" }
+}
+```
+
+Only SFTP, FTPS, SMB and NFS proxies support native bindings. A binding's static
+relative root narrows the configured root; `.` preserves it. Discovery derives
+credential-free descriptors from the manifest and native access. Lua exports and
+callbacks do not implement native file operations or choose their credentials.
+Root scripts use `await(fs.mount(connection))` or
+`await(fs.mount(connection.files.archive))` and pass the returned `.path` to
+ordinary file consumers. Copied or forged tables cannot grant mounting authority.
+Connector code cannot mount connections or inherit the root's mounts.
+
+A native-only bundle omits `files` and can provide literal manifest `help` (up to
+64 KiB). Houston combines that text with native filesystem guidance for the
+connection's `help()`. Optional `files` entrypoints can add ordinary functions
+and configured function help, but storage protocols expose no raw native request
+primitive to Lua. Do not write wrappers for native filesystem operations.
+
+Native-only bundles use `tests/*.json` publication scenarios with `scenario`
+configuration/authentication/access, expected `protocol`, an exact `volumes`
+descriptor map and optional expected `public_config` fields (`null` asserts an
+absent field). A scenario's `settings_error` can check a refused configuration.
+Cover every auth method and proxy alternative, plus read and write access when
+declared. These checks execute resolution and descriptor projection in Go and
+need no Lua runtime. Bundles with Lua entrypoints retain their Lua behavioral
+fixtures and configured function/help checks.
+
+Native sessions stream directly, without whole-file local staging. Read seeks
+reopen at a native offset and provide no snapshot guarantee; FTPS cannot seek.
+Writes cannot seek and require native atomic replacement, so FTPS mounts are
+read-only. Explicit close publishes the remote staging file after fresh
+authorization; abandoning a file never requests commit. Uncertain publication
+returns `commit_unknown` and must not be retried automatically. Revocation and
+configuration changes cancel native sessions. Root scripts use `fs.mkdir`,
+`fs.rename`, `fs.remove` and `fs.copy` for mutations and transfers. Do not return
+credentials or provider handles through optional exports.
+
 Initialize JSON arrays with `json.decode("[]")`, including arrays that may be
 empty. A plain empty Luau table encodes as a JSON object. For example,
 `local folders: {{id: string, name: string}} = json.decode("[]")` preserves the
@@ -1395,7 +1476,7 @@ the same syntax, `access = "code:write"`, and `m.endpointRules()` checks that
 its route carries the matching `allows` gate. Records without `access` are
 available at every level.
 
-Native protocols (databases, Redis, IMAP) declare at most one mailbox/data row,
+Native protocols (databases, Redis, IMAP, SFTP, FTPS, SMB) declare at most one mailbox/data row,
 and it must have a `read` level. For IMAP, that row may be named `sending` and
 include a `send` level, or a separate `sending` row may have exactly `none` and
 `send` levels. Houston allows native mailbox/data writes only when the mailbox row is above
@@ -1616,6 +1697,7 @@ if present then
     -- matches.matches contains {path, line, text}; check matches.truncated.
 end
 local names = await(fs.list("reports")) -- Sorted immediate child names.
+local copied = await(fs.copy("report.txt", "report-backup.txt")) -- Byte count.
 
 local output = fs.open("report.txt.gz", "w")
 output:write(gzip.encode(fs.open("report.txt", "r")))
@@ -1630,6 +1712,9 @@ or buffer of at most 8 MiB converts to a string at once, refusing a result over
 handles supported Content-Encoding automatically; a `.gz` filename by itself does
 not trigger decoding. File paths refer to the user's execution session, not the
 server's general filesystem. Close files after explicit reads and seeks too.
+Connector workspace files support `fs.copy` through the same bounded file
+handles. Directory mutations and detailed listings are root filesystem features;
+connector code cannot mount volumes or use another connection's mounted handles.
 
 ### ZIP archives
 

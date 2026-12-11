@@ -281,6 +281,12 @@ func requestPath(raw string) (string, error) {
 	return p, nil
 }
 func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
+	if p.Action.FTP != nil && p.Match.Protocol != "ftp" || p.Action.SMB != nil && p.Match.Protocol != "smb" || p.Action.NFS != nil && p.Match.Protocol != "nfs" {
+		return fmt.Errorf("storage settings must match the transport protocol")
+	}
+	if p.Action.SFTP != nil && p.Match.Protocol != "sftp" {
+		return fmt.Errorf("SFTP settings require an SFTP rule")
+	}
 	if smtp := p.Action.SMTP; smtp != nil {
 		if p.Match.Protocol != "imap" {
 			return fmt.Errorf("SMTP submission requires an IMAP rule")
@@ -394,7 +400,7 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 		}
 	case "postgres", "mysql", "clickhouse", "redis", "imap":
 		c := p.Action.Connection
-		if c == nil || p.Match.Host != nil || p.Match.Method != nil || p.Match.Path != nil || p.Match.OpaquePathParameters != nil || p.Match.ColonPathParameters != nil || p.Match.Header != nil || p.Action.Headers.Set != nil || p.Action.Headers.Remove != nil || p.Action.Query != nil || p.Action.BasicAuth != nil || p.Action.Rewrite != nil {
+		if c == nil || p.hasHTTPFields() {
 			return fmt.Errorf("native protocol requires action.connection and forbids HTTP filters/actions")
 		}
 		if c.TLS != nil {
@@ -422,17 +428,8 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 		if p.Match.Protocol == "redis" && !strings.Contains(c.Database, "{{") && !redisDatabase(c.Database) {
 			return fmt.Errorf("invalid Redis database index")
 		}
-		if c.Port != nil {
-			if s, ok := c.Port.(string); ok {
-				if e := m.template(s, "port", used); e != nil {
-					return e
-				}
-			} else {
-				n, ok := integer(c.Port)
-				if !ok || n < 1 || n > 65535 {
-					return fmt.Errorf("invalid database port")
-				}
-			}
+		if err := m.validateNativePort(c.Port, used); err != nil {
+			return err
 		}
 		dest := []string{c.Host}
 		if s, ok := c.Port.(string); ok {
@@ -444,8 +441,45 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 		if err := m.publisherRecipient([]string{c.User, c.Password}, dest); err != nil {
 			return err
 		}
+	case "sftp":
+		if p.Action.SFTP == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("SFTP requires action.sftp and forbids other transport settings")
+		}
+		return m.validateSFTP(*p.Action.SFTP, used)
+	case "ftp":
+		if p.Action.FTP == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("FTP requires action.ftp and forbids other transport settings")
+		}
+		return m.validateFTP(*p.Action.FTP, used)
+	case "smb":
+		if p.Action.SMB == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("SMB requires action.smb and forbids other transport settings")
+		}
+		return m.validateSMB(*p.Action.SMB, used)
+	case "nfs":
+		if p.Action.NFS == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("NFS requires action.nfs and forbids other transport settings")
+		}
+		return m.validateNFS(*p.Action.NFS, used)
 	default:
 		return fmt.Errorf("unknown proxy protocol")
+	}
+	return nil
+}
+
+func (p Proxy) hasHTTPFields() bool {
+	return p.Match.Host != nil || p.Match.Method != nil || p.Match.Path != nil || p.Match.OpaquePathParameters != nil || p.Match.ColonPathParameters != nil || p.Match.Header != nil || p.Action.Headers.Set != nil || p.Action.Headers.Remove != nil || p.Action.Query != nil || p.Action.BasicAuth != nil || p.Action.Rewrite != nil
+}
+
+func (m *Manifest) validateNativePort(port any, used map[string]bool) error {
+	if port == nil {
+		return nil
+	}
+	if value, ok := port.(string); ok {
+		return m.template(value, "port", used)
+	}
+	if number, ok := integer(port); !ok || number < 1 || number > 65535 {
+		return fmt.Errorf("invalid native port")
 	}
 	return nil
 }

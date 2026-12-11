@@ -17,15 +17,17 @@ type Manifest struct {
 	SchemaVersion   int                   `json:"schema_version"`
 	Name            string                `json:"name"`
 	Description     string                `json:"description,omitempty"`
+	Help            string                `json:"help,omitempty"`
 	Setup           string                `json:"setup,omitempty"`
 	Warning         string                `json:"warning,omitempty"`
 	Stateless       bool                  `json:"stateless,omitempty"`
 	Connections     ConnectionPolicy      `json:"connections,omitempty"`
 	Icon            string                `json:"icon,omitempty"`
 	VerificationKey string                `json:"verification_key,omitempty"`
-	Files           []string              `json:"files"`
+	Files           []string              `json:"files,omitempty"`
 	Access          []AccessRow           `json:"access,omitempty"`
 	RateLimits      map[string]RateLimit  `json:"rate_limits,omitempty"`
+	Volumes         map[string]Volume     `json:"volumes,omitempty"`
 	Config          map[string]Field      `json:"config,omitempty"`
 	Publisher       map[string]Field      `json:"publisher,omitempty"`
 	Auth            map[string]AuthMethod `json:"auth,omitempty"`
@@ -252,6 +254,10 @@ type ProxyAction struct {
 	BasicAuth  *BasicAuth          `json:"basic_auth,omitempty"`
 	Connection *DatabaseConnection `json:"connection,omitempty"`
 	SMTP       *SMTPSubmission     `json:"smtp,omitempty"`
+	SFTP       *SFTPConnection     `json:"sftp,omitempty"`
+	FTP        *FTPConnection      `json:"ftp,omitempty"`
+	SMB        *SMBConnection      `json:"smb,omitempty"`
+	NFS        *NFSConnection      `json:"nfs,omitempty"`
 }
 
 // SMTPSubmission adds authenticated sending to an IMAP connection. Mode selects

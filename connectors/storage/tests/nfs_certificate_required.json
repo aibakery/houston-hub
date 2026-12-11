@@ -1,0 +1,19 @@
+{
+  "scenario": {
+    "auth_config": {
+      "private_key": "synthetic-client-key"
+    },
+    "auth_method": "certificate",
+    "config": {
+      "host": "storage.example.com",
+      "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "nfs_gid": 1002,
+      "nfs_uid": 1001,
+      "protocol": "nfs",
+      "root": "/files",
+      "share": "files",
+      "username": "fixture-user"
+    },
+    "settings_error": "certificate"
+  }
+}

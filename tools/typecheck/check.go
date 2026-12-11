@@ -40,7 +40,7 @@ type HttpHeaders = {[string]: {string}}
 type HttpRequest = {url:string,method:string,headers:HttpHeaders?,body:ByteSource?,timeoutMs:number?}
 type HttpResponse = {statusCode:number,headers:HttpHeaders,body:StreamReader}
 type MultipartPart = {name:string,body:ByteSource,filename:string?,contentType:string?}
-type FileStat = {size:number,isFile:boolean}
+type FileStat = {size:number,isFile:boolean,isDirectory:boolean,kind:"file" | "directory" | "symlink",modifiedAt:number?}
 type GrepResult = {matches:{{path:string,line:number,text:string}},skipped:{{path:string,reason:string}},truncated:boolean}
 type PackedResults<T> = {[number]: T, n: number}
 local await: <T>(Operation<T>, number?) -> T = nil :: any
@@ -80,6 +80,7 @@ local fs: {
     stat:(string)->Operation<FileStat>,
     exists:(string)->Operation<boolean>,
     list:(string?)->Operation<{string}>,
+    copy:(string,string)->Operation<number>,
     grep:(string,string?)->Operation<GrepResult>,
     signedGetUrl:(string,number?)->Operation<string>,
     signedPutUrl:(string,number?)->Operation<string>,

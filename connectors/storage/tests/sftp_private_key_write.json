@@ -1,0 +1,36 @@
+{
+  "protocol": "sftp",
+  "public_config": {
+    "certificate": null,
+    "key_passphrase": null,
+    "password": null,
+    "private_key": null,
+    "protocol": "sftp"
+  },
+  "scenario": {
+    "access": {
+      "data": "write"
+    },
+    "auth_config": {
+      "key_passphrase": "synthetic-passphrase-secret",
+      "private_key": "synthetic-private-key-secret"
+    },
+    "auth_method": "private_key",
+    "config": {
+      "host": "storage.example.com",
+      "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "nfs_gid": 1002,
+      "nfs_uid": 1001,
+      "protocol": "sftp",
+      "root": "/files",
+      "share": "files",
+      "username": "fixture-user"
+    }
+  },
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": true
+    }
+  }
+}

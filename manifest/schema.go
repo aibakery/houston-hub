@@ -74,7 +74,7 @@ func Schema() ([]byte, error) {
 	enum("OAuthShared", "method", "GET", "POST")
 	enum("ConnectionLabelRequest", "method", "GET", "POST")
 	enum("ResponseCheck", "op", "exists", "equals")
-	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap")
+	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap", "sftp", "ftp", "smb", "nfs")
 	enum("Manifest", "icon", "icon.svg", "icon.png")
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["minItems"] = 1
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["uniqueItems"] = true
@@ -84,6 +84,13 @@ func Schema() ([]byte, error) {
 	props("ProxyMatch")["colon_path_parameters"].(map[string]any)["items"] = map[string]any{"type": "string", "pattern": `^[A-Za-z_][A-Za-z0-9_]*$`}
 	props("ProxyMatch")["colon_path_parameters"].(map[string]any)["description"] = "Placeholder names whose values may contain a colon, plain or percent-encoded, such as a URN; other placeholders, bare or before a {name}:verb suffix, refuse colons. Opaque parameters already accept colons and cannot be repeated here."
 	props("Manifest")["schema_version"] = map[string]any{"const": SchemaVersion}
+	def("Manifest")["anyOf"] = []any{
+		map[string]any{"required": []string{"files"}},
+		map[string]any{"required": []string{"volumes"}, "properties": map[string]any{"volumes": map[string]any{"minProperties": 1}}},
+	}
+	props("Manifest")["files"].(map[string]any)["description"] = "Optional Luau entrypoints for functions. Required when no native filesystem binding is declared; omit for native-only connectors."
+	props("Manifest")["help"].(map[string]any)["maxLength"] = 64 << 10
+	props("Manifest")["help"].(map[string]any)["description"] = "Literal connector help, bounded to 64 KiB UTF-8. Prepended to configured Lua help, followed by native filesystem guidance when applicable; never template-resolved."
 	props("Manifest")["access"].(map[string]any)["maxItems"] = MaxAccessRows
 	props("Manifest")["access"].(map[string]any)["description"] = "The access matrix: rows the user sets to one level each, ordered by display. Predicates read them with {{ allows access.<row> \"<level>\" }}; is access.<row> is allowed only on scope groups."
 	props("AccessRow")["name"].(map[string]any)["pattern"] = nameRE.String()
@@ -97,6 +104,16 @@ func Schema() ([]byte, error) {
 	props("Manifest")["rate_limits"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String()}
 	props("Manifest")["rate_limits"].(map[string]any)["maxProperties"] = 64
 	props("Manifest")["rate_limits"].(map[string]any)["description"] = "Connection budgets consumed explicitly by connector code. Zero blocks consumption. Changes do not require reconnecting."
+	props("Manifest")["volumes"].(map[string]any)["propertyNames"] = map[string]any{"pattern": volumeObjectPattern, "not": map[string]any{"anyOf": []any{
+		map[string]any{"pattern": "^(" + strings.Join(reservedVolumeRoots, "|") + `)(\.|$)`},
+		map[string]any{"pattern": `\.(` + strings.Join(reservedVolumeMembers, "|") + `)(\.|$)`},
+	}}}
+	props("Manifest")["volumes"].(map[string]any)["maxProperties"] = MaxVolumes
+	props("Manifest")["volumes"].(map[string]any)["description"] = "Native filesystem bindings by connection object path; '.' binds the connection itself. Bindings narrow the configured native storage root and grant no additional access."
+	props("Volume")["native"] = map[string]any{"const": "storage"}
+	props("Volume")["root"].(map[string]any)["minLength"] = 1
+	props("Volume")["root"].(map[string]any)["maxLength"] = 4096
+	props("Volume")["root"].(map[string]any)["description"] = "Canonical relative subdirectory of the configured native root, or '.'. Static only; templates, absolute paths and parent traversal are forbidden."
 	props("RateLimit")["optional"].(map[string]any)["description"] = "Allow users to disable this budget. Budgets are enabled by default."
 	props("RateLimit")["period_seconds"].(map[string]any)["description"] = "Default window duration in seconds; users may edit it from 1 second to 365 days. Existing windows retain their reset time."
 	props("RateLimit")["label"].(map[string]any)["minLength"] = 1
@@ -163,7 +180,16 @@ func Schema() ([]byte, error) {
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "http")}},
 			"then": map[string]any{"properties": map[string]any{"match": map[string]any{"required": []string{"host"}}, "action": forbid("connection")}},
-			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": map[string]any{"required": []string{"connection"}, "properties": map[string]any{"headers": false, "query": false, "rewrite": false, "basic_auth": false}}}},
+			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": forbid("headers", "query", "rewrite", "basic_auth")}},
+		},
+		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "sftp")}},
+			"then": map[string]any{"properties": map[string]any{"action": map[string]any{"required": []string{"sftp"}, "properties": map[string]any{"connection": false}}}},
+			"else": map[string]any{"properties": map[string]any{"action": forbid("sftp")}},
+		},
+		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"postgres", "mysql", "clickhouse", "redis", "imap"}}}}}},
+			"then": map[string]any{"properties": map[string]any{"action": map[string]any{"required": []string{"connection"}}}},
 		},
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "imap")}},
@@ -172,7 +198,34 @@ func Schema() ([]byte, error) {
 		},
 	}
 	props("SMTPSubmission")["connection"] = map[string]any{"allOf": []any{props("SMTPSubmission")["connection"], forbid("database")}}
+	for _, protocol := range []string{"ftp", "smb", "nfs"} {
+		def("Proxy")["allOf"] = append(def("Proxy")["allOf"].([]any), map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", protocol)}},
+			"then": map[string]any{"properties": map[string]any{"action": map[string]any{"required": []string{protocol}, "properties": map[string]any{"connection": false}}}},
+			"else": map[string]any{"properties": map[string]any{"action": forbid(protocol)}},
+		})
+	}
+	for _, transport := range []string{"FTPConnection", "SMBConnection"} {
+		for _, field := range []string{"host", "root", "user", "password"} {
+			props(transport)[field].(map[string]any)["minLength"] = 1
+		}
+	}
+	props("SMBConnection")["share"].(map[string]any)["minLength"] = 1
+	for _, field := range []string{"host", "root", "certificate", "private_key"} {
+		props("NFSConnection")[field].(map[string]any)["minLength"] = 1
+	}
+	for _, field := range []string{"uid", "gid"} {
+		props("NFSConnection")[field] = map[string]any{"oneOf": []any{map[string]any{"type": "integer", "minimum": 0, "maximum": 2147483647}, map[string]any{"type": "string", "minLength": 1}}}
+	}
+	props("FTPConnection")["mode"].(map[string]any)["description"] = "starttls (default, explicit FTPS) or tls (implicit FTPS), or a nonsecret setting template. Both require verified TLS on control and data channels."
+	props("FTPConnection")["ca"].(map[string]any)["description"] = "Optional PEM trust roots or a pem-formatted setting template; the configured hostname is always verified."
 	props("SMTPSubmission")["mode"].(map[string]any)["description"] = "tls for implicit TLS (default port 465), or starttls for mandatory STARTTLS (default port 587); a public setting template is allowed."
+	for _, name := range []string{"host", "root", "user", "host_key"} {
+		props("SFTPConnection")[name].(map[string]any)["minLength"] = 1
+	}
+	props("SFTPConnection")["host_key"].(map[string]any)["description"] = "Required server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template."
+	def("SFTPConnection")["anyOf"] = []any{map[string]any{"required": []string{"password"}}, map[string]any{"required": []string{"private_key"}}}
+	def("SFTPConnection")["dependentRequired"] = map[string]any{"key_passphrase": []string{"private_key"}}
 
 	props("AuthMethod")["refresh_response"] = map[string]any{"allOf": []any{props("AuthMethod")["refresh_response"], forbid("facts", "label")}}
 
