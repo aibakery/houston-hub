@@ -1135,11 +1135,14 @@ results as well as authentication and protocol behavior. See the
 ## Documentation and recommended manifest layout
 
 Treat the overview, setup instructions and config form as one guided experience.
-Make each step short, easy to scan and useful for the person's current choices.
-Use [FlashDrive](connectors/flashdrive/houston.json) as the presentation example:
-a concise summary, minimal setup, clear access choices and Markdown guidance
-beside the fields it explains. Follow this style for new and reworked connectors;
-existing connectors can adopt it incrementally.
+**The connection setup card is a form, not a reference manual.** People should
+be able to start connecting without scrolling through introductory prose.
+Use [Gmail](connectors/gmail/README.md) and
+[Dropbox](connectors/dropbox/README.md) as the default examples: a short benefit
+summary, a brief introduction and secondary details folded under `## Advanced`.
+Use [FlashDrive](connectors/flashdrive/houston.json) for guidance beside inputs
+that follows the current choices. Follow this style for new and reworked
+connectors; existing connectors can adopt it incrementally.
 
 Write the shortest useful README and SETUP. README answers “What can my AI do,
 and what access am I granting?” SETUP answers “How do I connect my account?”
@@ -1157,7 +1160,11 @@ Use README frontmatter `description` for a single short, concrete sentence about
 the benefit. For example: “Give your AI access to your FlashDrive folders, with
 fine-grained access control.” Avoid feature inventories, protocol names and
 implementation details in this summary. The README body should use one title and
-a short overview; add capability bullets only when they help someone decide.
+normally two or three short sentences before `## Advanced`: what your AI can do,
+how to connect, and any essential access consequence. This is the default, not
+an invitation to fill a word budget. Do not put operation inventories, protocol
+explanations, runtime architecture, security reassurance or usage tutorials in
+the introduction. Add a capability list only when it helps someone choose access.
 
 README and SETUP, when present, appear before the config form. Reserve SETUP for
 prerequisites people must understand before starting; omit it when all guidance
@@ -1169,7 +1176,10 @@ Do not repeat those instructions in SETUP. A short hint after Name can explain
 that it is a freely chosen label, with an example that helps people recognize
 what they are connecting. Labels name the input in a few words; guidance explains
 what to enter, how to find it, or what a choice changes.
-Omit hints that only repeat the label or a format already clear from the example.
+Most inputs need no prose. When a hint is needed, aim for one short sentence with
+one actionable fact; do not attach a paragraph to every field. Omit hints that
+only repeat the label or a format already clear from the example. Do not repeat
+the same fact in the overview, SETUP and field hints.
 The shared UI styles labels, spacing and Markdown; never add HTML, manual spacing
 or styling to a manifest to create visual hierarchy.
 
@@ -1180,6 +1190,21 @@ under `## Advanced`; Houston folds it automatically. Keep prerequisites and
 consequences essential to the selected setup visible. Avoid repeated
 credential-security boilerplate and generic error lists. Preserve every fact
 necessary to connect safely; brevity is not a line-count quota.
+
+Place each detail where it is useful:
+
+| Detail | Where it belongs |
+| --- | --- |
+| Benefit and next setup step | Brief README introduction |
+| Where to obtain a key or a required permission | Hint beside the relevant input, conditional when appropriate |
+| A restriction affecting the selected access, such as read-only support | Visible beside the relevant choice |
+| Uncommon limits, compatibility details and troubleshooting | README `## Advanced` |
+| Function signatures, file operations, code examples and runtime mechanics | `help()` or technical documentation |
+
+For example, use “Get the SHA256 fingerprint from your server administrator.”
+beside a host-key input. Keep the explanation of verification, key rotation and
+transport internals out of that hint. Moving a long paragraph below an input
+does not make the setup card concise.
 
 ### Guidance that follows the current settings
 
@@ -1237,6 +1262,9 @@ visibility and access; do not freeze editorial wording in tests.
 ### Rendering and documentation boundaries
 
 Preview both the Hub description and connection setup at desktop and mobile widths.
+Review the whole card, not just each sentence: can someone reach the first input
+quickly, and does every visible note help them complete the current setup? Remove
+repetition and fold secondary detail before considering the connector ready.
 Check headings, lists, quotes, links, code blocks and folded sections using Houston's
 shared Markdown renderer and design tokens. Long code and tables must scroll within
 the document without widening the page. Raw HTML is disabled.
