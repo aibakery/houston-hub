@@ -1,0 +1,132 @@
+package conformance
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"reflect"
+	"slices"
+	"strings"
+
+	"github.com/aibakery/houston-hub/manifest"
+)
+
+// Native fixtures exercise settings, target resolution and public discovery in
+// Go. They need no connector VM because a native-only bundle executes no Lua.
+type nativeFixture struct {
+	Scenario     Scenario                             `json:"scenario"`
+	Protocol     string                               `json:"protocol"`
+	Volumes      map[string]manifest.VolumeDescriptor `json:"volumes"`
+	PublicConfig map[string]any                       `json:"public_config,omitempty"`
+}
+
+func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]string) error {
+	if err := m.Validate(); err != nil {
+		return err
+	}
+	if len(fixtures) == 0 {
+		return fmt.Errorf("bundle requires conformance fixtures")
+	}
+	methods, proxies := map[string]bool{}, map[int]bool{}
+	read, write := false, false
+	names := make([]string, 0, len(fixtures))
+	for name := range fixtures {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !strings.HasSuffix(name, ".json") {
+			return fmt.Errorf("native fixture %s must be JSON", name)
+		}
+		var fixture nativeFixture
+		decoder := json.NewDecoder(strings.NewReader(fixtures[name]))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&fixture); err != nil {
+			return fmt.Errorf("native fixture %s: %w", name, err)
+		}
+		if decoder.Decode(new(any)) != io.EOF {
+			return fmt.Errorf("native fixture %s: trailing JSON", name)
+		}
+		scenario := fixture.Scenario
+		resolved, err := m.Resolve(manifest.Inputs{Publisher: scenario.Publisher, Access: withDefaults(m, scenario.Access), Config: scenario.Config, Auth: scenario.AuthConfig, Method: scenario.AuthMethod})
+		if err == nil {
+			err = resolveNativeFixture(resolved)
+		}
+		if scenario.SettingsError != "" {
+			if err == nil || !strings.Contains(err.Error(), scenario.SettingsError) {
+				return fmt.Errorf("native fixture %s expected settings error %q, got %v", name, scenario.SettingsError, err)
+			}
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("native fixture %s settings: %w", name, err)
+		}
+		if got := resolved.Proxy[0].Match.Protocol; fixture.Protocol != got {
+			return fmt.Errorf("native fixture %s protocol: got %s, want %s", name, got, fixture.Protocol)
+		}
+		writable := m.NativeWrites(resolved.Access)
+		volumes := m.AvailableVolumes(resolved, writable)
+		if len(volumes) == 0 || !reflect.DeepEqual(volumes, fixture.Volumes) {
+			return fmt.Errorf("native fixture %s: native volume descriptors differ", name)
+		}
+		for field, want := range fixture.PublicConfig {
+			gotJSON, _ := json.Marshal(resolved.PublicConfig[field])
+			wantJSON, _ := json.Marshal(want)
+			if !bytes.Equal(gotJSON, wantJSON) {
+				return fmt.Errorf("native fixture %s: public config field %s differs", name, field)
+			}
+		}
+		methods[scenario.AuthMethod] = true
+		for _, index := range resolved.ProxyIndices {
+			proxies[index] = true
+		}
+		read, write = read || !writable, write || writable
+	}
+	for method := range m.Auth {
+		if !methods[method] {
+			return fmt.Errorf("auth method %s has no conformance fixture", method)
+		}
+	}
+	for index := range m.Proxy {
+		if !proxies[index] {
+			return fmt.Errorf("proxy rule %d has no conformance fixture", index)
+		}
+	}
+	if len(m.Access) > 0 {
+		if !read {
+			return fmt.Errorf("native read access has no conformance fixture")
+		}
+		row := m.Access[0]
+		for index, level := range row.Levels {
+			if level.Value == "read" && index+1 < len(row.Levels) && !write {
+				return fmt.Errorf("native write access has no conformance fixture")
+			}
+		}
+	}
+	return nil
+}
+
+func resolveNativeFixture(resolved *manifest.Resolved) error {
+	if len(resolved.Proxy) != 1 {
+		return fmt.Errorf("one native proxy required")
+	}
+	proxy := resolved.Proxy[0]
+	switch proxy.Match.Protocol {
+	case "sftp":
+		_, err := proxy.ResolveSFTP(resolved.Context)
+		return err
+	case "nfs":
+		_, err := proxy.ResolveNFS(resolved.Context)
+		return err
+	case "ftp", "smb":
+		_, err := proxy.ResolveStorage(resolved.Context)
+		return err
+	default:
+		return fmt.Errorf("native storage proxy required")
+	}
+}

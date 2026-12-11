@@ -1,8 +1,9 @@
 # Houston Hub
 
-Luau connectors and behavior fixtures for Houston. Each bundle contains a manifest,
-operations, an icon and short README/SETUP instructions for people. Agents learn
-operations through `help()`. Registrations in Houston define the live catalog;
+Connectors and behavior fixtures for Houston. Each bundle contains a manifest,
+an icon and short README/SETUP instructions for people. Connectors can provide
+Luau operations, native filesystem bindings, or both. Agents learn how to use a
+connection through `help()`. Registrations in Houston define the live catalog;
 repository files are not published automatically.
 
 Start with [AUTHORING.md](AUTHORING.md) and the
@@ -12,10 +13,12 @@ small shared helpers and bounded work.
 
 ## Validation
 
-Connector implementations and tests are Luau. Generic Go tooling in `manifest/`,
-`assets/` and `tools/` validates every bundle through the same production contract.
-Provider-specific assertions belong in the bundle's `tests/*.luau`; adding a
-connector does not require a Go file or registration in the checker.
+Connector functions and their behavior fixtures are Luau. Native-only connectors
+use declarative JSON fixtures without a connector VM. Generic Go tooling in
+`manifest/`, `assets/` and `tools/` validates every bundle through the same
+production contract. Provider-specific assertions belong in the bundle's
+`tests/*.luau` or native-only `tests/*.json`; adding a connector does not require
+a Go file or registration in the checker.
 
 From a standalone Hub checkout, with `HOUSTON_RUNTIME` pointing to a matching
 Houston runtime and the pinned `luau-analyze` on `PATH`:

@@ -201,8 +201,17 @@ func (m *Manifest) Validate() error {
 	if m.Icon != "" && m.Icon != "icon.svg" && m.Icon != "icon.png" {
 		return fmt.Errorf("invalid icon")
 	}
-	if len(m.Files) == 0 || len(m.Proxy) == 0 {
-		return fmt.Errorf("files and proxy must be nonempty arrays")
+	if len(m.Help) > 64<<10 || !utf8.ValidString(m.Help) {
+		return fmt.Errorf("help must be UTF-8 and at most 64 KiB")
+	}
+	if len(m.Proxy) == 0 {
+		return fmt.Errorf("proxy must be a nonempty array")
+	}
+	if m.Files != nil && len(m.Files) == 0 {
+		return fmt.Errorf("omit files or provide a nonempty entrypoint array")
+	}
+	if len(m.Files) == 0 && len(m.Volumes) == 0 {
+		return fmt.Errorf("files or native volumes are required")
 	}
 	seen := map[string]bool{}
 	for _, f := range m.Files {
@@ -213,6 +222,9 @@ func (m *Manifest) Validate() error {
 	}
 	used := map[string]bool{}
 	if err := m.validateAccess(); err != nil {
+		return err
+	}
+	if err := m.validateVolumes(); err != nil {
 		return err
 	}
 	for _, row := range m.Access {

@@ -519,7 +519,18 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 				if i > 0 {
 					break
 				}
-				if _, err := p.ResolveDatabase(*c); err != nil {
+				var err error
+				switch p.Match.Protocol {
+				case "sftp":
+					_, err = p.ResolveSFTP(*c)
+				case "ftp", "smb":
+					_, err = p.ResolveStorage(*c)
+				case "nfs":
+					_, err = p.ResolveNFS(*c)
+				default:
+					_, err = p.ResolveDatabase(*c)
+				}
+				if err != nil {
 					return r, err
 				}
 				continue
