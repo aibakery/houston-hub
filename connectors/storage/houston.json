@@ -26,7 +26,7 @@
           "type": "secret"
         },
         "certificate_help": {
-          "content": "Paste the PEM certificate chain and matching unencrypted private key. Houston keeps both in its native TLS transport; connector code cannot read them. Obtain a certificate authorized for this export from the server administrator.",
+          "content": "Ask your server administrator for a PEM certificate chain and matching unencrypted private key authorized for this export.",
           "order": 3,
           "type": "markdown"
         },
@@ -63,7 +63,7 @@
           "type": "secret"
         },
         "passphrase_help": {
-          "content": "Provide the passphrase if the private key is encrypted. Credentials stay in Houston's native transport and are never exposed to connector code.",
+          "content": "Required only for an encrypted private key.",
           "order": 4,
           "type": "markdown"
         },
@@ -74,7 +74,7 @@
           "type": "secret"
         },
         "private_key_help": {
-          "content": "Paste the complete private key, including its BEGIN and END lines. Install its matching public key for this user on the server. SSH agents and interactive authentication are not supported.",
+          "content": "Paste the complete private key, including its BEGIN and END lines. Its public key must be installed for this account on the server.",
           "order": 2,
           "type": "markdown"
         }
@@ -109,7 +109,7 @@
       "type": "string"
     },
     "ftp_help": {
-      "content": "The server must support MLST/MLSD metadata and passive transfers with TLS. Explicit TLS normally uses port 21; implicit TLS uses 990. Both verify the hostname and certificate. Plain FTP is not supported. Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol, even though FTPS supports uploads and renames. Reading is sequential; seeking is unavailable.",
+      "content": "Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol. Requires MLST/MLSD metadata and passive TLS transfers.",
       "if": "{{ is config.protocol \"ftp\" }}",
       "order": 10,
       "type": "markdown"
@@ -140,7 +140,7 @@
       "type": "string"
     },
     "host_help": {
-      "content": "Enter your server's public internet hostname or IP address. Private networks and VPN connections are not supported.",
+      "content": "Public internet hostname or IP address. Private networks are not supported.",
       "order": 2,
       "type": "markdown"
     },
@@ -152,7 +152,7 @@
       "type": "string"
     },
     "host_key_help": {
-      "content": "Get the server's SHA256 host-key fingerprint or SSH public-key line from its administrator through a trusted channel. Houston verifies this identity before sending credentials. Update this field when the server rotates that key.",
+      "content": "Get the SHA256 fingerprint or SSH public-key line from your server administrator through a trusted channel.",
       "if": "{{ is config.protocol \"sftp\" }}",
       "order": 8,
       "type": "markdown"
@@ -168,7 +168,7 @@
       "type": "integer"
     },
     "nfs_help": {
-      "content": "Use an NFSv4 server supporting mutual RPC-with-TLS (TLS 1.3 with sunrpc ALPN), normally on port 2049. The server must map the client certificate to an authorized export and restrict the supplied user/group IDs. Plain NFS, portmapper, Kerberos and NFSv3 are not supported. The root is a path in the server's NFSv4 namespace.",
+      "content": "Requires NFSv4 with mutual RPC-with-TLS. Your server must restrict the client certificate to this export and these user/group IDs.",
       "if": "{{ is config.protocol \"nfs\" }}",
       "order": 18,
       "type": "markdown"
@@ -225,7 +225,7 @@
       "type": "string"
     },
     "root_help": {
-      "content": "Use an existing absolute directory as seen by the account; for SMB, '/' is the share root. Houston rejects detected links and parent traversal. Confine the account on the server too: client-side checks cannot prevent concurrent directory changes.",
+      "content": "Use an existing absolute path; for SMB, '/' is the share root. Restrict this account to that directory or share on the server too.",
       "order": 5,
       "type": "markdown"
     },
@@ -237,7 +237,7 @@
       "type": "string"
     },
     "smb_help": {
-      "content": "Use an SMB 3.1.1 server with encryption enabled and a dedicated account for this share. SMB normally uses port 445. SMB1, guest sessions and cross-server referrals are not supported.",
+      "content": "Requires SMB 3.1.1 with encryption and a dedicated account for this share.",
       "if": "{{ is config.protocol \"smb\" }}",
       "order": 15,
       "type": "markdown"
