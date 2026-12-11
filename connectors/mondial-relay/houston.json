@@ -19,34 +19,40 @@
   "auth": {
     "carrier": {
       "config": {
+        "access_help": {
+          "advanced": true,
+          "content": "Missing API configuration in Connect? Ask an administrator to enable that permission for your user, then sign in again.",
+          "order": 10,
+          "type": "markdown"
+        },
         "api1_help": {
-          "content": "Copy your **API Version V1.0** merchant code (Enseigne) and private key from [Connect → Administration → API configuration](https://connect.mondialrelay.com).",
-          "order": 7,
+          "content": "Use a business account with API access. In [Connect](https://connect.mondialrelay.com), open **Administration → API configuration → API Version V1.0**.",
+          "order": 5,
           "type": "markdown"
         },
         "api1_key": {
           "label": "API1 private key",
-          "order": 6,
+          "order": 4,
           "required": true,
           "type": "secret"
         },
         "api2_help": {
-          "content": "Under **API Version V2.0** in Connect, generate credentials for your chosen environment. Mondial Relay must approve your printed labels before your first real shipment.",
+          "content": "Copy the **API Version V2.0** credentials for your selected environment from [Connect](https://connect.mondialrelay.com). Have Mondial Relay approve your printed labels before shipping.",
           "if": "{{ allows access.shipments \"write\" }}",
-          "order": 11,
+          "order": 9,
           "type": "markdown"
         },
         "api2_login": {
           "if": "{{ allows access.shipments \"write\" }}",
           "label": "API2 login",
-          "order": 8,
+          "order": 6,
           "required": true,
           "type": "secret"
         },
         "api2_password": {
           "if": "{{ allows access.shipments \"write\" }}",
           "label": "API2 password",
-          "order": 9,
+          "order": 7,
           "required": true,
           "type": "secret"
         }
@@ -57,19 +63,21 @@
   },
   "config": {
     "api1_customer": {
+      "description": "Enter the code exactly as issued, including any spaces.",
       "label": "API1 merchant code",
-      "order": 5,
+      "order": 3,
       "required": true,
       "type": "string"
     },
     "api2_customer": {
       "if": "{{ allows access.shipments \"write\" }}",
       "label": "API2 customer ID",
-      "order": 10,
+      "order": 8,
       "required": true,
       "type": "string"
     },
     "culture": {
+      "advanced": true,
       "default": "fr-FR",
       "label": "Label language",
       "options": [
@@ -96,6 +104,7 @@
     },
     "environment": {
       "default": "production",
+      "if": "{{ allows access.shipments \"write\" }}",
       "label": "Shipment environment",
       "options": [
         {
@@ -112,11 +121,13 @@
       "type": "string"
     },
     "environment_help": {
-      "content": "Sandbox uses separate API2 credentials. API1 searches and tracking use the credentials provided for those services.",
+      "content": "Sandbox applies to shipment creation only; tracking uses API1.",
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"sandbox\") }}",
       "order": 2,
       "type": "markdown"
     },
     "language": {
+      "advanced": true,
       "default": "FR",
       "label": "Tracking language",
       "options": [
@@ -140,9 +151,21 @@
       "order": 3,
       "required": true,
       "type": "string"
+    },
+    "tracking_help": {
+      "content": "Your AI can track parcels and find pickup points.",
+      "if": "{{ allows access.shipments \"read\" }}",
+      "order": 1,
+      "type": "markdown"
+    },
+    "shipping_help": {
+      "content": "Shipments are charged to your contract.",
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"production\") }}",
+      "order": 2,
+      "type": "markdown"
     }
   },
-  "description": "Let your AI create shipments and returns, print labels, track parcels and find Point Relais or lockers.",
+  "description": "Create Mondial Relay labels and track parcels with your AI.",
   "files": [
     "connector.luau"
   ],

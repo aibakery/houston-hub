@@ -9,7 +9,7 @@
           "value": "read"
         },
         {
-          "label": "Create and cancel",
+          "label": "Create",
           "value": "write"
         }
       ],
@@ -24,7 +24,7 @@
           "value": "read"
         },
         {
-          "label": "Create and cancel",
+          "label": "Create",
           "value": "write"
         }
       ],
@@ -35,16 +35,16 @@
     "contract": {
       "config": {
         "account_number": {
-          "description": "Your eight-digit Chronopost contract number. This connector uses contract web services, not the separate Chronopost Pro online checkout.",
+          "description": "Your eight-digit Chronopost contract number, not a Chronopost Pro login.",
           "label": "Contract number",
-          "order": 1,
+          "order": 3,
           "required": true,
           "type": "string"
         },
         "password": {
-          "description": "Use the Chronotrace password associated with this contract, supplied in your welcome email or by Chronopost technical support.",
+          "description": "Use the Chronotrace password from your welcome email, or ask Chronopost support.",
           "label": "Web-service password",
-          "order": 2,
+          "order": 4,
           "required": true,
           "type": "secret"
         }
@@ -54,7 +54,14 @@
     }
   },
   "config": {
+    "collection_help": {
+      "content": "Your AI can book and cancel collections. Carrier charges may apply.",
+      "if": "{{ allows access.pickups \"write\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
     "language": {
+      "advanced": true,
       "default": "fr_FR",
       "label": "Response language",
       "options": [
@@ -71,7 +78,14 @@
       "required": true,
       "type": "string"
     },
+    "shipment_help": {
+      "content": "Your AI can create and cancel shipments. Postage is charged to your contract.",
+      "if": "{{ allows access.shipments \"write\" }}",
+      "order": 1,
+      "type": "markdown"
+    },
     "sub_account": {
+      "advanced": true,
       "default": 0,
       "label": "Sub-account",
       "maximum": 999,
@@ -80,12 +94,12 @@
       "type": "integer"
     }
   },
-  "description": "Let your AI create shipments and returns, print labels, track parcels and manage collections.",
+  "description": "Create Chronopost labels and track parcels with your AI.",
   "files": [
     "connector.luau"
   ],
-  "name": "Chronopost",
   "icon": "icon.svg",
+  "name": "Chronopost",
   "proxy": [
     {
       "action": {

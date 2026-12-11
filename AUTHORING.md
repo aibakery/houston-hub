@@ -182,7 +182,9 @@ absent or unreadable; a longer `Retry-After`, a third 429 or a streamed request 
 connector unchanged. Nothing else is retried.
 
 The shared `assets` package validates icons in both the bundle checker and Houston.
-Use the provider's own mark for branded services. Provider-neutral official
+Use the provider's own mark for branded services. Prefer its standalone symbol
+without a wordmark: Houston already displays the service name beside the icon.
+Provider-neutral official
 connectors such as Email (IMAP/SMTP) and Calendar (CalDAV) use Houston's clean hand-drawn
 artwork: crisp ink contours with restrained pressure variation, warm ivory
 surfaces and blue accents. Use finer structural lines to describe folds and
@@ -1113,6 +1115,9 @@ Use [FlashDrive](connectors/flashdrive/houston.json) as the presentation example
 a concise summary, minimal setup, clear access choices and Markdown guidance
 beside the fields it explains. Follow this style for new and reworked connectors;
 existing connectors can adopt it incrementally.
+
+[Dropbox](connectors/dropbox/README.md) and [Gmail](connectors/gmail/README.md)
+show concise overviews with optional detail under Advanced.
 
 Write the shortest useful README and SETUP. README answers “What can my AI do,
 and what access am I granting?” SETUP answers “How do I connect my account?”
