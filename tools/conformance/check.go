@@ -83,6 +83,9 @@ func withDefaults(m manifest.Manifest, access map[string]string) map[string]stri
 
 // Check requires runnable behavioral evidence for each method and variant, with configured Lua help.
 func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fixtures map[string]string) error {
+	if len(m.Files) == 0 {
+		return checkNative(ctx, m, fixtures)
+	}
 	if binary == "" {
 		binary = os.Getenv("HOUSTON_RUNTIME")
 	}

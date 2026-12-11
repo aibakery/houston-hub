@@ -22,11 +22,12 @@ surface sharing a small request layer.
 
 1. Read the provider's official API and authentication documentation. List the
    operations, required permissions, pagination and file-transfer behavior.
-2. Create a bundle with a manifest, pure-initializing Luau entrypoints, official
-   provider icon, account-user README and SETUP, and behavior fixtures.
+2. Create a bundle with a manifest, optional pure-initializing Luau entrypoints,
+   official provider icon, account-user README and SETUP, and behavior fixtures.
 3. Implement operations using the runtime examples below. Keep credentials in
    manifest injection rules, and derive both exports and help from effective access.
-4. Validate the real bundle with Houston's current runtime and Luau fixtures.
+4. Validate the real bundle with Houston's current tools. Native-only volumes use
+   JSON settings fixtures; Lua functions use the runtime and Luau fixtures.
 5. Commit and push the source, then register its repository, revision and manifest
    path in Houston's Hub. Connection admins configure account credentials when adding a connection.
 6. Connect a test account using the same flow account users see. Check discovery,
@@ -37,8 +38,10 @@ Use [runtime examples](#runtime-examples), [Luau practices](docs/luau-practices.
 as the detailed references for these steps.
 
 A connector release serves one service through one selected native protocol. The
-manifest controls setup and credential injection. Its Luau entrypoints return
-plain tables of public functions, which Houston executes on the server. Caller
+manifest controls setup and credential injection. Native volume declarations
+can supply the entire connector, with manifest `help` describing their use.
+Optional Luau entrypoints return plain tables of public functions, which Houston
+executes on the server. Caller
 scripts invoke those functions with JSON data; they never receive transport
 handles, credentials, or connector source authority.
 
@@ -80,12 +83,14 @@ connectors/example/
   tests/behavior.luau
 ```
 
-Connector implementations and tests must be Luau (`.luau`, or Lua-compatible
-`.lua`). Keep provider expectations in each bundle's `tests/` directory.
+Connector function implementations and their tests must be Luau (`.luau`, or
+Lua-compatible `.lua`). Native-only connectors use JSON conformance scenarios.
+Keep provider expectations in each bundle's `tests/` directory.
 Shared Go code in `manifest/`, `assets/` and `tools/` validates all bundles;
 never add a provider-specific Go test or a provider list to the runner.
 The repository's `vet.yaml` enforces this source layout.
-`files` is a required nonempty array of entrypoints. Private imports use exact
+`files` is a nonempty array when present, required unless native `volumes` are
+declared. Omit it for a native-only connector. Private imports use exact
 canonical paths relative to the manifest, such as `require("lib/pagination.luau")`.
 Every imported file belongs to the pinned release; imports cannot cross bundles.
 Entrypoints return functions or nested namespace tables, plus optional `help`
@@ -924,6 +929,82 @@ draft return warnings alongside `sent = true`; do not repeat the send to repair
 filing. A lost final SMTP response reports an uncertain outcome, not permission
 to retry. SMTP submission requires the `houston-native-v2` runtime contract.
 
+SFTP, FTPS, SMB and NFS expose native filesystem bindings. The manifest declares
+`match.protocol = "sftp"` and
+`action.sftp` with `host`, optional `port` (22), `root`, `user`, `host_key` and
+exactly one resolved `password` or `private_key`; `key_passphrase` is optional
+with a private key. Credential fields reference secrets. `host_key` is a SHA256
+SSH fingerprint or public-key line. Only public internet destinations are
+supported; configure a server account confined to the intended directory.
+
+FTPS uses protocol `ftp` and `action.ftp` with `host`, `root`, `user`, a secret
+`password`, optional `port`, `mode` (`starttls` default or `tls`) and optional
+`ca` PEM trust roots. Both TLS modes verify the hostname and certificate on both
+channels. The server must implement MLST/MLSD and passive TLS transfers.
+SMB uses protocol `smb` and `action.smb` with `host`, `root`, `user`, a secret
+`password`, required `share`, optional `domain` and `port` (445). It requires
+encrypted SMB 3.1.1. Neither protocol permits an insecure downgrade.
+
+NFS uses protocol `nfs` and `action.nfs` with `host`, `root`, secret references
+`certificate` and `private_key`, optional `port` (2049), optional PEM `ca`, and
+public `uid`/`gid` integers or templates (default 65534, range 0–2147483647).
+It requires NFSv4.0 over verified mutual RPC-with-TLS (TLS 1.3, `sunrpc` ALPN).
+The server must restrict the client certificate to its export and user/group IDs.
+Plain NFS, NFSv3, referrals and Kerberos are not supported.
+
+File operations use canonical paths beneath the mount. Listings fail rather than
+truncate beyond 10,000 entries or 4 MiB metadata; files are limited to 256 MiB.
+Writes and filesystem mutations require native write access. Removal is
+nonrecursive. Writes stage a sibling file before atomic replacement; SFTP needs
+its POSIX rename extension, while SMB and NFS use native replacement. FTPS is
+read-only. Interrupted writes can leave staging files; `commit_unknown` means
+inspect the destination before retrying. Reads preserve binary bytes and fail
+on known credential echoes instead of substituting text.
+
+Optional `volumes` metadata binds the connection or named subobjects to the
+configured native storage transport:
+
+```json
+"volumes": {
+  ".": { "native": "storage", "root": "." },
+  "files.archive": { "native": "storage", "root": "archive" }
+}
+```
+
+Only SFTP, FTPS, SMB and NFS proxies support native bindings. A binding's static
+relative root narrows the configured root; `.` preserves it. Discovery derives
+credential-free descriptors from the manifest and native access. Lua exports and
+callbacks do not implement native file operations or choose their credentials.
+Root scripts use `await(fs.mount(connection))` or
+`await(fs.mount(connection.files.archive))` and pass the returned `.path` to
+ordinary file consumers. Copied or forged tables cannot grant mounting authority.
+Connector code cannot mount connections or inherit the root's mounts.
+
+A native-only bundle omits `files` and can provide literal manifest `help` (up to
+64 KiB). Houston combines that text with native filesystem guidance for the
+connection's `help()`. Optional `files` entrypoints can add ordinary functions
+and configured function help, but storage protocols expose no raw native request
+primitive to Lua. Do not write wrappers for native filesystem operations.
+
+Native-only bundles use `tests/*.json` publication scenarios with `scenario`
+configuration/authentication/access, expected `protocol`, an exact `volumes`
+descriptor map and optional expected `public_config` fields (`null` asserts an
+absent field). A scenario's `settings_error` can check a refused configuration.
+Cover every auth method and proxy alternative, plus read and write access when
+declared. These checks execute resolution and descriptor projection in Go and
+need no Lua runtime. Bundles with Lua entrypoints retain their Lua behavioral
+fixtures and configured function/help checks.
+
+Native sessions stream directly, without whole-file local staging. Read seeks
+reopen at a native offset and provide no snapshot guarantee; FTPS cannot seek.
+Writes cannot seek and require native atomic replacement, so FTPS mounts are
+read-only. Explicit close publishes the remote staging file after fresh
+authorization; abandoning a file never requests commit. Uncertain publication
+returns `commit_unknown` and must not be retried automatically. Revocation and
+configuration changes cancel native sessions. Root scripts use `fs.mkdir`,
+`fs.rename`, `fs.remove` and `fs.copy` for mutations and transfers. Do not return
+credentials or provider handles through optional exports.
+
 Initialize JSON arrays with `json.decode("[]")`, including arrays that may be
 empty. A plain empty Luau table encodes as a JSON object. For example,
 `local folders: {{id: string, name: string}} = json.decode("[]")` preserves the
@@ -1054,11 +1135,14 @@ results as well as authentication and protocol behavior. See the
 ## Documentation and recommended manifest layout
 
 Treat the overview, setup instructions and config form as one guided experience.
-Make each step short, easy to scan and useful for the person's current choices.
-Use [FlashDrive](connectors/flashdrive/houston.json) as the presentation example:
-a concise summary, minimal setup, clear access choices and Markdown guidance
-beside the fields it explains. Follow this style for new and reworked connectors;
-existing connectors can adopt it incrementally.
+**The connection setup card is a form, not a reference manual.** People should
+be able to start connecting without scrolling through introductory prose.
+Use [Gmail](connectors/gmail/README.md) and
+[Dropbox](connectors/dropbox/README.md) as the default examples: a short benefit
+summary, a brief introduction and secondary details folded under `## Advanced`.
+Use [FlashDrive](connectors/flashdrive/houston.json) for guidance beside inputs
+that follows the current choices. Follow this style for new and reworked
+connectors; existing connectors can adopt it incrementally.
 
 Write the shortest useful README and SETUP. README answers “What can my AI do,
 and what access am I granting?” SETUP answers “How do I connect my account?”
@@ -1076,7 +1160,11 @@ Use README frontmatter `description` for a single short, concrete sentence about
 the benefit. For example: “Give your AI access to your FlashDrive folders, with
 fine-grained access control.” Avoid feature inventories, protocol names and
 implementation details in this summary. The README body should use one title and
-a short overview; add capability bullets only when they help someone decide.
+normally two or three short sentences before `## Advanced`: what your AI can do,
+how to connect, and any essential access consequence. This is the default, not
+an invitation to fill a word budget. Do not put operation inventories, protocol
+explanations, runtime architecture, security reassurance or usage tutorials in
+the introduction. Add a capability list only when it helps someone choose access.
 
 README and SETUP, when present, appear before the config form. Reserve SETUP for
 prerequisites people must understand before starting; omit it when all guidance
@@ -1088,7 +1176,10 @@ Do not repeat those instructions in SETUP. A short hint after Name can explain
 that it is a freely chosen label, with an example that helps people recognize
 what they are connecting. Labels name the input in a few words; guidance explains
 what to enter, how to find it, or what a choice changes.
-Omit hints that only repeat the label or a format already clear from the example.
+Most inputs need no prose. When a hint is needed, aim for one short sentence with
+one actionable fact; do not attach a paragraph to every field. Omit hints that
+only repeat the label or a format already clear from the example. Do not repeat
+the same fact in the overview, SETUP and field hints.
 The shared UI styles labels, spacing and Markdown; never add HTML, manual spacing
 or styling to a manifest to create visual hierarchy.
 
@@ -1099,6 +1190,21 @@ under `## Advanced`; Houston folds it automatically. Keep prerequisites and
 consequences essential to the selected setup visible. Avoid repeated
 credential-security boilerplate and generic error lists. Preserve every fact
 necessary to connect safely; brevity is not a line-count quota.
+
+Place each detail where it is useful:
+
+| Detail | Where it belongs |
+| --- | --- |
+| Benefit and next setup step | Brief README introduction |
+| Where to obtain a key or a required permission | Hint beside the relevant input, conditional when appropriate |
+| A restriction affecting the selected access, such as read-only support | Visible beside the relevant choice |
+| Uncommon limits, compatibility details and troubleshooting | README `## Advanced` |
+| Function signatures, file operations, code examples and runtime mechanics | `help()` or technical documentation |
+
+For example, use “Get the SHA256 fingerprint from your server administrator.”
+beside a host-key input. Keep the explanation of verification, key rotation and
+transport internals out of that hint. Moving a long paragraph below an input
+does not make the setup card concise.
 
 ### Guidance that follows the current settings
 
@@ -1156,6 +1262,9 @@ visibility and access; do not freeze editorial wording in tests.
 ### Rendering and documentation boundaries
 
 Preview both the Hub description and connection setup at desktop and mobile widths.
+Review the whole card, not just each sentence: can someone reach the first input
+quickly, and does every visible note help them complete the current setup? Remove
+repetition and fold secondary detail before considering the connector ready.
 Check headings, lists, quotes, links, code blocks and folded sections using Houston's
 shared Markdown renderer and design tokens. Long code and tables must scroll within
 the document without widening the page. Raw HTML is disabled.
@@ -1395,7 +1504,7 @@ the same syntax, `access = "code:write"`, and `m.endpointRules()` checks that
 its route carries the matching `allows` gate. Records without `access` are
 available at every level.
 
-Native protocols (databases, Redis, IMAP) declare at most one mailbox/data row,
+Native protocols (databases, Redis, IMAP, SFTP, FTPS, SMB) declare at most one mailbox/data row,
 and it must have a `read` level. For IMAP, that row may be named `sending` and
 include a `send` level, or a separate `sending` row may have exactly `none` and
 `send` levels. Houston allows native mailbox/data writes only when the mailbox row is above
@@ -1616,6 +1725,7 @@ if present then
     -- matches.matches contains {path, line, text}; check matches.truncated.
 end
 local names = await(fs.list("reports")) -- Sorted immediate child names.
+local copied = await(fs.copy("report.txt", "report-backup.txt")) -- Byte count.
 
 local output = fs.open("report.txt.gz", "w")
 output:write(gzip.encode(fs.open("report.txt", "r")))
@@ -1630,6 +1740,9 @@ or buffer of at most 8 MiB converts to a string at once, refusing a result over
 handles supported Content-Encoding automatically; a `.gz` filename by itself does
 not trigger decoding. File paths refer to the user's execution session, not the
 server's general filesystem. Close files after explicit reads and seeks too.
+Connector workspace files support `fs.copy` through the same bounded file
+handles. Directory mutations and detailed listings are root filesystem features;
+connector code cannot mount volumes or use another connection's mounted handles.
 
 ### ZIP archives
 

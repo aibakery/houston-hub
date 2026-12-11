@@ -1,4 +1,4 @@
-# Bundle code is Luau; shared Go tooling validates every connector.
+# Bundle code is Luau; native fixtures are JSON; shared Go tooling validates both.
 version: 1
 rules:
   # This policy controls source languages. Go APIs are checked by go vet/test.
@@ -6,7 +6,7 @@ rules:
     enabled: false
   forbidden-files:
     enabled: true
-    reason: "Keep connector implementations and tests in Luau; Go belongs only in shared tooling"
+    reason: "Keep connector code in Luau and native fixtures in JSON; Go belongs only in shared tooling"
     patterns:
       - "**/*"
     exclude:

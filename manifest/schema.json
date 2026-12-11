@@ -546,6 +546,49 @@
       ],
       "type": "object"
     },
+    "FTPConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "ca": {
+          "description": "Optional PEM trust roots or a pem-formatted setting template; the configured hostname is always verified.",
+          "type": "string"
+        },
+        "host": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "mode": {
+          "description": "starttls (default, explicit FTPS) or tls (implicit FTPS), or a nonsecret setting template. Both require verified TLS on control and data channels.",
+          "type": "string"
+        },
+        "password": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "port": {
+          "type": [
+            "string",
+            "boolean",
+            "number"
+          ]
+        },
+        "root": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "user": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "root",
+        "user",
+        "password"
+      ],
+      "type": "object"
+    },
     "Field": {
       "additionalProperties": false,
       "allOf": [
@@ -865,6 +908,23 @@
     },
     "Manifest": {
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "files"
+          ]
+        },
+        {
+          "properties": {
+            "volumes": {
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "volumes"
+          ]
+        }
+      ],
       "properties": {
         "access": {
           "description": "The access matrix: rows the user sets to one level each, ordered by display. Predicates read them with {{ allows access.\u003crow\u003e \"\u003clevel\u003e\" }}; is access.\u003crow\u003e is allowed only on scope groups.",
@@ -912,12 +972,18 @@
           "type": "string"
         },
         "files": {
+          "description": "Optional Luau entrypoints for functions. Required when no native filesystem binding is declared; omit for native-only connectors.",
           "items": {
             "type": "string"
           },
           "minItems": 1,
           "type": "array",
           "uniqueItems": true
+        },
+        "help": {
+          "description": "Literal connector help, bounded to 64 KiB UTF-8. Prepended to configured Lua help, followed by native filesystem guidance when applicable; never template-resolved.",
+          "maxLength": 65536,
+          "type": "string"
         },
         "icon": {
           "enum": [
@@ -970,6 +1036,27 @@
           "minLength": 1,
           "type": "string"
         },
+        "volumes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Volume"
+          },
+          "description": "Native filesystem bindings by connection object path; '.' binds the connection itself. Bindings narrow the configured native storage root and grant no additional access.",
+          "maxProperties": 16,
+          "propertyNames": {
+            "not": {
+              "anyOf": [
+                {
+                  "pattern": "^(categories|id|type|name|description|help|functions|properties|account|scopes|hub_publication_id|service_name|status|error|http_status|namespaces|sharing|volumes)(\\.|$)"
+                },
+                {
+                  "pattern": "\\.(help|functions|namespaces)(\\.|$)"
+                }
+              ]
+            },
+            "pattern": "^(\\.|[A-Za-z_][A-Za-z0-9_]{0,63}(\\.[A-Za-z_][A-Za-z0-9_]{0,63}){0,8})$"
+          },
+          "type": "object"
+        },
         "warning": {
           "description": "Markdown notice shown prominently wherever people set up or review this connector, such as a pending provider approval that affects their experience.",
           "type": "string"
@@ -978,8 +1065,71 @@
       "required": [
         "schema_version",
         "name",
-        "files",
         "proxy"
+      ],
+      "type": "object"
+    },
+    "NFSConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "ca": {
+          "type": "string"
+        },
+        "certificate": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "gid": {
+          "oneOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "host": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "port": {
+          "type": [
+            "string",
+            "boolean",
+            "number"
+          ]
+        },
+        "private_key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "root": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "uid": {
+          "oneOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "root",
+        "certificate",
+        "private_key"
       ],
       "type": "object"
     },
@@ -1118,10 +1268,7 @@
                   "headers": false,
                   "query": false,
                   "rewrite": false
-                },
-                "required": [
-                  "connection"
-                ]
+                }
               },
               "match": {
                 "properties": {
@@ -1169,6 +1316,71 @@
             "properties": {
               "action": {
                 "properties": {
+                  "sftp": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "sftp"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "connection": false
+                },
+                "required": [
+                  "sftp"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "enum": [
+                      "postgres",
+                      "mysql",
+                      "clickhouse",
+                      "redis",
+                      "imap"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "required": [
+                  "connection"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
                   "connection": {
                     "required": [
                       "database"
@@ -1205,6 +1417,117 @@
               }
             }
           }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "ftp": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "ftp"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "connection": false
+                },
+                "required": [
+                  "ftp"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "smb": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "smb"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "connection": false
+                },
+                "required": [
+                  "smb"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "nfs": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "nfs"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "connection": false
+                },
+                "required": [
+                  "nfs"
+                ]
+              }
+            }
+          }
         }
       ],
       "properties": {
@@ -1234,8 +1557,14 @@
         "connection": {
           "$ref": "#/$defs/DatabaseConnection"
         },
+        "ftp": {
+          "$ref": "#/$defs/FTPConnection"
+        },
         "headers": {
           "$ref": "#/$defs/HeaderActions"
+        },
+        "nfs": {
+          "$ref": "#/$defs/NFSConnection"
         },
         "query": {
           "additionalProperties": {
@@ -1245,6 +1574,12 @@
         },
         "rewrite": {
           "$ref": "#/$defs/Rewrite"
+        },
+        "sftp": {
+          "$ref": "#/$defs/SFTPConnection"
+        },
+        "smb": {
+          "$ref": "#/$defs/SMBConnection"
         },
         "smtp": {
           "$ref": "#/$defs/SMTPSubmission"
@@ -1333,7 +1668,11 @@
             "mysql",
             "clickhouse",
             "redis",
-            "imap"
+            "imap",
+            "sftp",
+            "ftp",
+            "smb",
+            "nfs"
           ],
           "type": "string"
         }
@@ -1481,6 +1820,111 @@
       ],
       "type": "object"
     },
+    "SFTPConnection": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "password"
+          ]
+        },
+        {
+          "required": [
+            "private_key"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "key_passphrase": [
+          "private_key"
+        ]
+      },
+      "properties": {
+        "host": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "host_key": {
+          "description": "Required server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "key_passphrase": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "port": {
+          "type": [
+            "string",
+            "boolean",
+            "number"
+          ]
+        },
+        "private_key": {
+          "type": "string"
+        },
+        "root": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "user": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "root",
+        "user",
+        "host_key"
+      ],
+      "type": "object"
+    },
+    "SMBConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "type": "string"
+        },
+        "host": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "password": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "port": {
+          "type": [
+            "string",
+            "boolean",
+            "number"
+          ]
+        },
+        "root": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "share": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "user": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "root",
+        "user",
+        "password",
+        "share"
+      ],
+      "type": "object"
+    },
     "SMTPSubmission": {
       "additionalProperties": false,
       "properties": {
@@ -1609,6 +2053,25 @@
         }
       },
       "required": [],
+      "type": "object"
+    },
+    "Volume": {
+      "additionalProperties": false,
+      "properties": {
+        "native": {
+          "const": "storage"
+        },
+        "root": {
+          "description": "Canonical relative subdirectory of the configured native root, or '.'. Static only; templates, absolute paths and parent traversal are forbidden.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "native",
+        "root"
+      ],
       "type": "object"
     }
   },

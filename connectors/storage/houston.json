@@ -1,0 +1,340 @@
+{
+  "access": [
+    {
+      "default": "read",
+      "label": "Files",
+      "levels": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "data"
+    }
+  ],
+  "auth": {
+    "certificate": {
+      "config": {
+        "certificate": {
+          "label": "Client certificate (PEM)",
+          "order": 1,
+          "required": true,
+          "type": "secret"
+        },
+        "certificate_help": {
+          "content": "Ask your server administrator for a PEM certificate chain and matching unencrypted private key authorized for this export.",
+          "order": 3,
+          "type": "markdown"
+        },
+        "private_key": {
+          "label": "Client private key (PEM)",
+          "order": 2,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "label": "Client certificate",
+      "order": 3,
+      "type": "manual"
+    },
+    "password": {
+      "config": {
+        "password": {
+          "label": "Password",
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") (is config.protocol \"smb\") }}",
+      "label": "Password",
+      "order": 1,
+      "type": "manual"
+    },
+    "private_key": {
+      "config": {
+        "key_passphrase": {
+          "label": "Key passphrase",
+          "order": 3,
+          "type": "secret"
+        },
+        "passphrase_help": {
+          "content": "Required only for an encrypted private key.",
+          "order": 4,
+          "type": "markdown"
+        },
+        "private_key": {
+          "label": "SSH private key",
+          "order": 1,
+          "required": true,
+          "type": "secret"
+        },
+        "private_key_help": {
+          "content": "Paste the complete private key, including its BEGIN and END lines. Its public key must be installed for this account on the server.",
+          "order": 2,
+          "type": "markdown"
+        }
+      },
+      "if": "{{ is config.protocol \"sftp\" }}",
+      "label": "Private key",
+      "order": 2,
+      "type": "manual"
+    }
+  },
+  "config": {
+    "ca": {
+      "advanced": true,
+      "format": "pem",
+      "if": "{{ or (is config.protocol \"ftp\") (is config.protocol \"nfs\") }}",
+      "label": "Certificate authority",
+      "multiline": true,
+      "order": 11,
+      "type": "string"
+    },
+    "ca_help": {
+      "advanced": true,
+      "content": "Optional PEM certificates replace the public certificate authorities. The server hostname must still match the certificate.",
+      "if": "{{ or (is config.protocol \"ftp\") (is config.protocol \"nfs\") }}",
+      "order": 12,
+      "type": "markdown"
+    },
+    "domain": {
+      "if": "{{ is config.protocol \"smb\" }}",
+      "label": "Domain",
+      "order": 14,
+      "type": "string"
+    },
+    "ftp_help": {
+      "content": "Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol. Requires MLST/MLSD metadata and passive TLS transfers.",
+      "if": "{{ is config.protocol \"ftp\" }}",
+      "order": 10,
+      "type": "markdown"
+    },
+    "ftp_mode": {
+      "default": "starttls",
+      "display": "segmented",
+      "if": "{{ is config.protocol \"ftp\" }}",
+      "label": "FTPS mode",
+      "options": [
+        {
+          "label": "Explicit TLS",
+          "value": "starttls"
+        },
+        {
+          "label": "Implicit TLS",
+          "value": "tls"
+        }
+      ],
+      "order": 9,
+      "required": true,
+      "type": "string"
+    },
+    "host": {
+      "label": "Server hostname",
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "host_help": {
+      "content": "Public internet hostname or IP address. Private networks are not supported.",
+      "order": 2,
+      "type": "markdown"
+    },
+    "host_key": {
+      "if": "{{ is config.protocol \"sftp\" }}",
+      "label": "SSH host key",
+      "order": 7,
+      "required": true,
+      "type": "string"
+    },
+    "host_key_help": {
+      "content": "Get the SHA256 fingerprint or SSH public-key line from your server administrator through a trusted channel.",
+      "if": "{{ is config.protocol \"sftp\" }}",
+      "order": 8,
+      "type": "markdown"
+    },
+    "nfs_gid": {
+      "default": 65534,
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "label": "NFS group ID",
+      "maximum": 2147483647,
+      "minimum": 0,
+      "order": 17,
+      "required": true,
+      "type": "integer"
+    },
+    "nfs_help": {
+      "content": "Requires NFSv4 with mutual RPC-with-TLS. Your server must restrict the client certificate to this export and these user/group IDs.",
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "order": 18,
+      "type": "markdown"
+    },
+    "nfs_uid": {
+      "default": 65534,
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "label": "NFS user ID",
+      "maximum": 2147483647,
+      "minimum": 0,
+      "order": 16,
+      "required": true,
+      "type": "integer"
+    },
+    "port": {
+      "advanced": true,
+      "label": "Port",
+      "maximum": 65535,
+      "minimum": 1,
+      "order": 3,
+      "type": "integer"
+    },
+    "protocol": {
+      "default": "sftp",
+      "display": "segmented",
+      "label": "Protocol",
+      "options": [
+        {
+          "label": "SFTP",
+          "value": "sftp"
+        },
+        {
+          "label": "FTPS",
+          "value": "ftp"
+        },
+        {
+          "label": "SMB",
+          "value": "smb"
+        },
+        {
+          "label": "NFS",
+          "value": "nfs"
+        }
+      ],
+      "order": 0,
+      "required": true,
+      "type": "string"
+    },
+    "root": {
+      "label": "Root directory",
+      "order": 4,
+      "placeholder": "/files",
+      "required": true,
+      "type": "string"
+    },
+    "root_help": {
+      "content": "Use an existing absolute path; for SMB, '/' is the share root. Restrict this account to that directory or share on the server too.",
+      "order": 5,
+      "type": "markdown"
+    },
+    "share": {
+      "if": "{{ is config.protocol \"smb\" }}",
+      "label": "Share",
+      "order": 13,
+      "required": true,
+      "type": "string"
+    },
+    "smb_help": {
+      "content": "Requires SMB 3.1.1 with encryption and a dedicated account for this share.",
+      "if": "{{ is config.protocol \"smb\" }}",
+      "order": 15,
+      "type": "markdown"
+    },
+    "username": {
+      "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") (is config.protocol \"smb\") }}",
+      "label": "Username",
+      "order": 6,
+      "required": true,
+      "type": "string"
+    }
+  },
+  "connection_label": [
+    {
+      "value": "{{config.host}} / {{config.root}}"
+    }
+  ],
+  "help": "Browse this connection with Houston's fs API. Mount it with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, JSON and ZIP helpers. Reads preserve binary bytes. Writes require write access and native atomic replacement, publish only on explicit file:close(), and cannot seek. SFTP writes require the server's posix-rename@openssh.com extension. Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol, even though FTPS supports uploads and renames. FTPS reading is sequential. Read seeks on SFTP, SMB and NFS reopen the current remote file; they do not provide a snapshot. Unmount with await(fs.unmount(mount.path)). Copy a mounted file into workspace storage before sharing it. Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Credentials remain in Houston.",
+  "icon": "icon.svg",
+  "name": "Storage",
+  "proxy": [
+    {
+      "action": {
+        "sftp": {
+          "host": "{{config.host}}",
+          "host_key": "{{config.host_key}}",
+          "key_passphrase": "{{auth.private_key.key_passphrase}}",
+          "password": "{{auth.password.password}}",
+          "port": "{{config.port}}",
+          "private_key": "{{auth.private_key.private_key}}",
+          "root": "{{config.root}}",
+          "user": "{{config.username}}"
+        }
+      },
+      "if": "{{ is config.protocol \"sftp\" }}",
+      "match": {
+        "protocol": "sftp"
+      }
+    },
+    {
+      "action": {
+        "ftp": {
+          "ca": "{{config.ca}}",
+          "host": "{{config.host}}",
+          "mode": "{{config.ftp_mode}}",
+          "password": "{{auth.password.password}}",
+          "port": "{{config.port}}",
+          "root": "{{config.root}}",
+          "user": "{{config.username}}"
+        }
+      },
+      "if": "{{ is config.protocol \"ftp\" }}",
+      "match": {
+        "protocol": "ftp"
+      }
+    },
+    {
+      "action": {
+        "smb": {
+          "domain": "{{config.domain}}",
+          "host": "{{config.host}}",
+          "password": "{{auth.password.password}}",
+          "port": "{{config.port}}",
+          "root": "{{config.root}}",
+          "share": "{{config.share}}",
+          "user": "{{config.username}}"
+        }
+      },
+      "if": "{{ is config.protocol \"smb\" }}",
+      "match": {
+        "protocol": "smb"
+      }
+    },
+    {
+      "action": {
+        "nfs": {
+          "ca": "{{config.ca}}",
+          "certificate": "{{auth.certificate.certificate}}",
+          "gid": "{{config.nfs_gid}}",
+          "host": "{{config.host}}",
+          "port": "{{config.port}}",
+          "private_key": "{{auth.certificate.private_key}}",
+          "root": "{{config.root}}",
+          "uid": "{{config.nfs_uid}}"
+        }
+      },
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "match": {
+        "protocol": "nfs"
+      }
+    }
+  ],
+  "schema_version": 2,
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "root": "."
+    }
+  }
+}

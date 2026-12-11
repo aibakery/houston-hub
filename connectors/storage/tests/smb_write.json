@@ -1,0 +1,35 @@
+{
+  "protocol": "smb",
+  "public_config": {
+    "certificate": null,
+    "key_passphrase": null,
+    "password": null,
+    "private_key": null,
+    "protocol": "smb"
+  },
+  "scenario": {
+    "access": {
+      "data": "write"
+    },
+    "auth_config": {
+      "password": "synthetic-smb-password"
+    },
+    "auth_method": "password",
+    "config": {
+      "host": "storage.example.com",
+      "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "nfs_gid": 1002,
+      "nfs_uid": 1001,
+      "protocol": "smb",
+      "root": "/files",
+      "share": "files",
+      "username": "fixture-user"
+    }
+  },
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": true
+    }
+  }
+}
