@@ -1,0 +1,1117 @@
+{
+  "access": [
+    {
+      "default": "read",
+      "label": "Track parcels",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        }
+      ],
+      "name": "tracking"
+    },
+    {
+      "default": "none",
+      "label": "Create shipments",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Create",
+          "value": "write"
+        }
+      ],
+      "name": "shipments"
+    }
+  ],
+  "auth": {
+    "carrier": {
+      "config": {
+        "access_help": {
+          "advanced": true,
+          "content": "Missing API configuration in Connect? Ask an administrator to enable that permission for your user, then sign in again.",
+          "if": "{{ or (allows access.tracking \"read\") (allows access.shipments \"write\") }}",
+          "order": 10,
+          "type": "markdown"
+        },
+        "api1_help": {
+          "content": "Use a business account with API access. In [Connect](https://connect.mondialrelay.com), open **Administration → API configuration → API Version V1.0**.",
+          "if": "{{ allows access.tracking \"read\" }}",
+          "order": 5,
+          "type": "markdown"
+        },
+        "api1_key": {
+          "if": "{{ allows access.tracking \"read\" }}",
+          "label": "API1 private key",
+          "order": 4,
+          "required": true,
+          "type": "secret"
+        },
+        "api2_help": {
+          "content": "Copy the **API Version V2.0** credentials for your selected environment from [Connect](https://connect.mondialrelay.com). Have Mondial Relay approve your printed labels before shipping.",
+          "if": "{{ allows access.shipments \"write\" }}",
+          "order": 9,
+          "type": "markdown"
+        },
+        "api2_login": {
+          "if": "{{ allows access.shipments \"write\" }}",
+          "label": "API2 login",
+          "order": 6,
+          "required": true,
+          "type": "secret"
+        },
+        "api2_password": {
+          "if": "{{ allows access.shipments \"write\" }}",
+          "label": "API2 password",
+          "order": 7,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "Mondial Relay API credentials",
+      "type": "manual"
+    }
+  },
+  "config": {
+    "api1_customer": {
+      "description": "Enter the code exactly as issued, including any spaces.",
+      "if": "{{ allows access.tracking \"read\" }}",
+      "label": "API1 merchant code",
+      "order": 3,
+      "required": true,
+      "type": "string"
+    },
+    "api2_customer": {
+      "if": "{{ allows access.shipments \"write\" }}",
+      "label": "API2 customer ID",
+      "order": 8,
+      "required": true,
+      "type": "string"
+    },
+    "culture": {
+      "advanced": true,
+      "default": "fr-FR",
+      "if": "{{ allows access.shipments \"write\" }}",
+      "label": "Label language",
+      "options": [
+        {
+          "label": "French",
+          "value": "fr-FR"
+        },
+        {
+          "label": "English",
+          "value": "en-GB"
+        },
+        {
+          "label": "Dutch",
+          "value": "nl-NL"
+        },
+        {
+          "label": "Spanish",
+          "value": "es-ES"
+        }
+      ],
+      "order": 4,
+      "required": true,
+      "type": "string"
+    },
+    "environment": {
+      "default": "production",
+      "if": "{{ allows access.shipments \"write\" }}",
+      "label": "Shipment environment",
+      "options": [
+        {
+          "label": "Production",
+          "value": "production"
+        },
+        {
+          "label": "Sandbox",
+          "value": "sandbox"
+        }
+      ],
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "environment_help": {
+      "content": "Use your sandbox credentials to create test shipments.",
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"sandbox\") }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "language": {
+      "advanced": true,
+      "default": "FR",
+      "if": "{{ allows access.tracking \"read\" }}",
+      "label": "Tracking language",
+      "options": [
+        {
+          "label": "French",
+          "value": "FR"
+        },
+        {
+          "label": "English",
+          "value": "EN"
+        },
+        {
+          "label": "Dutch",
+          "value": "NL"
+        },
+        {
+          "label": "Spanish",
+          "value": "ES"
+        }
+      ],
+      "order": 3,
+      "required": true,
+      "type": "string"
+    },
+    "shipping_help": {
+      "content": "Shipments are charged to your contract.",
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"production\") }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "tracking_help": {
+      "content": "Your AI can track parcels and find pickup points.",
+      "if": "{{ allows access.tracking \"read\" }}",
+      "order": 1,
+      "type": "markdown"
+    }
+  },
+  "description": "Create Mondial Relay labels and track parcels with your AI.",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Mondial Relay",
+  "proxy": [
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_TracingColisDetaille",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Enseigne",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api1_customer}}"
+              }
+            ],
+            "signatures": [
+              {
+                "algorithm": "md5_upper",
+                "fields": [
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_TracingColisDetaille",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Enseigne",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_TracingColisDetaille",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Expedition",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_TracingColisDetaille",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Langue",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ]
+                ],
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_TracingColisDetaille",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Security",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "secret": "{{auth.carrier.api1_key}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.tracking \"read\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_TracingColisDetaille"
+        },
+        "host": [
+          "api.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/WebService.asmx"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI4_PointRelais_Recherche",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Enseigne",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api1_customer}}"
+              }
+            ],
+            "signatures": [
+              {
+                "algorithm": "md5_upper",
+                "fields": [
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Enseigne",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Pays",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "NumPointRelais",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Ville",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "CP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Latitude",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Longitude",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Taille",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Poids",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Action",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "DelaiEnvoi",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "RayonRecherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "TypeActivite",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI4_PointRelais_Recherche",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "NombreResultats",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ]
+                ],
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI4_PointRelais_Recherche",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Security",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "secret": "{{auth.carrier.api1_key}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.tracking \"read\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI4_PointRelais_Recherche"
+        },
+        "host": [
+          "api.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/WebService.asmx"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_RechercheCP",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Enseigne",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api1_customer}}"
+              }
+            ],
+            "signatures": [
+              {
+                "algorithm": "md5_upper",
+                "fields": [
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_RechercheCP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Enseigne",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_RechercheCP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Pays",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_RechercheCP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Ville",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_RechercheCP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "CP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_RechercheCP",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "NbResult",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ]
+                ],
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_RechercheCP",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Security",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "secret": "{{auth.carrier.api1_key}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.tracking \"read\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_RechercheCP"
+        },
+        "host": [
+          "api.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/WebService.asmx"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_STAT_Label",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Enseigne",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api1_customer}}"
+              }
+            ],
+            "signatures": [
+              {
+                "algorithm": "md5_upper",
+                "fields": [
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_STAT_Label",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Enseigne",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_STAT_Label",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "STAT_ID",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ],
+                  [
+                    {
+                      "name": "Envelope",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "Body",
+                      "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                    },
+                    {
+                      "name": "WSI2_STAT_Label",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    },
+                    {
+                      "name": "Langue",
+                      "namespace": "http://www.mondialrelay.fr/webservice/"
+                    }
+                  ]
+                ],
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "WSI2_STAT_Label",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  },
+                  {
+                    "name": "Security",
+                    "namespace": "http://www.mondialrelay.fr/webservice/"
+                  }
+                ],
+                "secret": "{{auth.carrier.api1_key}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.tracking \"read\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "http://www.mondialrelay.fr/webservice/WSI2_STAT_Label"
+        },
+        "host": [
+          "api.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/WebService.asmx"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Login",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "value": "{{auth.carrier.api2_login}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Password",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "value": "{{auth.carrier.api2_password}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "CustomerId",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api2_customer}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"production\") }}",
+      "match": {
+        "host": [
+          "connect-api.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/api/shipment"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Login",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "value": "{{auth.carrier.api2_login}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Password",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "value": "{{auth.carrier.api2_password}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "ShipmentCreationRequest",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "Context",
+                    "namespace": "http://www.example.org/Request"
+                  },
+                  {
+                    "name": "CustomerId",
+                    "namespace": "http://www.example.org/Request"
+                  }
+                ],
+                "public": true,
+                "value": "{{config.api2_customer}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ and (allows access.shipments \"write\") (is config.environment \"sandbox\") }}",
+      "match": {
+        "host": [
+          "connect-api-sandbox.mondialrelay.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/api/shipment"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "remove": [
+            "Authorization",
+            "Cookie"
+          ]
+        }
+      },
+      "if": "{{ allows access.shipments \"write\" }}",
+      "match": {
+        "host": [
+          "connect.mondialrelay.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/{customer}/etiquette/GetStickersExpeditionsAnonyme"
+        ],
+        "protocol": "http"
+      }
+    }
+  ],
+  "schema_version": 2
+}

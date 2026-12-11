@@ -531,7 +531,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			if _, err := recipe.PrepareURL(preparation); err != nil {
 				return r, err
 			}
-			for _, value := range append(headerValues(p.Action.Headers.Set), mapValues(p.Action.Query)...) {
+			for _, value := range append(append(headerValues(p.Action.Headers.Set), mapValues(p.Action.Query)...), p.Action.Body.templates()...) {
 				refs, _ := TemplateReferences(value)
 				for _, ref := range refs {
 					if strings.HasPrefix(ref, "publisher.") {
@@ -539,6 +539,11 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 							return r, err
 						}
 					}
+				}
+			}
+			for _, value := range p.Action.Body.templates() {
+				if _, err := RenderString(value, preparation); err != nil {
+					return r, err
 				}
 			}
 			if p.Action.BasicAuth.Enabled() {

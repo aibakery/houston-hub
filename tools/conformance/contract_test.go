@@ -76,3 +76,21 @@ func TestBundleContractBoundsAndIsolation(t *testing.T) {
 		t.Fatalf("fixture cancellation failed: %v", err)
 	}
 }
+
+func TestBundleContractPreparesBodyWithSyntheticCredentials(t *testing.T) {
+	m, err := manifest.Parse([]byte(`{"schema_version":2,"name":"Body fixture","files":["main.luau"],"config":{"token":{"type":"secret","label":"Token","required":true}},"proxy":[{"match":{"protocol":"http","host":["api.example.com"]},"action":{"body":{"json":{"set":[{"path":"/apiKey","value":"{{config.token}}"}]}}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := `return {contract=function(m)
+ local r,err=m.resolve(nil,{token="fixture-secret"},nil,"")
+ assert(r and not err,tostring(err));assert(r.PublicConfig.token==nil)
+ local recipe,e=m.recipe(r,"POST","https://api.example.com/ship");assert(recipe and not e)
+ local body,e=m.prepareBody(recipe,r.Context,'{"apiKey":"forged","parcel":"123"}')
+ assert(body and not e,tostring(e));assert(body=='{"apiKey":"fixture-secret","parcel":"123"}')
+ local _,e=m.prepareBody(recipe,r.Context,'{"apiKey":"","apiKey":"duplicate"}');assert(e)
+ end}`
+	if err := checkContract(context.Background(), fixtureHost(t), *m, nil, source); err != nil {
+		t.Fatal(err)
+	}
+}

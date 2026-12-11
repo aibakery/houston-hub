@@ -1,0 +1,196 @@
+{
+  "access": [
+    {
+      "default": "read",
+      "label": "Shipments",
+      "levels": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Create",
+          "value": "write"
+        }
+      ],
+      "name": "shipments"
+    }
+  ],
+  "auth": {
+    "api_key": {
+      "config": {
+        "key_help": {
+          "content": "In [Colissimo Box](https://www.colissimo.fr/entreprise), open your profile and create a **Clé de connexion aux Web Services**. Requires a business contract with Web Services enabled.",
+          "order": 3,
+          "type": "markdown"
+        },
+        "service_help": {
+          "advanced": true,
+          "content": "Ask Colissimo to enable the services you need. Tracking may require approval of outgoing IP addresses; secured return codes need activation in Colissimo Box.",
+          "order": 4,
+          "type": "markdown"
+        },
+        "token": {
+          "label": "API key",
+          "order": 2,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "Colissimo Box API key",
+      "type": "manual"
+    }
+  },
+  "config": {
+    "shipping_help": {
+      "content": "Your AI can create shipments, returns and mailbox collections. Carrier charges apply.",
+      "if": "{{ allows access.shipments \"write\" }}",
+      "order": 1,
+      "type": "markdown"
+    }
+  },
+  "connection_label": [
+    {
+      "value": "Colissimo business account"
+    }
+  ],
+  "description": "Create Colissimo labels and track parcels with your AI.",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Colissimo",
+  "proxy": [
+    {
+      "action": {
+        "headers": {
+          "remove": [
+            "Authorization",
+            "login",
+            "password"
+          ],
+          "set": {
+            "apiKey": "{{auth.api_key.token}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "ws.colissimo.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/sls-ws/SlsServiceWSRest/3.1/checkGenerateLabel",
+          "/sls-ws/SlsServiceWSRest/3.1/getLabel",
+          "/sls-ws/SlsServiceWSRest/3.1/getProductInter",
+          "/sls-ws/SlsServiceWSRest/3.1/getListMailBoxPickingDates"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "remove": [
+            "Authorization",
+            "login",
+            "password"
+          ],
+          "set": {
+            "apiKey": "{{auth.api_key.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.shipments \"write\" }}",
+      "match": {
+        "host": [
+          "ws.colissimo.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/sls-ws/SlsServiceWSRest/3.1/generateLabel",
+          "/sls-ws/SlsServiceWSRest/3.1/generateToken",
+          "/sls-ws/SlsServiceWSRest/3.1/generateCN23",
+          "/sls-ws/SlsServiceWSRest/3.1/generateBordereauByParcelsNumbers",
+          "/sls-ws/SlsServiceWSRest/3.1/planPickup"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "json": {
+            "set": [
+              {
+                "path": "/apikey",
+                "value": "{{auth.api_key.token}}"
+              }
+            ]
+          }
+        },
+        "headers": {
+          "remove": [
+            "Authorization",
+            "apiKey",
+            "login",
+            "password"
+          ]
+        }
+      },
+      "match": {
+        "host": [
+          "ws.colissimo.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/pointretrait-ws-cxf/rest/v2/pointretrait/findRDVPointRetraitAcheminement",
+          "/pointretrait-ws-cxf/rest/v2/pointretrait/findPointRetraitAcheminementByLongitudeLatitude",
+          "/pointretrait-ws-cxf/rest/v2/pointretrait/findPointRetraitAcheminementByID"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "json": {
+            "set": [
+              {
+                "path": "/apiKey",
+                "value": "{{auth.api_key.token}}"
+              }
+            ]
+          }
+        },
+        "headers": {
+          "remove": [
+            "Authorization",
+            "apiKey",
+            "login",
+            "password"
+          ]
+        }
+      },
+      "match": {
+        "host": [
+          "ws.colissimo.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-timeline-ws/rest/tracking/timelineCompany"
+        ],
+        "protocol": "http"
+      }
+    }
+  ],
+  "schema_version": 2
+}

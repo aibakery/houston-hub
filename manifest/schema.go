@@ -60,6 +60,16 @@ func Schema() ([]byte, error) {
 	def := func(n string) map[string]any { return defs[n].(map[string]any) }
 	props := func(n string) map[string]any { return def(n)["properties"].(map[string]any) }
 	enum := func(n, k string, values ...string) { p := props(n)[k].(map[string]any); p["enum"] = values }
+	def("BodyAction")["oneOf"] = []any{map[string]any{"required": []string{"xml"}}, map[string]any{"required": []string{"json"}}}
+	enum("XMLSignature", "algorithm", "md5_upper")
+	props("XMLName")["name"].(map[string]any)["pattern"] = xmlLocalName.String()
+	for _, item := range []struct {
+		name, field string
+		min, max    int
+	}{{"XMLBody", "set", 1, 32}, {"XMLBody", "signatures", 1, 1}, {"XMLSignature", "fields", 1, 128}, {"XMLSignature", "path", 1, 64}, {"XMLSet", "path", 1, 64}, {"JSONBody", "set", 1, 32}} {
+		p := props(item.name)[item.field].(map[string]any)
+		p["minItems"], p["maxItems"] = item.min, item.max
+	}
 	enum("Field", "type", "string", "boolean", "integer", "number", "secret", "markdown")
 	enum("Field", "display", "plain", "masked", "segmented")
 	enum("Field", "format", formats...)
@@ -163,7 +173,7 @@ func Schema() ([]byte, error) {
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "http")}},
 			"then": map[string]any{"properties": map[string]any{"match": map[string]any{"required": []string{"host"}}, "action": forbid("connection")}},
-			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": map[string]any{"required": []string{"connection"}, "properties": map[string]any{"headers": false, "query": false, "rewrite": false, "basic_auth": false}}}},
+			"else": map[string]any{"properties": map[string]any{"match": forbid("host", "method", "path", "opaque_path_parameters", "colon_path_parameters", "header"), "action": map[string]any{"required": []string{"connection"}, "properties": map[string]any{"headers": false, "query": false, "body": false, "rewrite": false, "basic_auth": false}}}},
 		},
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "imap")}},
