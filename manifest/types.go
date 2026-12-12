@@ -249,6 +249,7 @@ type ProxyAction struct {
 	Rewrite    *Rewrite            `json:"rewrite,omitempty"`
 	Headers    HeaderActions       `json:"headers,omitempty"`
 	Query      map[string]string   `json:"query,omitempty"`
+	Body       *BodyAction         `json:"body,omitempty"`
 	BasicAuth  *BasicAuth          `json:"basic_auth,omitempty"`
 	Connection *DatabaseConnection `json:"connection,omitempty"`
 	SMTP       *SMTPSubmission     `json:"smtp,omitempty"`

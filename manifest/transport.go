@@ -371,7 +371,11 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 				return err
 			}
 		}
+		if err := m.validateBody(p.Action.Body, used); err != nil {
+			return err
+		}
 		credentials := headerValues(p.Action.Headers.Set)
+		credentials = append(credentials, p.Action.Body.templates()...)
 		credentials = append(credentials, mapValues(p.Action.Query)...)
 		if b := p.Action.BasicAuth; b.Enabled() {
 			credentials = append(credentials, b.Username, b.Password)
@@ -394,7 +398,7 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 		}
 	case "postgres", "mysql", "clickhouse", "redis", "imap":
 		c := p.Action.Connection
-		if c == nil || p.Match.Host != nil || p.Match.Method != nil || p.Match.Path != nil || p.Match.OpaquePathParameters != nil || p.Match.ColonPathParameters != nil || p.Match.Header != nil || p.Action.Headers.Set != nil || p.Action.Headers.Remove != nil || p.Action.Query != nil || p.Action.BasicAuth != nil || p.Action.Rewrite != nil {
+		if c == nil || p.Match.Host != nil || p.Match.Method != nil || p.Match.Path != nil || p.Match.OpaquePathParameters != nil || p.Match.ColonPathParameters != nil || p.Match.Header != nil || p.Action.Headers.Set != nil || p.Action.Headers.Remove != nil || p.Action.Query != nil || p.Action.Body != nil || p.Action.BasicAuth != nil || p.Action.Rewrite != nil {
 			return fmt.Errorf("native protocol requires action.connection and forbids HTTP filters/actions")
 		}
 		if c.TLS != nil {
@@ -481,13 +485,14 @@ type HTTPRecipe struct {
 	URL           string
 	Headers       map[string]HeaderValue
 	Query         map[string]string
+	Body          *BodyAction
 	BasicAuth     *BasicAuth
 	RemoveHeaders []string
 }
 
 // Proxy and account headers use the same conditional preparation contract.
 func (a ProxyAction) httpRecipe(rawURL string) HTTPRecipe {
-	return HTTPRecipe{URL: rawURL, Headers: a.Headers.Set, Query: a.Query, BasicAuth: a.BasicAuth, RemoveHeaders: a.Headers.Remove}
+	return HTTPRecipe{URL: rawURL, Headers: a.Headers.Set, Query: a.Query, Body: a.Body, BasicAuth: a.BasicAuth, RemoveHeaders: a.Headers.Remove}
 }
 
 func headerValues(headers map[string]HeaderValue) []string {

@@ -1,0 +1,1059 @@
+{
+  "access": [
+    {
+      "default": "read",
+      "label": "Shipments",
+      "levels": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Create",
+          "value": "write"
+        }
+      ],
+      "name": "shipments"
+    },
+    {
+      "default": "read",
+      "label": "Collections",
+      "levels": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Create",
+          "value": "write"
+        }
+      ],
+      "name": "pickups"
+    }
+  ],
+  "auth": {
+    "contract": {
+      "config": {
+        "account_number": {
+          "description": "Your eight-digit Chronopost contract number, not a Chronopost Pro login.",
+          "label": "Contract number",
+          "order": 3,
+          "required": true,
+          "type": "string"
+        },
+        "password": {
+          "description": "Use the Chronotrace password from your welcome email, or ask Chronopost support.",
+          "label": "Web-service password",
+          "order": 4,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "Chronopost contract",
+      "type": "manual"
+    }
+  },
+  "config": {
+    "collection_help": {
+      "content": "Your AI can book and cancel collections. Carrier charges may apply.",
+      "if": "{{ allows access.pickups \"write\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "language": {
+      "advanced": true,
+      "default": "fr_FR",
+      "label": "Response language",
+      "options": [
+        {
+          "label": "Français",
+          "value": "fr_FR"
+        },
+        {
+          "label": "English",
+          "value": "en_GB"
+        }
+      ],
+      "order": 2,
+      "required": true,
+      "type": "string"
+    },
+    "shipment_help": {
+      "content": "Your AI can create and cancel shipments. Postage is charged to your contract.",
+      "if": "{{ allows access.shipments \"write\" }}",
+      "order": 1,
+      "type": "markdown"
+    },
+    "sub_account": {
+      "advanced": true,
+      "default": 0,
+      "label": "Sub-account",
+      "maximum": 999,
+      "minimum": 0,
+      "order": 1,
+      "type": "integer"
+    }
+  },
+  "description": "Create Chronopost labels and track parcels with your AI.",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Chronopost",
+  "proxy": [
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "shippingMultiParcelV4",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "headerValue",
+                    "namespace": ""
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "shippingMultiParcelV4",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.shipments \"write\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "shippingMultiParcelV4"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/shipping-cxf/ShippingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "getReservedSkybillWithTypeAndModeAuth",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "getReservedSkybillWithTypeAndModeAuth",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "getReservedSkybillWithTypeAndModeAuth"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/shipping-cxf/ShippingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {},
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "trackSkybillV2"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {},
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "trackESD"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "trackWithSenderRef",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "trackWithSenderRef",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "trackWithSenderRef"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "trackSearch",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "trackSearch",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "trackSearch"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "searchPOD",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "searchPOD",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "searchPOD"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "cancelSkybill",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "cancelSkybill",
+                    "namespace": "http://cxf.tracking.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.shipments \"write\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "cancelSkybill"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/tracking-cxf/TrackingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "calculateProducts",
+                    "namespace": "http://cxf.quickcost.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "calculateProducts",
+                    "namespace": "http://cxf.quickcost.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "calculateProducts"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/quickcost-cxf/QuickcostServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "getProducts",
+                    "namespace": "http://cxf.quickcost.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "getProducts",
+                    "namespace": "http://cxf.quickcost.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "getProducts"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/quickcost-cxf/QuickcostServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {},
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "calculateDeliveryTime"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/quickcost-cxf/QuickcostServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "recherchePointChronopostInter",
+                    "namespace": "http://cxf.rechercheBt.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "recherchePointChronopostInter",
+                    "namespace": "http://cxf.rechercheBt.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "recherchePointChronopostInter"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/recherchebt-ws-cxf/PointRelaisServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "rechercheDetailPointChronopostInter",
+                    "namespace": "http://cxf.rechercheBt.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "rechercheDetailPointChronopostInter",
+                    "namespace": "http://cxf.rechercheBt.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "rechercheDetailPointChronopostInter"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/recherchebt-ws-cxf/PointRelaisServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "rechercherContraintesEnlevementV2",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "account",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "rechercherContraintesEnlevementV2",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "rechercherContraintesEnlevementV2"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/shipping-cxf/ShippingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "creerEnlevementNational",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "headerValue",
+                    "namespace": ""
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "creerEnlevementNational",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.pickups \"write\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "creerEnlevementNational"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/shipping-cxf/ShippingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "body": {
+          "xml": {
+            "set": [
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "annulerEnlevementsV2",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "accountNumber",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.account_number}}"
+              },
+              {
+                "path": [
+                  {
+                    "name": "Envelope",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "Body",
+                    "namespace": "http://schemas.xmlsoap.org/soap/envelope/"
+                  },
+                  {
+                    "name": "annulerEnlevementsV2",
+                    "namespace": "http://cxf.shipping.soap.chronopost.fr/"
+                  },
+                  {
+                    "name": "password",
+                    "namespace": ""
+                  }
+                ],
+                "value": "{{auth.contract.password}}"
+              }
+            ]
+          }
+        }
+      },
+      "if": "{{ allows access.pickups \"write\" }}",
+      "match": {
+        "header": {
+          "SOAPAction": "\"\"",
+          "X-Houston-Operation": "annulerEnlevementsV2"
+        },
+        "host": [
+          "ws.chronopost.fr"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/shipping-cxf/ShippingServiceWS"
+        ],
+        "protocol": "http"
+      }
+    }
+  ],
+  "schema_version": 2
+}

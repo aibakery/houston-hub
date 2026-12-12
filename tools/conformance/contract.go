@@ -118,6 +118,7 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		Scopes     fixtureStrings      `json:"scopes"`
 		Facts      map[string]string   `json:"facts"`
 		Text       string              `json:"text"`
+		Body       string              `json:"body"`
 		Auth       manifest.AuthMethod `json:"auth"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
@@ -164,6 +165,9 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		return in.Recipe.Prepare(in.Context, in.Headers)
 	case "prepare_url":
 		return in.Recipe.PrepareURL(in.Context)
+	case "prepare_body":
+		body, _, err := in.Recipe.PrepareBody(in.Context, []byte(in.Body))
+		return string(body), err
 	case "render_paths":
 		return in.Rules.RenderPaths(in.Context)
 	case "database":

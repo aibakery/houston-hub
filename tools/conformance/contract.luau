@@ -151,6 +151,9 @@ return function(call, raw, modules)
 	function m.prepareUrl(recipe, context)
 		return call("prepare_url", { recipe = recipe, context = context })
 	end
+	function m.prepareBody(recipe, context, body)
+		return call("prepare_body", { recipe = recipe, context = context, body = body })
+	end
 	function m.renderPaths(r, context)
 		return call("render_paths", { rules = r.Proxy, context = context })
 	end
