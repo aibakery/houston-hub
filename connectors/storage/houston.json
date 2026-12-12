@@ -21,18 +21,20 @@
       "config": {
         "certificate": {
           "label": "Client certificate (PEM)",
-          "order": 1,
+          "multiline": true,
+          "order": 20,
           "required": true,
           "type": "secret"
         },
         "certificate_help": {
           "content": "Ask your server administrator for a PEM certificate chain and matching unencrypted private key authorized for this export.",
-          "order": 3,
+          "order": 22,
           "type": "markdown"
         },
         "private_key": {
           "label": "Client private key (PEM)",
-          "order": 2,
+          "multiline": true,
+          "order": 21,
           "required": true,
           "type": "secret"
         }
@@ -46,6 +48,7 @@
       "config": {
         "password": {
           "label": "Password",
+          "order": 20,
           "required": true,
           "type": "secret"
         }
@@ -59,23 +62,24 @@
       "config": {
         "key_passphrase": {
           "label": "Key passphrase",
-          "order": 3,
+          "order": 22,
           "type": "secret"
         },
         "passphrase_help": {
           "content": "Required only for an encrypted private key.",
-          "order": 4,
+          "order": 23,
           "type": "markdown"
         },
         "private_key": {
           "label": "SSH private key",
-          "order": 1,
+          "multiline": true,
+          "order": 20,
           "required": true,
           "type": "secret"
         },
         "private_key_help": {
           "content": "Paste the complete private key, including its BEGIN and END lines. Its public key must be installed for this account on the server.",
-          "order": 2,
+          "order": 21,
           "type": "markdown"
         }
       },

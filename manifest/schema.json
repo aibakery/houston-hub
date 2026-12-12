@@ -765,7 +765,10 @@
               },
               "options": false,
               "type": {
-                "const": "string"
+                "enum": [
+                  "string",
+                  "secret"
+                ]
               }
             }
           }
@@ -780,6 +783,9 @@
             "properties": {
               "multiline": {
                 "const": true
+              },
+              "type": {
+                "const": "string"
               }
             },
             "required": [

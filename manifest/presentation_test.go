@@ -11,6 +11,7 @@ func TestMultilineFieldContract(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			for _, field := range []string{
 				`{"type":"string","label":"Notes","multiline":true}`,
+				`{"type":"secret","label":"Private key","multiline":true}`,
 				`{"type":"string","label":"Policy","multiline":true,"format":"json","default":"{}"}`,
 			} {
 				raw := multilineManifest(source, field)
@@ -32,7 +33,8 @@ func TestMultilineFieldContract(t *testing.T) {
 		})
 	}
 	for _, field := range []string{
-		`{"type":"secret","label":"Secret","multiline":true}`,
+		`{"type":"secret","label":"Secret","multiline":true,"format":"json"}`,
+		`{"type":"secret","label":"Secret","multiline":true,"format":"pem"}`,
 		`{"type":"boolean","label":"Flag","multiline":false}`,
 		`{"type":"string","label":"Hidden","display":"masked","multiline":true}`,
 		`{"type":"string","label":"Choice","options":[{"value":"x","label":"X"}],"multiline":false}`,

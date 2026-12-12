@@ -650,7 +650,10 @@ for syntax highlighting and live JSON syntax validation. The exact string is
 preserved, but defaults and submitted values must contain valid JSON. Any JSON
 value is accepted, including arrays and scalars; an optional field may be omitted,
 but an explicitly empty string is invalid. Connector code must still validate the
-structure and meaning before using it. Multiline fields cannot be secret, masked, or choices.
+structure and meaning before using it. Secret fields also accept `multiline: true`
+for private keys and certificate chains: their controls stay concealed and preserve
+line breaks. Secrets cannot use `format`; formats apply only to plain strings.
+Multiline fields cannot use masked string display or choices.
 The same metadata works for publisher, connection, and manual-auth settings.
 When a JSON editor should start with an example people can change, put that JSON
 string in `default`. It appears as an editable value and passes syntax validation

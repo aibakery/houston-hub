@@ -267,8 +267,8 @@ func Schema() ([]byte, error) {
 		map[string]any{"if": condition("type", "secret"), "then": forbid("default", "display", "options")},
 		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}}}, "then": forbid("minimum", "maximum"), "else": forbid("placeholder", "min_length", "max_length", "options", "display")},
 		map[string]any{"if": map[string]any{"required": []string{"options"}}, "then": map[string]any{"properties": map[string]any{"display": map[string]any{"const": "segmented"}}}},
-		map[string]any{"if": map[string]any{"required": []string{"multiline"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "string"}, "options": false, "display": map[string]any{"const": "plain"}}}},
-		map[string]any{"if": map[string]any{"required": []string{"format"}}, "then": map[string]any{"required": []string{"multiline"}, "properties": map[string]any{"multiline": map[string]any{"const": true}}}},
+		map[string]any{"if": map[string]any{"required": []string{"multiline"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}, "options": false, "display": map[string]any{"const": "plain"}}}},
+		map[string]any{"if": map[string]any{"required": []string{"format"}}, "then": map[string]any{"required": []string{"multiline"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "multiline": map[string]any{"const": true}}}},
 	}
 	props("Field")["reauthorize_on_change"].(map[string]any)["description"] = "Config fields only. false lets a change to this field save on an OAuth or Composio connection without asking the account holder to authorize again; every other change re-authorizes. Only valid when no scope group, proxy rule, auth method or other field references the field."
 	props("Field")["format"].(map[string]any)["description"] = "json requires valid JSON and pem one or more PEM certificates; the string value is preserved and connectors validate its meaning."
