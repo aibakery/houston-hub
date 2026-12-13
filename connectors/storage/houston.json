@@ -260,7 +260,7 @@
     }
   ],
   "help": "Browse this connection with Houston's fs API. Mount it with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, JSON and ZIP helpers. Reads preserve binary bytes. Writes require write access and native atomic replacement, publish only on explicit file:close(), and cannot seek. SFTP writes require the server's posix-rename@openssh.com extension. Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol, even though FTPS supports uploads and renames. FTPS reading is sequential. Read seeks on SFTP, SMB and NFS reopen the current remote file; they do not provide a snapshot. Unmount with await(fs.unmount(mount.path)). Copy a mounted file into workspace storage before sharing it. Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Credentials remain in Houston.",
-  "icon": "icon.svg",
+  "icon": "icon.png",
   "name": "Storage",
   "proxy": [
     {

@@ -197,7 +197,11 @@ layers; avoid decorative scratches and exaggerated black wedges. Review line
 hierarchy and contrast together at 32–48 pixels, and preserve background transparency.
 Crop to the visible artwork bounds with no empty border rows or columns;
 the consuming UI owns spacing. See [generic connector artwork](docs/generic-connector-icons.md)
-for the reference and generation prompts. PNG icons must be 1024×1024 pixels.
+for the reference and generation prompts. PNG icons must be 1024×1024 pixels and
+at most 4 MiB. Keep the full-resolution source in the bundle: Houston generates
+32, 64, 128 and 256-pixel PNGs during publication and refresh, preserving alpha.
+Each derivative has its own content hash; browsers select the size suited to
+the displayed dimensions and pixel density. Do not commit generated derivatives.
 SVGs may contain embedded stylesheets (including dark-mode media queries), inline
 styles, and local fragment references. Scripts, event handlers, external resources
 and stylesheet imports remain forbidden. CSS escapes and resource-producing CSS
