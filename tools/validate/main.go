@@ -86,6 +86,14 @@ func validateBundle(dir string) error {
 		if err != nil {
 			return err
 		}
+		if strings.HasPrefix(filepath.ToSlash(rel), "tests/") && filepath.Ext(rel) == ".json" {
+			source, err := bundleFile(dir, rel)
+			if err != nil {
+				return err
+			}
+			fixtures[filepath.ToSlash(rel)] = string(source)
+			return nil
+		}
 		if luaFile(rel) {
 			var source []byte
 			source, err = bundleFile(dir, rel)

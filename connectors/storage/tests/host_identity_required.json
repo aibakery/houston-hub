@@ -1,0 +1,22 @@
+{
+  "scenario": {
+    "access": {
+      "data": "read"
+    },
+    "auth_config": {
+      "password": "synthetic-password-secret"
+    },
+    "auth_method": "password",
+    "config": {
+      "host": "storage.example.com",
+      "host_key": "",
+      "nfs_gid": 1002,
+      "nfs_uid": 1001,
+      "protocol": "sftp",
+      "root": "/files",
+      "share": "files",
+      "username": "fixture-user"
+    },
+    "settings_error": "host_key"
+  }
+}

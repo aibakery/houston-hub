@@ -1,0 +1,22 @@
+{
+  "scenario": {
+    "access": {
+      "data": "read"
+    },
+    "auth_config": {
+      "private_key": "synthetic-key"
+    },
+    "auth_method": "private_key",
+    "config": {
+      "host": "storage.example.com",
+      "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "nfs_gid": 1002,
+      "nfs_uid": 1001,
+      "protocol": "smb",
+      "root": "/files",
+      "share": "files",
+      "username": "fixture-user"
+    },
+    "settings_error": "auth"
+  }
+}

@@ -1,7 +1,7 @@
 # Generic connector artwork
 
-Email (IMAP/SMTP) and Calendar (CalDAV) use matching Houston illustrations instead of a
-provider logo. Branded connectors retain their provider marks.
+Email (IMAP/SMTP), Calendar (CalDAV) and Storage use matching Houston illustrations
+instead of a provider logo. Branded connectors retain their provider marks.
 
 ## Drawing and review
 
@@ -24,13 +24,22 @@ Do not globally thin the artwork based only on its enlarged appearance.
 
 ## Files and export
 
-The shipping assets are `connectors/imap/icon.png` and
-`connectors/caldav/icon.png`. Both were created and refined with built-in imagegen.
+The shipping assets are `connectors/imap/icon.png`,
+`connectors/caldav/icon.png` and `connectors/storage/icon.png`.
+All were created and refined with built-in imagegen.
 Crop to visible artwork bounds, ignoring near-transparent fringe pixels, then
 resize to the connector contract's 1024×1024 PNG dimensions with alpha preserved.
 Verify that visible artwork (at least 50% alpha) reaches every edge. Include no
 empty border rows or columns; transparent silhouette corners are intentional.
 Layout spacing belongs to the consuming UI, not the image file.
+
+Houston generates 32, 64, 128 and 256-pixel PNG derivatives when publishing or
+refreshing a connector, including an unchanged release missing derivatives.
+The shared `assets.IconVariants` helper uses bounded area sampling with
+premultiplied alpha. Derivatives are stored separately from the immutable source
+bundle and each receives a SHA-256 hash of its encoded bytes. UI image sources
+advertise these widths with the actual display size so browsers can account for
+pixel density. SVGs remain vector images. Source previews retain the full PNG.
 
 ## Email prompts
 
@@ -58,3 +67,16 @@ Cleanup inputs: initial Calendar drawing, cleaned Email companion, approved hero
 and original character sheet.
 
 > Use case: precise-object-edit. Image1 is the Calendar edit target. Image2 is the cleaned Email companion; images3 and4 are the approved hero and original artist sheet. Make a bounded cleanup only. Preserve the calendar's complete form, compact charcoal wire loops, ivory sheet, blue header, six small solid date marks including one blue, tilt and thin layered lower paper edge. Remove the three decorative diagonal slash marks at lower right, without adding other hatching. Match the Email's disciplined near-black pen line: keep the current average contour strength for 32px legibility, with modest organic pressure variation along long contours and gently weighted turns/overlaps, not a uniform vector outline and not oversized calligraphic wedges. Structural header separator is slightly finer than outer silhouette. Refine to one clean decisive crisp line per edge. The wire loops stay slender and well defined. Clean almost-flat ivory and pale-blue fills, only one discreet flat overlap accent between pages; no airbrush, gloss, texture, gradients, fuzz, double edges or colored fringe. Preserve solid date marks; do not change them to hollow boxes. No change of composition, no added objects, symbols, text or scene. Square PNG, opaque object on genuine transparent background, tightly cropped to visible artwork with zero padding and complete outline.
+
+## Storage prompts
+
+Initial drawing inputs: approved hero, original commissioned character sheet,
+shipping Email and Calendar icons, all as style references. Generated with built-in
+imagegen; the final export is `connectors/storage/icon.png`.
+
+> Use case: stylized-concept. Create one new Houston Storage connector illustration. All four inputs are STYLE REFERENCES ONLY, not edit targets: image1 is the approved Houston hero, image2 the original commissioned artist character sheet, image3 Email and image4 Calendar are the shipping companion icons. Match their disciplined clean ink, ivory and pale-blue finish, especially the cream computer casings from the hero. Subject: one compact two-bay network storage enclosure, a near-square warm ivory casing with exactly TWO broad horizontal pale-blue drive fronts stacked vertically, each with one simple small dark slot/handle and one tiny blue status indicator. Slight restrained three-quarter perspective showing only a narrow right side and a little top, modest rounded manufactured corners, coherent precise construction. It must read as friendly storage hardware at32–48pixels, not a floppy disk, computer screen, safe, cupboard or database cylinder. No lettering, numbers, labels, logos, cables, characters or additional objects. Crisp single near-black contour per edge, restrained natural pen pressure changes with solid opaque core; main outer contour should remain as clear at32px as Email and Calendar, finer internal construction lines. At1024px, outer contour roughly24–32px with subtle local variation, subordinate inner lines roughly12–18px. No thick black wedges, doubled strokes or scratchy hatching. Clean nearly-flat warm ivory body and pale-blue drive fronts with at most a discreet flat warm overlap shadow on narrow side; no texture, grain, gloss, airbrush, gradients or external cast shadow. Compact balanced near-square silhouette filling the image. True transparent background, opaque object interior and clean alpha edges. Square1024x1024PNG. Full visible outline intact, tightly cropped to visible artwork with zero internal padding; silhouette reaches all four canvas edges without clipping.
+
+Cleanup input: initial Storage drawing. This reduced details that became dark
+flecks at 32 pixels and separated the bay outline from the chassis silhouette.
+
+> Use case: precise-object-edit. Input image is the edit target: the Houston Storage connector illustration. Refine its small-size clarity only: remove the two decorative curved marks above the upper drive bay, make the two blue drive bay contours modestly thinner (about 60% of the outer chassis outline), and make drive-bay corners slightly less rounded. Keep the same compact two-bay storage enclosure, perspective, ivory body, pale blue panels, dark handles and blue indicator dots, silhouette and clean ink character. Solid opaque object interior, true transparent background, clean alpha edges. No new details, text, logos, texture or shadow. Square 1024px PNG, tight crop to intact outer outline with zero padding; object reaches all four edges without clipping.

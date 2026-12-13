@@ -125,11 +125,11 @@ func validateField(f Field) error {
 	} else if f.Display != "" && (f.Type != "string" || len(f.Options) > 0 || (f.Display != "plain" && f.Display != "masked")) {
 		return fmt.Errorf("display requires string without options")
 	}
-	if f.Multiline && (f.Type != "string" || f.Display == "masked" || len(f.Options) > 0) {
-		return fmt.Errorf("multiline requires an unmasked string without options")
+	if f.Multiline && (f.Type != "string" && f.Type != "secret" || f.Display == "masked" || len(f.Options) > 0) {
+		return fmt.Errorf("multiline requires a plain string or secret without options")
 	}
-	if f.Format != "" && (!slices.Contains(formats, f.Format) || !f.Multiline) {
-		return fmt.Errorf("format must be json or pem and requires multiline")
+	if f.Format != "" && (!slices.Contains(formats, f.Format) || !f.Multiline || f.Type != "string") {
+		return fmt.Errorf("format must be json or pem and requires a multiline string")
 	}
 	if f.Options != nil {
 		if f.Type != "string" || len(f.Options) == 0 {
@@ -201,8 +201,17 @@ func (m *Manifest) Validate() error {
 	if m.Icon != "" && m.Icon != "icon.svg" && m.Icon != "icon.png" {
 		return fmt.Errorf("invalid icon")
 	}
-	if len(m.Files) == 0 || len(m.Proxy) == 0 {
-		return fmt.Errorf("files and proxy must be nonempty arrays")
+	if len(m.Help) > 64<<10 || !utf8.ValidString(m.Help) {
+		return fmt.Errorf("help must be UTF-8 and at most 64 KiB")
+	}
+	if len(m.Proxy) == 0 {
+		return fmt.Errorf("proxy must be a nonempty array")
+	}
+	if m.Files != nil && len(m.Files) == 0 {
+		return fmt.Errorf("omit files or provide a nonempty entrypoint array")
+	}
+	if len(m.Files) == 0 && len(m.Volumes) == 0 {
+		return fmt.Errorf("files or native volumes are required")
 	}
 	seen := map[string]bool{}
 	for _, f := range m.Files {
@@ -213,6 +222,9 @@ func (m *Manifest) Validate() error {
 	}
 	used := map[string]bool{}
 	if err := m.validateAccess(); err != nil {
+		return err
+	}
+	if err := m.validateVolumes(); err != nil {
 		return err
 	}
 	for _, row := range m.Access {
@@ -967,15 +979,15 @@ func checkPresence(data []byte) error {
 				return fmt.Errorf("content requires markdown")
 			}
 			if _, ok := f["multiline"]; ok {
-				if t != "string" || f["display"] == "masked" {
-					return fmt.Errorf("multiline requires an unmasked string without options")
+				if t != "string" && t != "secret" || f["display"] == "masked" {
+					return fmt.Errorf("multiline requires a plain string or secret without options")
 				}
 				if _, ok := f["options"]; ok {
 					return fmt.Errorf("multiline forbidden with options")
 				}
 			}
-			if value, ok := f["format"]; ok && (!slices.Contains(formats, fmt.Sprint(value)) || f["multiline"] != true) {
-				return fmt.Errorf("format must be json or pem and requires multiline")
+			if value, ok := f["format"]; ok && (!slices.Contains(formats, fmt.Sprint(value)) || f["multiline"] != true || t != "string") {
+				return fmt.Errorf("format must be json or pem and requires a multiline string")
 			}
 			for _, k := range []string{"placeholder", "min_length", "max_length"} {
 				if _, ok := f[k]; ok && t != "string" && t != "secret" {

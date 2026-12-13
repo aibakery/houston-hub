@@ -17,6 +17,9 @@ const ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sa
 func ValidateIcon(name string, raw []byte) error {
 	switch name {
 	case "icon.png":
+		if len(raw) > 4<<20 {
+			return fmt.Errorf("icon.png exceeds 4 MiB")
+		}
 		cfg, err := png.DecodeConfig(bytes.NewReader(raw))
 		if err != nil || cfg.Width != 1024 || cfg.Height != 1024 {
 			return fmt.Errorf("icon must be a 1024x1024 PNG")
