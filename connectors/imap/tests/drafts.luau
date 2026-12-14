@@ -12,12 +12,13 @@ return {
 	end,
 	run = function(c)
 		local saved = c.createDraft({
-			to = "Grace <grace@example.com>", cc = {"a@example.com", "b@example.com"}, subject = "Hello", text = "Hi", html = "<p>Hi</p>",
+			to = "Grace <grace@example.com>", cc = {"a@example.com", "b@example.com"}, subject = "Hello", text = "Hi", html = "<p>Hi</p>", from = "Ada <ada@example.org>",
 			attachments = {"files/report.pdf", {path = "files/notes", filename = "notes.txt", mimeType = "text/plain"}},
 		})
 		assert(saved.id == "3:1:Drafts" and saved.folder == "Drafts" and saved.messageId == "abc@example.com", json.encode(saved))
 		local first = requests[1]
 		assert(first.command == "draft" and first.to == "Grace <grace@example.com>" and first.cc[2] == "b@example.com" and first.html == "<p>Hi</p>" and first.body == "Hi" and first.text == nil)
+		assert(first.from == "Ada <ada@example.org>", "any sender passes through to the server")
 		assert(first.attachments == nil and first.replace == nil and first.id == nil)
 		assert(json.encode(first.attachmentPaths) == '["files/report.pdf","files/notes"]', json.encode(first.attachmentPaths))
 		assert(json.encode(first.attachmentNames) == '["","notes.txt"]' and json.encode(first.attachmentTypes) == '["","text/plain"]')
@@ -25,7 +26,7 @@ return {
 		c.createDraft({inReplyTo = "7:42:INBOX", replyAll = true, text = "Thanks", attachments = {}})
 		assert(requests[2].inReplyTo == "7:42:INBOX" and requests[2].replyAll == true and json.encode(requests[2].attachmentPaths) == "[]")
 		c.createDraft()
-		assert(requests[3].command == "draft" and requests[3].attachmentPaths == nil)
+		assert(requests[3].command == "draft" and requests[3].attachmentPaths == nil and requests[3].from == nil, "the server chooses an absent sender")
 
 		for _, rejected in {
 			{id = "3:1:Drafts"}, {replace = "3:1:Drafts"}, {attachmentPaths = {"x"}}, {send = true}, {text = 42},
