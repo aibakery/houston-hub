@@ -7,6 +7,8 @@ description: Read, organize and send email through your mail provider.
 Let your AI search your mail, prepare drafts and send messages through your mail provider.
 Sending is off unless you enable it.
 
+For iCloud Mail, use the iCloud connector instead: its servers and sign-in are already set up.
+
 ## Advanced
 
 ### Search

@@ -6,10 +6,11 @@
 -- MIME, so each operation forwards one command and documents it. mailNamespace(settings) returns
 -- the operations and their help: settings.access names the manifest access row whose draft,
 -- organize and send levels enable changes, and settings.about, one summary sentence, is the
--- help text's first paragraph. Consumers declare the mailbox_operations and sent_messages rate
--- limits and the save_sent setting.
+-- help text's first paragraph. settings.from, when set, is the only sender address: drafts and
+-- messages take it as their From, and sendDraft refuses a draft from any other address.
+-- Consumers declare the mailbox_operations and sent_messages rate limits and the save_sent setting.
 type MailOptions = {[string]: any}
-type MailSettings = {access: string, about: string}
+type MailSettings = {access: string, about: string, from: string?}
 
 local function mailNamespace(settings: MailSettings): MailOptions
 	local function options(value: any): MailOptions
@@ -60,10 +61,33 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	}
 	local WRITE_NOTE = " A failed or interrupted change may already have applied: check with getMessages or listMessages before repeating it."
 
+	-- The lowercased address of one 'ana@example.com' or 'Ana <ana@example.com>' value, else nil. A
+	-- display name holds , ; : @ only inside quotes, so an address list never passes as one address.
+	local function address(value: any): string?
+		if type(value) ~= "string" then return nil end
+		local name, inner = string.match(value, "^([^<>]*)<([^<>]*)>%s*$")
+		if name ~= nil and string.find((string.gsub(name, "\"[^\"]*\"", "")), "[,;:@\"]") then return nil end
+		local bare = string.lower(string.match(inner or value, "^%s*(.-)%s*$") :: string)
+		return if string.match(bare, "^[^%s,;:<>\"()@]+@[^%s,;:<>\"()@]+$") then bare else nil
+	end
+	-- With settings.from, SENDER, its normalized address, is the only sender and the From of drafts and
+	-- messages that name none; a configured value that is not one address refuses every sender.
+	local CONFIGURED = settings.from
+	local SENDER = if CONFIGURED ~= nil then address(CONFIGURED) else nil
+	local function sender(operation: string, from: any): any
+		if CONFIGURED == nil then return from end
+		if SENDER == nil then error(operation .. ": the connection's sender address, " .. CONFIGURED .. ", is not one email address; correct it in the connection's settings") end
+		if from == nil then return SENDER end
+		if address(from) ~= SENDER then error(operation .. ": from must be " .. SENDER) end
+		return from
+	end
+	local SHOWN = SENDER or CONFIGURED
+	local FROM_NOTE = if SHOWN then "from is always " .. SHOWN .. ", the default; it may add a display name, as in 'Your Name <" .. SHOWN .. ">'." else "from defaults to the account's address when its username is one."
+
 	local help = {
 		text = table.concat({
 			settings.about,
-			"Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, Organize adds message and folder management, and Send adds sending.",
+			"Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, Organize adds message and folder management, and Send adds sending." .. (if SHOWN then " Drafts and sent mail are always from " .. SHOWN .. "." else ""),
 			"Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message moves, and IDs from before a server reset fail clearly instead of matching another message. Folders are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an exact folder name wins over a role.",
 			"Call sequentially rather than in parallel. Mailbox operations and send attempts have separate connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent copies. SMTP uses the configured provider's authenticated server. Never automatically retry an ambiguous send.",
 			"Find mail with searchMessages and read a match with getMessage. To enumerate IDs in one folder, use listMessages, then getMessages in batches of at most 50.",
@@ -327,6 +351,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 		local files = args.attachments
 		args.attachments = nil
 		for key in args do error(name .. " has no " .. key .. " option") end
+		out.from = sender(name, out.from)
 		if files ~= nil then
 			local count = 0
 			for key in (if type(files) == "table" then files else {}) do
@@ -355,7 +380,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	local function composition(id: boolean): MailOptions
 		local properties: MailOptions = {
 			to = ADDRESSES, cc = ADDRESSES, bcc = ADDRESSES, replyTo = ADDRESSES,
-			from = {type = "string", description = "Defaults to the account's address when its username is one."},
+			from = {type = "string", description = FROM_NOTE},
 			subject = {type = "string"},
 			text = {type = "string", description = "Plain-text body."},
 			html = {type = "string", description = "HTML body."},
@@ -374,7 +399,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 		if id then properties.id = DRAFT_ID end
 		return properties
 	end
-	local DRAFT_NOTE = " to, cc, bcc and replyTo take an address ('Ana <ana@example.com>') or an array of them; from defaults to the account's address when its username is one. text and/or html give the body. inReplyTo=<id from listMessages or getMessages, not its messageId> makes a reply: to, subject (Re:) and threading headers default from the original; replyAll=true also copies its To and Cc (except you) into cc. attachments={'path' or {path, filename?, mimeType?}} reads session files, at most 20 files and 6 MiB in all, and must finish within 20 seconds. Saved with the \\Draft and \\Seen flags; nothing is ever sent. id is absent when the server can't report it."
+	local DRAFT_NOTE = " to, cc, bcc and replyTo take an address ('Ana <ana@example.com>') or an array of them; " .. FROM_NOTE .. " text and/or html give the body. inReplyTo=<id from listMessages or getMessages, not its messageId> makes a reply: to, subject (Re:) and threading headers default from the original; replyAll=true also copies its To and Cc (except you) into cc. attachments={'path' or {path, filename?, mimeType?}} reads session files, at most 20 files and 6 MiB in all, and must finish within 20 seconds. Saved with the \\Draft and \\Seen flags; nothing is ever sent. id is absent when the server can't report it."
 	local DRAFT_EXAMPLES = {
 		{to = "Ana <ana@example.com>", subject = "Agenda", text = "Here is the agenda.", attachments = {"files/agenda.pdf"}},
 		{inReplyTo = "7:42:INBOX", replyAll = true, text = "Thanks, see you then."},
@@ -436,7 +461,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 		end
 
 		help.functions.sendDraft = {
-			description = "Sends a saved draft, preserving its MIME attachments and threading. Returns {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. The draft must be flagged \\Draft or in the drafts folder, have exactly one From address and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried.",
+			description = "Sends a saved draft, preserving its MIME attachments and threading. Returns {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. The draft must be flagged \\Draft or in the drafts folder, have exactly one From address" .. (if SHOWN then ", " .. SHOWN .. " (checked first, costing one more mailbox operation)," else "") .. " and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried.",
 			inputSchema = {
 				type = "object",
 				properties = {id = DRAFT_ID},
@@ -451,6 +476,12 @@ local function mailNamespace(settings: MailSettings): MailOptions
 			local id = args.id
 			args.id = nil
 			assert(type(id) == "string" and id ~= "" and next(args) == nil, "sendDraft takes one id and nothing else")
+			if CONFIGURED ~= nil then
+				-- An id names one immutable message, so the From read here is the From sent.
+				sender("sendDraft", nil)
+				local draft = command("fetch", {ids = {id}, maxBodyBytes = 0})[1]
+				sender("sendDraft", if type(draft) == "table" and type(draft.from) == "string" then draft.from else "")
+			end
 			return command("sendDraft", {ids = {id}})
 		end
 	end

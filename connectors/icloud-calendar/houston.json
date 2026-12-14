@@ -5,7 +5,7 @@
     }
   ],
   "schema_version": 2,
-  "name": "iCloud Calendar",
+  "name": "iCloud",
   "connections": "personal-only",
   "files": [
     "connector.luau"
@@ -17,6 +17,10 @@
       "label": "Events",
       "description": "Write lets your AI create, change and delete events and answer invitations. When an event has attendees, iCloud emails them unless your AI asks for no invitations.",
       "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
         {
           "value": "read",
           "label": "Read"
@@ -31,8 +35,12 @@
     {
       "name": "calendars",
       "label": "Calendars",
-      "description": "Write lets your AI create calendars and delete them with all their events.",
+      "description": "Read lets your AI list your calendars and see when you’re busy. Write lets it create calendars and delete them with all their events.",
       "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
         {
           "value": "read",
           "label": "Read"
@@ -43,8 +51,57 @@
         }
       ],
       "default": "read"
+    },
+    {
+      "name": "mail",
+      "label": "Mail",
+      "description": "Each level includes the previous ones. Houston enforces Draft and Organize; Send uses iCloud’s outgoing mail server.",
+      "levels": [
+        {
+          "value": "none",
+          "label": "None"
+        },
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "draft",
+          "label": "Draft"
+        },
+        {
+          "value": "organize",
+          "label": "Organize"
+        },
+        {
+          "value": "send",
+          "label": "Send"
+        }
+      ],
+      "default": "none"
     }
   ],
+  "config": {
+    "mail_address": {
+      "description": "Your address ending in @icloud.com, @me.com or @mac.com. Mail is sent only from it.",
+      "if": "{{ allows access.mail \"read\" }}",
+      "label": "iCloud Mail address",
+      "max_length": 256,
+      "order": 3,
+      "placeholder": "name@icloud.com",
+      "required": true,
+      "type": "string"
+    },
+    "save_sent": {
+      "advanced": true,
+      "default": true,
+      "description": "Turn off if iCloud already saves the mail your AI sends, to avoid duplicate copies.",
+      "if": "{{ allows access.mail \"send\" }}",
+      "label": "Save a copy in Sent",
+      "order": 4,
+      "type": "boolean"
+    }
+  },
   "auth": {
     "app_password": {
       "config": {
@@ -117,6 +174,7 @@
       }
     },
     {
+      "if": "{{ or (allows access.events \"read\") (allows access.calendars \"read\") }}",
       "match": {
         "protocol": "http",
         "host": [
@@ -137,6 +195,7 @@
       }
     },
     {
+      "if": "{{ or (allows access.events \"read\") (allows access.calendars \"read\") }}",
       "match": {
         "protocol": "http",
         "host": [
@@ -158,6 +217,7 @@
       }
     },
     {
+      "if": "{{ or (allows access.events \"read\") (allows access.calendars \"read\") }}",
       "match": {
         "protocol": "http",
         "host": [
@@ -182,6 +242,72 @@
           "password": "{{auth.app_password.password}}"
         }
       }
+    },
+    {
+      "access": "mail",
+      "match": {
+        "protocol": "imap"
+      },
+      "action": {
+        "connection": {
+          "host": "imap.mail.me.com",
+          "port": 993,
+          "user": "{{config.mail_address}}",
+          "password": "{{auth.app_password.password}}",
+          "tls": {
+            "mode": "verify-full"
+          }
+        },
+        "smtp": {
+          "if": "{{ allows access.mail \"send\" }}",
+          "mode": "starttls",
+          "connection": {
+            "host": "smtp.mail.me.com",
+            "port": 587,
+            "user": "{{config.mail_address}}",
+            "password": "{{auth.app_password.password}}",
+            "tls": {
+              "mode": "verify-full"
+            }
+          }
+        }
+      }
     }
-  ]
+  ],
+  "rate_limits": {
+    "mailbox_operations": {
+      "connection": {
+        "default": 600,
+        "max": 100000,
+        "min": 0
+      },
+      "description": "Reads, downloads, drafts and organization; sending also counts when it accesses the mailbox.",
+      "if": "{{ allows access.mail \"read\" }}",
+      "label": "Mailbox operations",
+      "optional": true,
+      "period_seconds": 3600,
+      "user": {
+        "default": 300,
+        "max": 100000,
+        "min": 0
+      }
+    },
+    "sent_messages": {
+      "connection": {
+        "default": 200,
+        "max": 1000,
+        "min": 0
+      },
+      "description": "Each message or draft submitted for sending counts once. Saving or editing a draft does not count.",
+      "if": "{{ allows access.mail \"send\" }}",
+      "label": "Send attempts",
+      "optional": true,
+      "period_seconds": 86400,
+      "user": {
+        "default": 100,
+        "max": 1000,
+        "min": 0
+      }
+    }
+  }
 }

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<rect x="2.5" y="2.5" width="59" height="59" rx="13.5" fill="#FFF" stroke="#000" stroke-opacity=".16"/>
-<path d="M19.24 17.6V9.6H21.18L23.48 15.59L25.78 9.6H27.72V17.6H26.17V12.42L24.18 17.6H22.78L20.79 12.42V17.6zM29.08 13.6a3.72 4.12 0 1 1 7.44 0a3.72 4.12 0 1 1 -7.44 0zM30.69 13.6a2.11 2.57 0 1 0 4.22 0a2.11 2.57 0 1 0 -4.22 0zM37.88 17.6V9.6H39.74L43.21 15.13V9.6H44.76V17.6H42.9L39.43 12.07V17.6z" fill="#FF3B30"/>
-<path d="M24.8 24V52.8H22.2V26.43L15 31.76V28.85L21.55 24zM29.7 24H48.3V26.34L34.44 52.8H31.65L45.52 26.34H29.7z" fill="#1D1D1F"/>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4DB2F7"/><stop offset="1" stop-color="#1F6FE5"/></linearGradient></defs>
+<rect x="2" y="2" width="60" height="60" rx="14" fill="url(#sky)"/>
+<g fill="#FFF"><circle cx="18.7" cy="38" r="8.4"/><circle cx="30.7" cy="30.8" r="13.2"/><circle cx="43.9" cy="35.6" r="10.8"/><rect x="18.7" y="35.6" width="25.2" height="10.8"/></g>
 </svg>
