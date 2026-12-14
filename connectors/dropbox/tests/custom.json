@@ -1,0 +1,36 @@
+{
+  "path_access": {
+    "/Finance": "read-only",
+    "/Incoming": "read-write"
+  },
+  "protocol": "cloud",
+  "public_config": {
+    "access_token": null,
+    "api_key": null,
+    "root": "/Team"
+  },
+  "scenario": {
+    "auth_method": "oauth",
+    "config": {
+      "access_mode": "custom",
+      "path_access": "{\"/Finance\":\"read-only\",\"/Incoming\":\"read-write\"}",
+      "root": "/Team"
+    },
+    "publisher": {
+      "client_id": "fixture-client",
+      "client_secret": "fixture-client-secret"
+    }
+  },
+  "scopes": [
+    "account_info.read",
+    "files.metadata.read",
+    "files.content.read",
+    "files.content.write"
+  ],
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": true
+    }
+  }
+}

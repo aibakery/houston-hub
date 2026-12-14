@@ -176,6 +176,7 @@ func TestStoragePolicyDeclarationsRejectOtherAuthoritySources(t *testing.T) {
 		{"invalid literal rules", func(m *Manifest) { m.Proxy[0].StorageAccess.Paths = `{"/x":"write"}` }},
 		{"conflicting row", func(m *Manifest) {
 			m.Access = []AccessRow{{Name: "data", Label: "Files", Default: "read", Levels: []Option{{Value: "read", Label: "Read"}, {Value: "write", Label: "Write"}}}}
+			m.Proxy[0].Access = "data"
 		}},
 		{"nonstorage", func(m *Manifest) { m.Proxy[0].Match.Protocol = "postgres" }},
 	} {
@@ -186,5 +187,26 @@ func TestStoragePolicyDeclarationsRejectOtherAuthoritySources(t *testing.T) {
 				t.Fatal("invalid authority declaration accepted")
 			}
 		})
+	}
+}
+
+func TestStoragePolicyIndependentOfOtherFeaturePermissions(t *testing.T) {
+	m := storagePolicyManifest(t)
+	m.Access = []AccessRow{{Name: "data", Label: "Records", Default: "none", Levels: []Option{{Value: "none", Label: "None"}, {Value: "read", Label: "Read"}, {Value: "write", Label: "Write"}}}}
+	m.Proxy = append(m.Proxy, Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{"api.example.com"}}})
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, level := range []string{"none", "read", "write"} {
+		for _, mode := range []string{"read", "write"} {
+			resolved, err := m.Resolve(Inputs{Access: map[string]string{"data": level}, Config: map[string]any{"password": "private-fixture", "mode": mode}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			volumes := m.AvailableVolumes(resolved)
+			if len(volumes) != len(m.Volumes) || volumes["."].Writable != (mode == "write") {
+				t.Fatalf("feature=%s storage=%s: %#v", level, mode, volumes)
+			}
+		}
 	}
 }

@@ -1,4 +1,158 @@
 {
+  "access": [
+    {
+      "default": "read",
+      "description": "Read sites, lists and pages. Write also allows creating, changing and deleting list items. File access is controlled separately.",
+      "label": "Sites and lists",
+      "levels": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "data"
+    }
+  ],
+  "auth": {
+    "oauth": {
+      "account": {
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.oauth.access_token}}"
+          }
+        },
+        "label": "/userPrincipalName",
+        "method": "GET",
+        "url": "https://graph.microsoft.com/v1.0/me?$select=userPrincipalName"
+      },
+      "authorize_params": {
+        "prompt": "select_account"
+      },
+      "authorize_url": "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
+      "brand": "microsoft",
+      "client_auth": "body",
+      "client_id": "{{publisher.client_id}}",
+      "client_secret": "{{publisher.client_secret}}",
+      "label": "Connect with Microsoft",
+      "pkce": "S256",
+      "require_refresh": true,
+      "scopes": [
+        {
+          "values": [
+            "offline_access",
+            "User.Read"
+          ]
+        },
+        {
+          "if": "{{ and (is access.data \"read\") (is config.access_mode \"read\") }}",
+          "values": [
+            "Sites.Read.All"
+          ]
+        },
+        {
+          "if": "{{ or (is access.data \"write\") (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
+          "values": [
+            "Sites.ReadWrite.All"
+          ]
+        }
+      ],
+      "token_response": {
+        "checks": [
+          {
+            "op": "equals",
+            "path": "/token_type",
+            "value": "Bearer"
+          },
+          {
+            "op": "exists",
+            "path": "/refresh_token"
+          }
+        ],
+        "scopes_unreported": true
+      },
+      "token_url": "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
+      "type": "oauth2"
+    }
+  },
+  "config": {
+    "access_mode": {
+      "display": "segmented",
+      "label": "Files",
+      "options": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        },
+        {
+          "label": "Custom",
+          "value": "custom"
+        }
+      ],
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "custom_help": {
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "order": 3,
+      "type": "markdown"
+    },
+    "drive_help": {
+      "content": "Use the drive ID of the SharePoint document library you want to connect. Your Microsoft account must have access to that library.",
+      "order": 6,
+      "type": "markdown"
+    },
+    "drive_id": {
+      "label": "Document library ID",
+      "order": 5,
+      "required": true,
+      "type": "string"
+    },
+    "path_access": {
+      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "format": "json",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "label": "File and folder access",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 2,
+      "required": true,
+      "type": "string"
+    },
+    "read_help": {
+      "content": "Your AI can browse, read and download files beneath the configured root. Changes are unavailable.",
+      "if": "{{ is config.access_mode \"read\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "root": {
+      "default": "/",
+      "label": "Root directory",
+      "order": 8,
+      "required": true,
+      "type": "string"
+    },
+    "root_help": {
+      "content": "Use an existing absolute folder path. `/` includes the whole drive. File and folder access rules start at this root.",
+      "order": 9,
+      "type": "markdown"
+    },
+    "write_help": {
+      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting.",
+      "if": "{{ is config.access_mode \"write\" }}",
+      "order": 2,
+      "type": "markdown"
+    }
+  },
   "connection_label": [
     {
       "if": "{{ isDefined auth.oauth }}",
@@ -14,110 +168,39 @@
       "select": "/userPrincipalName"
     }
   ],
-  "schema_version": 2,
-  "name": "Microsoft SharePoint",
-  "warning": "**Work or school accounts only, usually with an administrator's approval.** Personal Microsoft accounts have no SharePoint, and most organizations require an administrator to approve Houston's access to SharePoint first.",
   "files": [
     "connector.luau"
   ],
+  "help": "Mount this connection with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, fs.mkdir, fs.rename, fs.remove and fs.copy. Access is confined to the configured root and file/folder rules. Use fs.copy to transfer binary files between mounted connections; verify a completed copy before removing the source. Close writable files explicitly to publish; cancel or abandon them to discard. Unmount with await(fs.unmount(mount.path)). Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Copy mounted files into workspace storage before sharing them. Provider credentials remain in Houston.",
   "icon": "icon.svg",
-  "access": [
-    {
-      "name": "data",
-      "label": "Access",
-      "description": "Covers every site, library, list and page you can open in SharePoint, including OneDrive files of yours and files others shared with you. Write lets agents upload, change, move, copy and delete files and folders and create, change and delete list items wherever you can edit; deleted files go to the site's recycle bin.",
-      "levels": [
-        {
-          "value": "read",
-          "label": "Read"
-        },
-        {
-          "value": "write",
-          "label": "Write"
-        }
-      ],
-      "default": "read"
-    }
-  ],
-  "auth": {
-    "oauth": {
-      "type": "oauth2",
-      "label": "Connect with Microsoft",
-      "brand": "microsoft",
-      "authorize_url": "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
-      "token_url": "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
-      "client_id": "{{publisher.client_id}}",
-      "client_secret": "{{publisher.client_secret}}",
-      "client_auth": "body",
-      "pkce": "S256",
-      "require_refresh": true,
-      "authorize_params": {
-        "prompt": "select_account"
-      },
-      "scopes": [
-        {
-          "values": [
-            "offline_access",
-            "User.Read"
-          ]
-        },
-        {
-          "if": "{{ is access.data \"read\" }}",
-          "values": [
-            "Sites.Read.All"
-          ]
-        },
-        {
-          "if": "{{ is access.data \"write\" }}",
-          "values": [
-            "Sites.ReadWrite.All"
-          ]
-        }
-      ],
-      "account": {
-        "method": "GET",
-        "url": "https://graph.microsoft.com/v1.0/me?$select=userPrincipalName",
-        "headers": {
-          "Authorization": {
-            "value": "Bearer {{auth.oauth.access_token}}"
-          }
-        },
-        "label": "/userPrincipalName"
-      },
-      "token_response": {
-        "scopes_unreported": true,
-        "checks": [
-          {
-            "op": "equals",
-            "path": "/token_type",
-            "value": "Bearer"
-          },
-          {
-            "op": "exists",
-            "path": "/refresh_token"
-          }
-        ]
-      }
-    }
-  },
-  "publisher": {
-    "client_id": {
-      "type": "string",
-      "label": "Microsoft application (client) ID",
-      "required": true,
-      "order": 1
-    },
-    "client_secret": {
-      "type": "secret",
-      "label": "Microsoft client secret value",
-      "required": true,
-      "order": 2
-    }
-  },
+  "name": "Microsoft SharePoint",
   "proxy": [
     {
+      "action": {
+        "cloud": {
+          "drive": "{{config.drive_id}}",
+          "provider": "onedrive",
+          "root": "{{config.root}}",
+          "token": "{{auth.oauth.access_token}}"
+        }
+      },
       "match": {
-        "protocol": "http",
+        "protocol": "cloud"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      },
+      "match": {
         "host": [
           "graph.microsoft.com"
         ],
@@ -129,16 +212,7 @@
           "/v1.0/sites/{siteId}",
           "/v1.0/sites/{siteId}/sites",
           "/v1.0/me/followedSites",
-          "/v1.0/sites/{siteId}/drive",
           "/v1.0/sites/{siteId}/drives",
-          "/v1.0/drives/{driveId}",
-          "/v1.0/drives/{driveId}/root",
-          "/v1.0/drives/{driveId}/root/children",
-          "/v1.0/drives/{driveId}/root/{search}",
-          "/v1.0/drives/{driveId}/root:/*",
-          "/v1.0/drives/{driveId}/items/{itemId}",
-          "/v1.0/drives/{driveId}/items/{itemId}/children",
-          "/v1.0/drives/{driveId}/items/{itemId}/content",
           "/v1.0/sites/{siteId}/lists",
           "/v1.0/sites/{siteId}/lists/{listId}",
           "/v1.0/sites/{siteId}/lists/{listId}/columns",
@@ -147,21 +221,21 @@
           "/v1.0/sites/{siteId}/pages",
           "/v1.0/sites/{siteId}/pages/{pageId}/microsoft.graph.sitePage"
         ],
-        "colon_path_parameters": [
-          "search"
-        ]
-      },
+        "protocol": "http"
+      }
+    },
+    {
       "action": {
         "headers": {
           "set": {
             "Authorization": "Bearer {{auth.oauth.access_token}}"
           }
         }
-      }
-    },
-    {
+      },
       "match": {
-        "protocol": "http",
+        "colon_path_parameters": [
+          "hostname"
+        ],
         "host": [
           "graph.microsoft.com"
         ],
@@ -173,43 +247,19 @@
           "/v1.0/sites/{hostname}/teams/{name}",
           "/v1.0/sites/{hostname}/personal/{name}"
         ],
-        "colon_path_parameters": [
-          "hostname"
-        ]
-      },
+        "protocol": "http"
+      }
+    },
+    {
       "action": {
         "headers": {
           "set": {
             "Authorization": "Bearer {{auth.oauth.access_token}}"
           }
         }
-      }
-    },
-    {
-      "match": {
-        "protocol": "http",
-        "host": [
-          "graph.microsoft.com"
-        ],
-        "method": [
-          "POST"
-        ],
-        "path": [
-          "/v1.0/search/query"
-        ]
       },
-      "action": {
-        "headers": {
-          "set": {
-            "Authorization": "Bearer {{auth.oauth.access_token}}"
-          }
-        }
-      }
-    },
-    {
       "if": "{{ allows access.data \"write\" }}",
       "match": {
-        "protocol": "http",
         "host": [
           "graph.microsoft.com"
         ],
@@ -217,24 +267,21 @@
           "POST"
         ],
         "path": [
-          "/v1.0/drives/{driveId}/root/children",
-          "/v1.0/drives/{driveId}/items/{itemId}/children",
-          "/v1.0/drives/{driveId}/items/{itemId}/copy",
           "/v1.0/sites/{siteId}/lists/{listId}/items"
-        ]
-      },
+        ],
+        "protocol": "http"
+      }
+    },
+    {
       "action": {
         "headers": {
           "set": {
             "Authorization": "Bearer {{auth.oauth.access_token}}"
           }
         }
-      }
-    },
-    {
+      },
       "if": "{{ allows access.data \"write\" }}",
       "match": {
-        "protocol": "http",
         "host": [
           "graph.microsoft.com"
         ],
@@ -242,22 +289,21 @@
           "PATCH"
         ],
         "path": [
-          "/v1.0/drives/{driveId}/items/{itemId}",
           "/v1.0/sites/{siteId}/lists/{listId}/items/{itemId}/fields"
-        ]
-      },
+        ],
+        "protocol": "http"
+      }
+    },
+    {
       "action": {
         "headers": {
           "set": {
             "Authorization": "Bearer {{auth.oauth.access_token}}"
           }
         }
-      }
-    },
-    {
+      },
       "if": "{{ allows access.data \"write\" }}",
       "match": {
-        "protocol": "http",
         "host": [
           "graph.microsoft.com"
         ],
@@ -265,91 +311,32 @@
           "DELETE"
         ],
         "path": [
-          "/v1.0/drives/{driveId}/items/{itemId}",
           "/v1.0/sites/{siteId}/lists/{listId}/items/{itemId}"
-        ]
-      },
-      "action": {
-        "headers": {
-          "set": {
-            "Authorization": "Bearer {{auth.oauth.access_token}}"
-          }
-        }
-      }
-    },
-    {
-      "if": "{{ allows access.data \"write\" }}",
-      "match": {
-        "protocol": "http",
-        "host": [
-          "graph.microsoft.com"
         ],
-        "method": [
-          "PUT"
-        ],
-        "path": [
-          "/v1.0/drives/{driveId}/items/{itemId}/content"
-        ]
-      },
-      "action": {
-        "headers": {
-          "set": {
-            "Authorization": "Bearer {{auth.oauth.access_token}}"
-          }
-        }
-      }
-    },
-    {
-      "if": "{{ allows access.data \"write\" }}",
-      "match": {
-        "protocol": "http",
-        "host": [
-          "graph.microsoft.com"
-        ],
-        "method": [
-          "PUT"
-        ],
-        "path": [
-          "/v1.0/drives/{driveId}/root:/{fileName}/content",
-          "/v1.0/drives/{driveId}/items/{parentId}/{fileName}/content"
-        ],
-        "colon_path_parameters": [
-          "parentId",
-          "fileName"
-        ]
-      },
-      "action": {
-        "headers": {
-          "set": {
-            "Authorization": "Bearer {{auth.oauth.access_token}}"
-          }
-        }
-      }
-    },
-    {
-      "match": {
-        "protocol": "http",
-        "host": [
-          "*.sharepoint.com",
-          "*.svc.ms"
-        ],
-        "method": [
-          "GET"
-        ],
-        "path": [
-          "/*"
-        ],
-        "opaque_path_parameters": [
-          "*"
-        ]
-      },
-      "action": {
-        "headers": {
-          "remove": [
-            "Authorization"
-          ]
-        }
+        "protocol": "http"
       }
     }
-  ]
+  ],
+  "publisher": {
+    "client_id": {
+      "label": "Microsoft application (client) ID",
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "client_secret": {
+      "label": "Microsoft client secret value",
+      "order": 2,
+      "required": true,
+      "type": "secret"
+    }
+  },
+  "schema_version": 2,
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "root": "."
+    }
+  },
+  "warning": "**Work or school accounts only, usually with an administrator's approval.** Personal Microsoft accounts have no SharePoint, and most organizations require an administrator to approve Houston's access to SharePoint first."
 }

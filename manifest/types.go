@@ -90,6 +90,8 @@ type Field struct {
 	Display     string   `json:"display,omitempty"`
 	Multiline   bool     `json:"multiline,omitempty"`
 	Format      string   `json:"format,omitempty"`
+	// Generate keeps private material server-side; forms expose its public identity.
+	Generate string `json:"generate,omitempty"`
 	// ReauthorizeOnChange, when false, lets a change to this config field save
 	// on an OAuth or Composio connection without asking the account holder to
 	// authorize again. Every other change re-authorizes.
@@ -264,6 +266,7 @@ type ProxyAction struct {
 	FTP        *FTPConnection      `json:"ftp,omitempty"`
 	SMB        *SMBConnection      `json:"smb,omitempty"`
 	NFS        *NFSConnection      `json:"nfs,omitempty"`
+	Cloud      *CloudConnection    `json:"cloud,omitempty"`
 }
 
 // SMTPSubmission adds authenticated sending to an IMAP connection. Mode selects

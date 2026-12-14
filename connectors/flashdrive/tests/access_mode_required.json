@@ -1,0 +1,13 @@
+{
+  "scenario": {
+    "auth_config": {
+      "api_key": "fixture-api-key"
+    },
+    "auth_method": "api_key",
+    "config": {
+      "drive_id": "fixture-drive",
+      "root": "/Team"
+    },
+    "settings_error": "access_mode"
+  }
+}

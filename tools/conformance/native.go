@@ -21,6 +21,7 @@ type nativeFixture struct {
 	Volumes      map[string]manifest.VolumeDescriptor `json:"volumes"`
 	PublicConfig map[string]any                       `json:"public_config,omitempty"`
 	PathAccess   map[string]string                    `json:"path_access,omitempty"`
+	Scopes       *[]string                            `json:"scopes,omitempty"`
 }
 
 func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]string) error {
@@ -57,6 +58,15 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 		scenario := fixture.Scenario
 		resolved, err := m.Resolve(manifest.Inputs{Publisher: scenario.Publisher, Access: withDefaults(m, scenario.Access), Config: scenario.Config, Auth: scenario.AuthConfig, Method: scenario.AuthMethod})
 		if err == nil {
+			// Acquisition runs outside manifest resolution. Supply a fixture grant
+			// at the same boundary as connection binding before resolving targets.
+			if m.Auth[scenario.AuthMethod].Type == "oauth2" {
+				grant := map[string]any{"access_token": "native-fixture-access-token"}
+				for name, value := range scenario.Facts {
+					grant[name] = value
+				}
+				resolved.Context.Auth[scenario.AuthMethod] = grant
+			}
 			err = resolveNativeFixture(resolved)
 		}
 		if scenario.SettingsError != "" {
@@ -68,15 +78,19 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 		if err != nil {
 			return fmt.Errorf("native fixture %s settings: %w", name, err)
 		}
-		if got := resolved.Proxy[0].Match.Protocol; fixture.Protocol != got {
+		if fixture.Scopes != nil && !slices.Equal(resolved.Scopes, *fixture.Scopes) {
+			return fmt.Errorf("native fixture %s: requested OAuth scopes differ", name)
+		}
+		proxy := manifest.StorageProxy(resolved)
+		if got := proxy.Match.Protocol; fixture.Protocol != got {
 			return fmt.Errorf("native fixture %s protocol: got %s, want %s", name, got, fixture.Protocol)
 		}
-		writable := m.NativeWrites(resolved.Proxy[0], resolved.Access)
-		policy, err := resolved.Proxy[0].ResolveStorageAccess(resolved.Context)
+		writable := m.StorageWrites(resolved)
+		policy, err := proxy.ResolveStorageAccess(resolved.Context)
 		if err != nil || !reflect.DeepEqual(policy.PathAccess, fixture.PathAccess) {
 			return fmt.Errorf("native fixture %s: resolved path permissions differ", name)
 		}
-		if declaration := resolved.Proxy[0].StorageAccess; declaration != nil {
+		if declaration := proxy.StorageAccess; declaration != nil {
 			mode, err := manifest.RenderString(declaration.Mode, resolved.Context)
 			if err != nil {
 				return err
@@ -146,10 +160,10 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 }
 
 func resolveNativeFixture(resolved *manifest.Resolved) error {
-	if len(resolved.Proxy) != 1 {
+	proxy := manifest.StorageProxy(resolved)
+	if proxy == nil {
 		return fmt.Errorf("one native proxy required")
 	}
-	proxy := resolved.Proxy[0]
 	switch proxy.Match.Protocol {
 	case "sftp":
 		_, err := proxy.ResolveSFTP(resolved.Context)
@@ -159,6 +173,9 @@ func resolveNativeFixture(resolved *manifest.Resolved) error {
 		return err
 	case "ftp", "smb":
 		_, err := proxy.ResolveStorage(resolved.Context)
+		return err
+	case "cloud":
+		_, err := proxy.ResolveCloud(resolved.Context)
 		return err
 	default:
 		return fmt.Errorf("native storage proxy required")

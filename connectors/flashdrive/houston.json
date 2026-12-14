@@ -1,113 +1,137 @@
 {
-  "schema_version": 2,
-  "name": "FlashDrive",
-  "description": "Give your AI access to your FlashDrive folders, with fine-grained access control.",
-  "files": ["connector.luau"],
-  "icon": "icon.svg",
-  "connection_label": [{"value": "{{config.drive_id}}"}],
-  "config": {
-    "name_help": {
-      "type": "markdown",
-      "content": "Use any name that helps you recognize this drive, such as “Team documents”.",
-      "order": 0
-    },
-    "access_mode": {
-      "type": "string",
-      "label": "Access",
-      "display": "segmented",
-      "options": [{"value": "read", "label": "Read"}, {"value": "write", "label": "Write"}, {"value": "custom", "label": "Custom"}],
-      "required": true,
-      "default": "read",
-      "order": 1
-    },
-    "read_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"read\" }}",
-      "content": "Your AI can search, read and download files throughout this drive. Changes to files are unavailable.",
-      "order": 2
-    },
-    "write_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"write\" }}",
-      "content": "Your AI can read and change files throughout this drive, including uploading, editing, moving and deleting.",
-      "order": 2
-    },
-    "custom_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"custom\" }}",
-      "content": "Set each folder path to `read-only` or `read-write`. Rules include subfolders; a subfolder’s own rule overrides its parent’s. Folders outside these paths are blocked.",
-      "order": 2
-    },
-    "key_help": {
-      "type": "markdown",
-      "content": "Use an [API key](https://docs.flashdrive.space/platform/api-keys) for your workspace from the [FlashDrive Console](https://app.flashdrive.space).",
-      "order": 5
-    },
-    "key_write_help": {
-      "type": "markdown",
-      "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
-      "content": "To change files, the API key must have **Read-write** access.",
-      "order": 6
-    },
-    "drive_id": {
-      "type": "string",
-      "label": "Drive ID",
-      "required": true,
-      "order": 7
-    },
-    "path_access": {
-      "type": "string",
-      "if": "{{ is config.access_mode \"custom\" }}",
-      "label": "Folder access",
-      "format": "json",
-      "multiline": true,
-      "required": true,
-      "default": "{\n  \"/Handbooks\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
-      "order": 3
-    },
-    "drive_help": {
-      "type": "markdown",
-      "content": "Copy the drive ID from the [FlashDrive Console](https://app.flashdrive.space). Each connection uses one drive.",
-      "order": 8
-    }
-  },
   "auth": {
     "api_key": {
-      "type": "manual",
-      "label": "API key",
       "config": {
-        "api_key": {"type": "secret", "label": "FlashDrive API key", "required": true, "order": 4}
-      }
+        "api_key": {
+          "label": "FlashDrive API key",
+          "order": 10,
+          "required": true,
+          "type": "secret"
+        },
+        "key_help": {
+          "content": "Use a workspace [API key](https://docs.flashdrive.space/platform/api-keys) from the [FlashDrive Console](https://app.flashdrive.space).",
+          "order": 11,
+          "type": "markdown"
+        },
+        "key_write_help": {
+          "content": "To change files, the API key must have **Read-write** access.",
+          "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
+          "order": 12,
+          "type": "markdown"
+        }
+      },
+      "label": "API key",
+      "type": "manual"
     }
   },
+  "config": {
+    "access_mode": {
+      "display": "segmented",
+      "label": "Files",
+      "options": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        },
+        {
+          "label": "Custom",
+          "value": "custom"
+        }
+      ],
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "custom_help": {
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "order": 3,
+      "type": "markdown"
+    },
+    "drive_help": {
+      "content": "Copy the drive ID from the [FlashDrive Console](https://app.flashdrive.space). Each connection uses one drive.",
+      "order": 6,
+      "type": "markdown"
+    },
+    "drive_id": {
+      "label": "Drive ID",
+      "order": 5,
+      "required": true,
+      "type": "string"
+    },
+    "path_access": {
+      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "format": "json",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "label": "File and folder access",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 2,
+      "required": true,
+      "type": "string"
+    },
+    "read_help": {
+      "content": "Your AI can browse, read and download files beneath the configured root. Changes are unavailable.",
+      "if": "{{ is config.access_mode \"read\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "root": {
+      "default": "/",
+      "label": "Root directory",
+      "order": 8,
+      "required": true,
+      "type": "string"
+    },
+    "root_help": {
+      "content": "Use an existing absolute folder path. `/` includes the whole drive. File and folder access rules start at this root.",
+      "order": 9,
+      "type": "markdown"
+    },
+    "write_help": {
+      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting.",
+      "if": "{{ is config.access_mode \"write\" }}",
+      "order": 2,
+      "type": "markdown"
+    }
+  },
+  "connection_label": [
+    {
+      "value": "{{config.drive_id}}"
+    }
+  ],
+  "description": "Give your AI access to a mounted FlashDrive volume, with file and folder access control.",
+  "help": "Mount this connection with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, fs.mkdir, fs.rename, fs.remove and fs.copy. Access is confined to the configured root and file/folder rules. Use fs.copy to transfer binary files between mounted connections; verify a completed copy before removing the source. Close writable files explicitly to publish; cancel or abandon them to discard. Unmount with await(fs.unmount(mount.path)). Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Copy mounted files into workspace storage before sharing them. Provider credentials remain in Houston.",
+  "icon": "icon.svg",
+  "name": "FlashDrive",
   "proxy": [
     {
-      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["GET"], "path": ["/v1/drives/{drive_id}/files", "/v1/drives/{drive_id}/folders", "/v1/drives/{drive_id}/folders/{folder_id}", "/v1/drives/{drive_id}/documents/{document_id}", "/v1/drives/{drive_id}/documents/{document_id}/text", "/v1/drives/{drive_id}/documents/{document_id}/source", "/v1/drives/{drive_id}/uploads/{upload_id}", "/v1/drives/{drive_id}/uploads/capabilities"]},
-      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
-    },
-    {
-      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["POST"], "path": ["/v1/drives/{drive_id}/full-text-search", "/v1/drives/{drive_id}/documents/{document_id}/source/link"]},
-      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
-    },
-    {
-      "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
-      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["POST"], "path": ["/v1/drives/{drive_id}/documents/{document_id}/edits", "/v1/drives/{drive_id}/uploads", "/v1/drives/{drive_id}/uploads/{upload_id}/transfer", "/v1/drives/{drive_id}/uploads/{upload_id}/complete", "/v1/drives/{drive_id}/folders"]},
-      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
-    },
-    {
-      "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
-      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["PUT"], "path": ["/v1/drives/{drive_id}/uploads/{upload_id}/content"]},
-      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
-    },
-    {
-      "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
-      "match": {"protocol": "http", "host": ["api.flashdrive.space"], "method": ["PATCH", "DELETE"], "path": ["/v1/drives/{drive_id}/documents/{document_id}", "/v1/drives/{drive_id}/folders/{folder_id}"]},
-      "action": {"headers": {"set": {"Authorization": "Bearer {{auth.api_key.api_key}}", "Flashdrive-Client": "houston/1.0.0"}}}
-    },
-    {
-      "if": "{{ or (is config.access_mode \"write\") (is config.access_mode \"custom\") }}",
-      "match": {"protocol": "http", "host": ["storage.flashdrive.space"], "method": ["PUT"]},
-      "action": {"headers": {"remove": ["Authorization", "Cookie"]}}
+      "action": {
+        "cloud": {
+          "drive": "{{config.drive_id}}",
+          "provider": "flashdrive",
+          "root": "{{config.root}}",
+          "token": "{{auth.api_key.api_key}}"
+        }
+      },
+      "match": {
+        "protocol": "cloud"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
+      }
     }
-  ]
+  ],
+  "schema_version": 2,
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "root": "."
+    }
+  }
 }

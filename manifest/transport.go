@@ -281,6 +281,9 @@ func requestPath(raw string) (string, error) {
 	return p, nil
 }
 func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
+	if p.Action.Cloud != nil && p.Match.Protocol != "cloud" {
+		return fmt.Errorf("cloud settings require a cloud rule")
+	}
 	if err := m.validateStorageAccess(p, used); err != nil {
 		return err
 	}
@@ -453,6 +456,11 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 			return fmt.Errorf("SFTP requires action.sftp and forbids other transport settings")
 		}
 		return m.validateSFTP(*p.Action.SFTP, used)
+	case "cloud":
+		if p.Action.Cloud == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("cloud requires action.cloud and forbids other transport settings")
+		}
+		return m.validateCloud(*p.Action.Cloud, used)
 	case "ftp":
 		if p.Action.FTP == nil || p.Action.Connection != nil || p.hasHTTPFields() {
 			return fmt.Errorf("FTP requires action.ftp and forbids other transport settings")

@@ -92,6 +92,9 @@ func ValidateValue(f Field, v any) error {
 	return nil
 }
 func validateField(f Field) error {
+	if f.Generate != "" && (f.Generate != "ssh_key" || f.Type != "secret" || f.Default != nil || f.Options != nil || f.MinLength != nil || f.MaxLength != nil || f.Multiline || f.Placeholder != "") {
+		return fmt.Errorf("generate requires ssh_key on an unformatted secret without a default or constraints")
+	}
 	if f.Order < -MaxInteger || f.Order > MaxInteger {
 		return fmt.Errorf("order outside safe integer range")
 	}
@@ -186,6 +189,23 @@ func BundlePath(s string) bool {
 var errReauthorizeOutsideConfig = errors.New("reauthorize_on_change is only valid on config fields")
 
 func (m *Manifest) Validate() error {
+	generatedKeys := 0
+	for _, field := range m.Config {
+		if field.Generate != "" {
+			generatedKeys++
+		}
+	}
+	for _, method := range m.Auth {
+		for _, field := range method.Config {
+			if field.Generate != "" {
+				generatedKeys++
+			}
+		}
+	}
+	if generatedKeys > 1 {
+		return fmt.Errorf("at most one generated SSH identity is allowed per connector")
+	}
+
 	if m.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("schema_version must be %d", SchemaVersion)
 	}
@@ -239,6 +259,9 @@ func (m *Manifest) Validate() error {
 		for n, f := range fields {
 			if !nameRE.MatchString(n) {
 				return fmt.Errorf("invalid field name %s", n)
+			}
+			if source == "publisher" && f.Generate != "" {
+				return fmt.Errorf("generated keys require connection configuration")
 			}
 			if source != "config" && f.ReauthorizeOnChange != nil {
 				return fmt.Errorf("%s.%s: %w", source, n, errReauthorizeOutsideConfig)
@@ -399,6 +422,9 @@ var levelRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 // nativeAccess names the access row gating a native rule: its own access
 // field, else the manifest's only row. Without rows it is empty.
 func (m *Manifest) nativeAccess(p Proxy) string {
+	if p.StorageAccess != nil {
+		return ""
+	}
 	if p.Access == "" && len(m.Access) == 1 {
 		return m.Access[0].Name
 	}
@@ -409,14 +435,14 @@ func (m *Manifest) nativeAccess(p Proxy) string {
 // a read level, unless the manifest has at most one row. HTTP rules gate
 // themselves with if predicates instead.
 func (m *Manifest) validateRuleAccess(p Proxy) error {
+	if p.StorageAccess != nil {
+		return nil // validateStorageAccess checks this independent permission model.
+	}
 	if p.Match.Protocol == "http" {
 		if p.Access != "" {
 			return fmt.Errorf("access is only for native rules; HTTP rules use if")
 		}
 		return nil
-	}
-	if StorageProtocol(p.Match.Protocol) && slices.ContainsFunc(m.Proxy, func(other Proxy) bool { return !StorageProtocol(other.Match.Protocol) }) {
-		return fmt.Errorf("storage rules serve volumes and cannot be combined with other protocols")
 	}
 	name := m.nativeAccess(p)
 	if name == "" && len(m.Access) > 1 {
@@ -1005,6 +1031,9 @@ func checkPresence(data []byte) error {
 				}
 			} else if _, ok := f["content"]; ok {
 				return fmt.Errorf("content requires markdown")
+			}
+			if value, ok := f["generate"]; ok && (value != "ssh_key" || t != "secret") {
+				return fmt.Errorf("generate requires ssh_key on a secret")
 			}
 			if _, ok := f["multiline"]; ok {
 				if t != "string" && t != "secret" || f["display"] == "masked" {

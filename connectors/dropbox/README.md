@@ -1,27 +1,23 @@
 ---
-description: Give your AI access to your Dropbox files, with optional folder limits.
+description: Give your AI access to a Dropbox volume, with file and folder access control.
 ---
-
 # Dropbox
 
-Search, read and organize files, manage sharing, and collect uploads.
-Choose access below, then sign in to Dropbox. No app setup is needed.
-Choose **Custom** to limit file access to selected folders. Sharing and file
-requests are off unless you enable them.
+Browse, read and organize files in Dropbox alongside your other connected storage.
+Connect your Dropbox account and choose the root directory to make available.
+
+Choose **Read** for browsing and downloads, **Write** to allow changes, or
+**Custom** to grant individual files and folders `read-only` or `read-write`
+access. Write access can replace and delete files.
+
+Paths start at your configured root. Folder rules include descendants; the most
+specific rule wins and unmatched paths are blocked. A read-only child also
+prevents moving or deleting its parent folder.
 
 ## Advanced
 
-### Folder permissions
+You can create and move folders, but deleting folders is not supported.
 
-Folder limits apply through this connection, without changing access in other
-Dropbox clients. Houston enforces these limits; Dropbox grants broader app
-permissions. Restart ongoing file listings after changing permissions.
-
-### Limits and account access
-
-Uploads support files up to 150 MiB. Full team-space traversal is not supported.
-Changing access or folder permissions requires signing in again. Remove access
-anytime in [Dropbox connected apps](https://www.dropbox.com/account/connected_apps).
-
-Connections created before the Read / Write / Custom file choices need setup
-again before use to confirm their file access.
+Files are limited to 256 MiB; directory listings to 10,000 entries and 4 MiB of
+metadata. Interrupted changes may have completed; inspect the destination before
+retrying. Provider permissions also apply.

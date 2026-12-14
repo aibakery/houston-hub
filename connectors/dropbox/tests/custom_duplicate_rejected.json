@@ -1,0 +1,15 @@
+{
+  "scenario": {
+    "auth_method": "oauth",
+    "config": {
+      "access_mode": "custom",
+      "path_access": "{\"/Finance\":\"read-only\",\"/Finance\":\"read-write\"}",
+      "root": "/Team"
+    },
+    "publisher": {
+      "client_id": "fixture-client",
+      "client_secret": "fixture-client-secret"
+    },
+    "settings_error": "duplicate path rule"
+  }
+}

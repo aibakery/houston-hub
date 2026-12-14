@@ -122,11 +122,14 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 		Body       string              `json:"body"`
 		Auth       manifest.AuthMethod `json:"auth"`
 		Protocol   string              `json:"protocol"`
+		Resolved   *manifest.Resolved  `json:"resolved"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, err
 	}
 	switch operation {
+	case "volumes":
+		return m.AvailableVolumes(in.Resolved), nil
 	case "exports":
 		var result struct {
 			Type      string   `json:"type"`

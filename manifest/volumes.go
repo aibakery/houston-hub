@@ -75,10 +75,29 @@ func validVolumeRoot(root string) bool {
 // StorageProtocol reports whether a protocol serves native volumes rather than a sandbox global.
 func StorageProtocol(protocol string) bool {
 	switch protocol {
-	case "sftp", "ftp", "smb", "nfs":
+	case "sftp", "ftp", "smb", "nfs", "cloud":
 		return true
 	}
 	return false
+}
+
+// StorageProxy selects the sole active volume transport. Unrelated HTTP rules
+// may serve other connector features, but cannot create or widen a volume.
+func StorageProxy(resolved *Resolved) *Proxy {
+	if resolved == nil {
+		return nil
+	}
+	var selected *Proxy
+	for i := range resolved.Proxy {
+		if !StorageProtocol(resolved.Proxy[i].Match.Protocol) {
+			continue
+		}
+		if selected != nil {
+			return nil
+		}
+		selected = &resolved.Proxy[i]
+	}
+	return selected
 }
 
 func (m *Manifest) validateVolumes() error {
@@ -95,10 +114,12 @@ func (m *Manifest) validateVolumes() error {
 		if !validVolumeRoot(volume.Root) {
 			return fmt.Errorf("volumes.%s.root: canonical relative root required", name)
 		}
+		found := false
 		for _, proxy := range m.Proxy {
 			if !StorageProtocol(proxy.Match.Protocol) {
-				return fmt.Errorf("volumes.%s: native storage proxy required", name)
+				continue
 			}
+			found = true
 			if proxy.Match.Protocol == "smb" && volume.Root != "." {
 				for _, component := range strings.Split(volume.Root, "/") {
 					if !ValidSMBComponent(component) {
@@ -106,6 +127,9 @@ func (m *Manifest) validateVolumes() error {
 					}
 				}
 			}
+		}
+		if !found {
+			return fmt.Errorf("volumes.%s: native storage proxy required", name)
 		}
 	}
 	return nil
@@ -122,7 +146,7 @@ func (m *Manifest) StorageWrites(resolved *Resolved) bool {
 // Each binding narrows the storage rule's permissions and native capabilities.
 func (m *Manifest) AvailableVolumes(resolved *Resolved) map[string]VolumeDescriptor {
 	volumes := map[string]VolumeDescriptor{}
-	if resolved == nil || len(resolved.Proxy) != 1 || !StorageProtocol(resolved.Proxy[0].Match.Protocol) {
+	if StorageProxy(resolved) == nil {
 		return volumes
 	}
 	access, err := m.storageAccess(resolved)

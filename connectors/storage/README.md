@@ -43,6 +43,11 @@ plaintext NFS, portmapper and Kerberos are not supported.
 
 ### Credentials
 
+Houston generates a unique SSH key for each SFTP connection by default. Install
+its displayed public key in the server account’s authorized_keys file; Houston
+keeps the private key private. Ed25519 is the default. Other supported algorithms,
+an existing SSH private key and password authentication are also available.
+
 SSH agents and interactive authentication are not supported. Update the saved
 host key when the server rotates it.
 

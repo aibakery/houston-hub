@@ -1,0 +1,26 @@
+{
+  "protocol": "cloud",
+  "public_config": {
+    "access_token": null,
+    "api_key": null,
+    "root": "/Team"
+  },
+  "scenario": {
+    "auth_config": {
+      "api_key": "fixture-api-key"
+    },
+    "auth_method": "api_key",
+    "config": {
+      "access_mode": "write",
+      "drive_id": "fixture-drive",
+      "root": "/Team"
+    }
+  },
+  "scopes": [],
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": true
+    }
+  }
+}
