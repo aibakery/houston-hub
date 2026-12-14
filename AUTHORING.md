@@ -1043,6 +1043,45 @@ Only SFTP, FTPS, SMB and NFS proxies support native bindings. A binding's static
 relative root narrows the configured root; `.` preserves it. Discovery derives
 credential-free descriptors from the manifest and native access. Lua exports and
 callbacks do not implement native file operations or choose their credentials.
+
+Storage proxies can replace access rows with a reusable `storage_access`
+declaration. Use the shared segmented string field for Read/Write/Custom and a
+conditional multiline JSON string field for custom rules, as Storage does:
+
+```json
+"storage_access": {
+  "mode": "{{config.access_mode}}",
+  "paths": "{{config.path_access}}"
+}
+```
+
+`mode` resolves to `read`, `write` or `custom`. `paths` is read only in custom
+mode and resolves to a nonempty JSON object mapping file or folder paths to
+`read-only` or `read-write`. Settings are public; secrets and auth references are
+forbidden. This declaration is limited to SFTP, FTPS, SMB and NFS and cannot be
+combined with access rows. Existing storage rules without it keep access-row
+semantics. FTPS remains read-only regardless of configured permissions.
+
+Paths are canonical, absolute-looking paths relative to the configured root:
+`/Reports` under root `/srv/team` means `/srv/team/Reports`, and `/` means the
+configured root itself. Rules include descendants; the most specific matching
+component prefix wins. Unmatched paths are blocked. File rules are supported,
+including destinations that do not yet exist. Use exact server path spelling;
+aliases and symlinks cannot widen access. Moving or deleting a directory cannot
+bypass a read-only descendant. Named volume roots narrow the same original
+policy, including its protected descendants, and discovery reports each volume's
+effective write capability.
+
+Strict connection resolution rejects duplicate JSON keys, invalid values, empty
+policies and malformed paths before saving. Policies are bounded to 64 KiB and
+64 rules; paths to 4096 bytes and components to 255 bytes. Paths cannot contain
+dot segments, repeated/trailing slashes (except `/`), backslashes or controls;
+SMB also rejects its reserved names and filename aliases. Custom policies exclude
+components beginning with `.houston-upload-`, ignoring case, to protect native
+staging files; custom rules cannot grant them. Global Read/Write authorizes all
+entries under the configured root, including staging data. Draft resolution keeps
+incomplete forms usable without granting native authority.
+
 Root scripts use `await(fs.mount(connection))` or
 `await(fs.mount(connection.files.archive))` and pass the returned `.path` to
 ordinary file consumers. Copied or forged tables cannot grant mounting authority.
@@ -1057,7 +1096,8 @@ primitive to Lua. Do not write wrappers for native filesystem operations.
 Native-only bundles use `tests/*.json` publication scenarios with `scenario`
 configuration/authentication/access, expected `protocol`, an exact `volumes`
 descriptor map and optional expected `public_config` fields (`null` asserts an
-absent field). A scenario's `settings_error` can check a refused configuration.
+absent field). Custom policies assert the exact resolved `path_access` map.
+A scenario's `settings_error` can check a refused configuration.
 Cover every auth method and proxy alternative, plus read and write access when
 declared. These checks execute resolution and descriptor projection in Go and
 need no Lua runtime. Bundles with Lua entrypoints retain their Lua behavioral
@@ -1582,7 +1622,9 @@ with several rows, or with HTTP rules, must name it; native rules may share a ro
 Houston allows a rule's native mailbox/data writes only when its row is above `read`, so a `draft`
 level between read and write permits the writes the connector's own code then
 restricts. At `none` the native rule is off, so a connection can serve only its
-other rules. Without a row, native writes are refused.
+other rules. Without a row, native writes are refused unless a storage rule
+declares `storage_access`; that declaration uses the native path policy described
+above instead of access rows.
 
 ```json
 "proxy": [

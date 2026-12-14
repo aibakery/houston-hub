@@ -111,27 +111,26 @@ func (m *Manifest) validateVolumes() error {
 	return nil
 }
 
-// StorageWrites reports whether a resolution's single storage rule may write:
-// its access row allows native writes, and FTPS stays read-only.
+// StorageWrites includes both configured permissions and transport capability.
 func (m *Manifest) StorageWrites(resolved *Resolved) bool {
-	if resolved == nil || len(resolved.Proxy) != 1 {
-		return false
-	}
-	rule := resolved.Proxy[0]
-	return StorageProtocol(rule.Match.Protocol) && rule.Match.Protocol != "ftp" && m.NativeWrites(rule, resolved.Access)
+	access, err := m.storageAccess(resolved)
+	return err == nil && access.Writable
 }
 
 // AvailableVolumes derives discovery solely from trusted native resolution. It
 // does not inspect or execute connector exports, and grants no additional access.
-// Volumes are writable when the storage rule's access row allows native writes.
+// Each binding narrows the storage rule's permissions and native capabilities.
 func (m *Manifest) AvailableVolumes(resolved *Resolved) map[string]VolumeDescriptor {
 	volumes := map[string]VolumeDescriptor{}
 	if resolved == nil || len(resolved.Proxy) != 1 || !StorageProtocol(resolved.Proxy[0].Match.Protocol) {
 		return volumes
 	}
-	writable := m.StorageWrites(resolved)
+	access, err := m.storageAccess(resolved)
+	if err != nil {
+		return volumes
+	}
 	for name, binding := range m.Volumes {
-		volumes[name] = VolumeDescriptor{Native: binding.Native, Writable: writable}
+		volumes[name] = VolumeDescriptor{Native: binding.Native, Writable: access.ForRoot(binding.Root).Writable}
 	}
 	return volumes
 }

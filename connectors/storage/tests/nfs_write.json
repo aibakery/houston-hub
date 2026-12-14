@@ -8,15 +8,13 @@
     "protocol": "nfs"
   },
   "scenario": {
-    "access": {
-      "data": "write"
-    },
     "auth_config": {
       "certificate": "synthetic-client-certificate",
       "private_key": "synthetic-client-key"
     },
     "auth_method": "certificate",
     "config": {
+      "access_mode": "write",
       "host": "storage.example.com",
       "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "nfs_gid": 1002,

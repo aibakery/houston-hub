@@ -1,12 +1,33 @@
 ---
-description: Give your AI access to files on your storage server.
+description: Give your AI access to files on SFTP, NFS and SMB servers, with read-only FTPS support.
 ---
 
-# Storage
+# Storage (SFTP/NFS/SMB)
 
 Browse, read and organize files on your server.
 Choose access below, then enter your server details and credentials.
 Write access can replace and delete files.
+
+Choose **Read** for browsing and downloads, **Write** to allow changes, or
+**Custom** to grant individual files and folders `read-only` or `read-write`
+access. FTPS remains read-only in every mode.
+
+Custom paths start at your configured root. If the root is `/srv/team`,
+`/Reports` means `/srv/team/Reports`; `/` means `/srv/team` itself.
+Folder rules include descendants. The most specific rule wins and unmatched
+paths are blocked. For example:
+
+```json
+{
+  "/Reports": "read-only",
+  "/Incoming": "read-write",
+  "/Incoming/approved.csv": "read-only"
+}
+```
+
+Use exact path spelling and at most 64 rules. Paths must begin with `/` and
+cannot contain `.` or `..` segments, repeated slashes, backslashes or a trailing
+slash. A read-only child also prevents moving or deleting its parent folder.
 
 ## Advanced
 

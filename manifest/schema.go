@@ -183,7 +183,14 @@ func Schema() ([]byte, error) {
 		return map[string]any{"properties": p}
 	}
 	props("Proxy")["access"].(map[string]any)["description"] = "Native rules only: the access row gating the rule. Writes need a level above read, SMTP needs send, and none turns the rule off. Optional when the manifest has one row."
+	props("Proxy")["storage_access"].(map[string]any)["description"] = "Storage protocols only, without access rows: select read, write or custom path permissions from public settings."
+	props("StorageAccess")["mode"].(map[string]any)["description"] = "Literal read, write or custom, or a public setting template. FTPS always remains read-only."
+	props("StorageAccess")["paths"].(map[string]any)["description"] = "In custom mode, a JSON object or public setting template mapping canonical configured-root-relative paths to read-only or read-write. Nonempty, at most 64 rules and 64 KiB; duplicate keys are forbidden. Most specific rule wins; unmatched paths are blocked."
 	def("Proxy")["allOf"] = []any{
+		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"sftp", "ftp", "smb", "nfs"}}}}}},
+			"else": forbid("storage_access"),
+		},
 		map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", "imap")}},
 			"else": map[string]any{"properties": map[string]any{"action": forbid("smtp")}},

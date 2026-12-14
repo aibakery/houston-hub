@@ -1,13 +1,11 @@
 {
   "scenario": {
-    "access": {
-      "data": "read"
-    },
     "auth_config": {
       "password": "synthetic-password-secret"
     },
     "auth_method": "password",
     "config": {
+      "access_mode": "read",
       "ftp_mode": "plain",
       "host": "storage.example.com",
       "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",

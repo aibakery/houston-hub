@@ -8,15 +8,13 @@
     "protocol": "sftp"
   },
   "scenario": {
-    "access": {
-      "data": "write"
-    },
     "auth_config": {
       "key_passphrase": "synthetic-passphrase-secret",
       "private_key": "synthetic-private-key-secret"
     },
     "auth_method": "private_key",
     "config": {
+      "access_mode": "write",
       "host": "storage.example.com",
       "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "nfs_gid": 1002,
