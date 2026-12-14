@@ -4,7 +4,7 @@ return {
 	access = {data = "write"},
 	configure = function()
 		requests = {}
-		db = {query = function(request)
+		mysql = {query = function(request)
 			table.insert(requests, request)
 			return fixture.operation({columns = json.decode("[]"), rows = json.decode("[]"), truncated = false, affectedRows = 1, lastInsertId = 12})
 		end}

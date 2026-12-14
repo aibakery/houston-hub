@@ -4,7 +4,7 @@ return {
 	access = {data = "read"},
 	configure = function()
 		requests = {}
-		db = {query = function(request)
+		clickhouse = {query = function(request)
 			table.insert(requests, request)
 			return fixture.operation({columns = {"n"}, rows = {{n = 7}}, truncated = false})
 		end}

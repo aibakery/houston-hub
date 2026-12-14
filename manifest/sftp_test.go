@@ -61,7 +61,7 @@ func TestSFTPResolvesNativeCredentialsAndAccess(t *testing.T) {
 			if target != want {
 				t.Fatal("resolved target lost native settings or retained inactive credentials")
 			}
-			if m.NativeWrites(resolved.Access) != (access == "write") {
+			if m.NativeWrites(resolved.Proxy[0], resolved.Access) != (access == "write") {
 				t.Fatalf("incorrect native write authority for %s", access)
 			}
 			for _, name := range []string{"password", "private_key", "key_passphrase"} {

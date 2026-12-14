@@ -112,12 +112,13 @@ func (m *Manifest) validateVolumes() error {
 
 // AvailableVolumes derives discovery solely from trusted native resolution. It
 // does not inspect or execute connector exports, and grants no additional access.
-func (m *Manifest) AvailableVolumes(resolved *Resolved, writeAccess bool) map[string]VolumeDescriptor {
+// Volumes are writable when the storage rule's access row allows native writes.
+func (m *Manifest) AvailableVolumes(resolved *Resolved) map[string]VolumeDescriptor {
 	volumes := map[string]VolumeDescriptor{}
 	if resolved == nil || len(resolved.Proxy) != 1 || !nativeStorageProtocol(resolved.Proxy[0].Match.Protocol) {
 		return volumes
 	}
-	writable := writeAccess && m.NativeWrites(resolved.Access) && resolved.Proxy[0].Match.Protocol != "ftp"
+	writable := m.NativeWrites(resolved.Proxy[0], resolved.Access) && resolved.Proxy[0].Match.Protocol != "ftp"
 	for name, binding := range m.Volumes {
 		volumes[name] = VolumeDescriptor{Native: binding.Native, Writable: writable}
 	}

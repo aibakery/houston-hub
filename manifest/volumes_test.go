@@ -33,32 +33,30 @@ func TestVolumeNativeBindingAndDiscovery(t *testing.T) {
 		t.Fatal("pinned manifest changed native roots")
 	}
 	for _, level := range []string{"read", "publish"} {
-		for _, writeAccess := range []bool{false, true} {
-			resolved, err := m.Resolve(Inputs{Access: map[string]string{"data": level}, Config: map[string]any{"password": "native-secret"}})
-			if err != nil {
-				t.Fatal(err)
+		resolved, err := m.Resolve(Inputs{Access: map[string]string{"data": level}, Config: map[string]any{"password": "native-secret"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := m.AvailableVolumes(resolved)
+		descriptor := VolumeDescriptor{Native: "storage", Writable: level == "publish"}
+		if !reflect.DeepEqual(got, map[string]VolumeDescriptor{".": descriptor, "files.archive": descriptor}) {
+			t.Fatalf("level=%s: %#v", level, got)
+		}
+		raw, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, private := range []string{"native-secret", "private-provider-root", "reports/archive", "storage.example.com", "reader"} {
+			if strings.Contains(string(raw), private) {
+				t.Fatalf("native setting %q reached discovery", private)
 			}
-			got := m.AvailableVolumes(resolved, writeAccess)
-			descriptor := VolumeDescriptor{Native: "storage", Writable: level == "publish" && writeAccess}
-			if !reflect.DeepEqual(got, map[string]VolumeDescriptor{".": descriptor, "files.archive": descriptor}) {
-				t.Fatalf("level=%s write=%v: %#v", level, writeAccess, got)
-			}
-			raw, err := json.Marshal(got)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, private := range []string{"native-secret", "private-provider-root", "reports/archive", "storage.example.com", "reader"} {
-				if strings.Contains(string(raw), private) {
-					t.Fatalf("native setting %q reached discovery", private)
-				}
-			}
-			if !reflect.DeepEqual(m.Volumes, want) {
-				t.Fatal("discovery changed shared manifest bindings")
-			}
+		}
+		if !reflect.DeepEqual(m.Volumes, want) {
+			t.Fatal("discovery changed shared manifest bindings")
 		}
 	}
 	for _, resolved := range []*Resolved{nil, {}, {Proxy: ProxyRules{{Match: ProxyMatch{Protocol: "http"}}}}, {Proxy: ProxyRules{{Match: ProxyMatch{Protocol: "sftp"}}, {Match: ProxyMatch{Protocol: "smb"}}}}} {
-		if got := m.AvailableVolumes(resolved, true); len(got) != 0 {
+		if got := m.AvailableVolumes(resolved); len(got) != 0 {
 			t.Fatalf("ambiguous or non-native resolution exposed volumes: %#v", got)
 		}
 	}
@@ -70,7 +68,7 @@ func TestVolumeDiscoveryNativeProtocolCapabilities(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, protocol := range []string{"sftp", "smb", "nfs", "ftp"} {
-		got := m.AvailableVolumes(&Resolved{Access: map[string]string{"data": "publish"}, Proxy: ProxyRules{{Match: ProxyMatch{Protocol: protocol}}}}, true)
+		got := m.AvailableVolumes(&Resolved{Access: map[string]string{"data": "publish"}, Proxy: ProxyRules{{Match: ProxyMatch{Protocol: protocol}}}})
 		if len(got) != 1 || got["."].Writable != (protocol != "ftp") {
 			t.Fatalf("%s: %#v", protocol, got)
 		}

@@ -4,7 +4,7 @@ return {
 	access = {data = "read"},
 	configure = function()
 		requests = {}
-		db = {command = function(request)
+		redis = {command = function(request)
 			table.insert(requests, request)
 			return fixture.operation(json.decode('{"name":"Ada"}'))
 		end}

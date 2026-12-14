@@ -71,8 +71,12 @@ type DbParam = string | number | boolean
 type DbQuery = {sql:string,params:({DbParam} | {[string]:DbParam})?,maxRows:number?,readOnly:boolean?}
 type DbResult = {columns:{string},rows:{{[string]:any}},truncated:boolean,affectedRows:number?,lastInsertId:number?}
 type DbCommand = {args:{string | number},readOnly:boolean?}
--- SQL protocols provide query; Redis provides command.
-local db: {query: (DbQuery) -> Operation<DbResult>, command: (DbCommand) -> Operation<any>} = nil :: any
+-- Each native protocol's global is named after it.
+type SQL = {query: (DbQuery) -> Operation<DbResult>}
+local postgres: SQL = nil :: any
+local mysql: SQL = nil :: any
+local clickhouse: SQL = nil :: any
+local redis: {command: (DbCommand) -> Operation<any>} = nil :: any
 -- IMAP requests name a command; other fields are scalars or arrays of scalars.
 local imap: {command: ({[string]: any}) -> Operation<any>} = nil :: any
 local fs: {
