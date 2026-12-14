@@ -12,7 +12,7 @@ return {
 	configure = function()
 		requests = {}
 		response = {columns = {}, rows = {}, truncated = false}
-		db = {query = function(request)
+		clickhouse = {query = function(request)
 			table.insert(requests, request)
 			return fixture.operation(response)
 		end}

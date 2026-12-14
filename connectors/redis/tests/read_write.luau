@@ -4,7 +4,7 @@ return {
 	access = {data = "write"},
 	configure = function()
 		requests = {}
-		db = {command = function(request)
+		redis = {command = function(request)
 			table.insert(requests, request)
 			return fixture.operation("OK")
 		end}

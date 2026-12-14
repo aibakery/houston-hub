@@ -69,7 +69,7 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 		if got := resolved.Proxy[0].Match.Protocol; fixture.Protocol != got {
 			return fmt.Errorf("native fixture %s protocol: got %s, want %s", name, got, fixture.Protocol)
 		}
-		writable := m.NativeWrites(resolved.Access)
+		writable := m.NativeWrites(resolved.Proxy[0], resolved.Access)
 		volumes := m.AvailableVolumes(resolved, writable)
 		if len(volumes) == 0 || !reflect.DeepEqual(volumes, fixture.Volumes) {
 			return fmt.Errorf("native fixture %s: native volume descriptors differ", name)

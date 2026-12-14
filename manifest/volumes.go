@@ -117,7 +117,7 @@ func (m *Manifest) AvailableVolumes(resolved *Resolved, writeAccess bool) map[st
 	if resolved == nil || len(resolved.Proxy) != 1 || !nativeStorageProtocol(resolved.Proxy[0].Match.Protocol) {
 		return volumes
 	}
-	writable := writeAccess && m.NativeWrites(resolved.Access) && resolved.Proxy[0].Match.Protocol != "ftp"
+	writable := writeAccess && m.NativeWrites(resolved.Proxy[0], resolved.Access) && resolved.Proxy[0].Match.Protocol != "ftp"
 	for name, binding := range m.Volumes {
 		volumes[name] = VolumeDescriptor{Native: binding.Native, Writable: writable}
 	}
