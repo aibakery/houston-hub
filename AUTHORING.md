@@ -721,8 +721,7 @@ values, never on `match` or `action` themselves. Enabled rules may combine HTTP,
 database, Redis and IMAP rules; the sandbox provides one global per protocol,
 named after it: `http`, `postgres`, `mysql`, `clickhouse`, `redis` and `imap`.
 Storage rules (SFTP, FTPS, SMB, NFS) have no global: they serve native volumes,
-and a manifest with volumes contains only storage rules; volumes are available
-when exactly one is enabled. For HTTP, the first enabled rule matching the original request wins; only its action runs.
+cannot be combined with other protocols, and only one may be enabled at a time. For HTTP, the first enabled rule matching the original request wins; only its action runs.
 Rules never merge, rematch after changes, or fall through after errors.
 
 ```json
@@ -1579,7 +1578,7 @@ available at every level.
 
 A native rule (databases, Redis, IMAP, SFTP, FTPS, SMB, NFS) is gated by one access row with a `read`
 level: the row its `access` field names, or the manifest's only row. A manifest
-with several rows must name it; native rules may share a row or use their own.
+with several rows, or with HTTP rules, must name it; native rules may share a row or use their own.
 Houston allows a rule's native mailbox/data writes only when its row is above `read`, so a `draft`
 level between read and write permits the writes the connector's own code then
 restricts. At `none` the native rule is off, so a connection can serve only its

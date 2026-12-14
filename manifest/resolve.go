@@ -490,7 +490,10 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		if draft {
 			return r, nil
 		}
-		return r, fmt.Errorf("no proxy rule is active; raise an access row above none")
+		return r, fmt.Errorf("no proxy rule is active; check the connection settings and access levels")
+	}
+	if !draft && len(active) > 1 && StorageProtocol(active[0].Match.Protocol) {
+		return r, fmt.Errorf("a storage connection serves one storage rule at a time")
 	}
 	if native && selected != "" && m.Auth[selected].RequiresAuthorization() {
 		return r, fmt.Errorf("OAuth cannot be combined with a native protocol")

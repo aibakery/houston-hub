@@ -91,7 +91,7 @@ func TestSMTPOptionalSettingsDefaults(t *testing.T) {
 	p := mixedMailManifest(t).Proxy[1]
 	p.Action.SMTP.Mode = "{{config.security}}"
 	p.Action.SMTP.Connection.Port = "{{config.port}}"
-	c := Context{Access: map[string]AccessLevel{"mail": {Level: "send"}}, Config: map[string]any{"password": "private", "smtp_host": "smtp.example.com"}}
+	c := Context{Access: map[string]AccessLevel{"mail": {Level: "send", Includes: []string{"read", "draft", "organize", "send"}}}, Config: map[string]any{"password": "private", "smtp_host": "smtp.example.com"}}
 	for _, tc := range []struct {
 		mode     string
 		port     any

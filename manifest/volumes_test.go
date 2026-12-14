@@ -170,3 +170,24 @@ func TestNativeOnlyManifestPreservesHelpWithoutEntrypoints(t *testing.T) {
 		})
 	}
 }
+
+func TestStorageRulesServeVolumesAlone(t *testing.T) {
+	mixed := strings.Replace(string(volumeManifest(`{}`)), `"proxy":[`, `"proxy":[{"match":{"protocol":"http","host":["api.example.com"]},"action":{}},`, 1)
+	if _, err := Parse([]byte(mixed)); err == nil || !strings.Contains(err.Error(), "cannot be combined with other protocols") {
+		t.Fatalf("storage beside HTTP: %v", err)
+	}
+	m, err := Parse(volumeManifest(`{".":{"native":"storage","root":"."}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Proxy = append(m.Proxy, m.Proxy[0])
+	inputs := Inputs{Access: map[string]string{"data": "publish"}, Config: map[string]any{"password": "native-secret"}}
+	if _, err := m.Resolve(inputs); err == nil || !strings.Contains(err.Error(), "one storage rule at a time") {
+		t.Fatalf("two active storage rules: %v", err)
+	}
+	m.Proxy = m.Proxy[:1]
+	resolved, err := m.Resolve(inputs)
+	if err != nil || !m.StorageWrites(resolved) {
+		t.Fatalf("one storage rule: writes=%v err=%v", m.StorageWrites(resolved), err)
+	}
+}

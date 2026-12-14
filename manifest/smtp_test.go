@@ -39,7 +39,7 @@ func TestMixedConnectionGatesMailOnItsRow(t *testing.T) {
 			}
 			resolved, err := m.Resolve(Inputs{Access: map[string]string{"events": events, "mail": mail}, Config: config})
 			if events == "none" && mail == "none" {
-				if err == nil || !strings.Contains(err.Error(), "raise an access row above none") {
+				if err == nil || !strings.Contains(err.Error(), "no proxy rule is active") {
 					t.Fatalf("a connection without any active rule: %v", err)
 				}
 				continue
@@ -121,6 +121,36 @@ func TestSMTPSingleRowWithoutNamedAccess(t *testing.T) {
 		if (target.SMTP != nil) != (level == "send") || m.NativeWrites(rule, resolved.Access) != (level != "read") {
 			t.Fatalf("%s: SMTP=%v writes=%v", level, target.SMTP, m.NativeWrites(rule, resolved.Access))
 		}
+		if _, err := m.Proxy[0].ResolveDatabase(resolved.Context); err == nil {
+			t.Fatalf("%s: an unresolved rule must not silently resolve without SMTP", level)
+		}
+	}
+}
+
+func TestSMTPLevelsAboveSendKeepSending(t *testing.T) {
+	m := mixedMailManifest(t)
+	m.Access[1].Levels = []Option{{Value: "none", Label: "None"}, {Value: "read", Label: "Read"}, {Value: "organize", Label: "Organize"}, {Value: "send", Label: "Send"}, {Value: "admin", Label: "Admin"}}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err = Parse(raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, mail := range []string{"organize", "send", "admin"} {
+		resolved, err := m.Resolve(Inputs{Access: map[string]string{"events": "read", "mail": mail}, Config: map[string]any{"password": "private", "smtp_host": "smtp.example.com"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rule, _ := resolved.Proxy.Native("imap")
+		target, err := rule.ResolveDatabase(resolved.Context)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sends := mail != "organize"
+		if (target.SMTP != nil) != sends || m.NativeSends(rule, resolved.Access) != sends {
+			t.Fatalf("%s: SMTP=%v sends=%v", mail, target.SMTP, m.NativeSends(rule, resolved.Access))
+		}
 	}
 }
 
@@ -147,6 +177,11 @@ func TestSMTPSubmissionPolicyValidation(t *testing.T) {
 			m.Proxy[0].If = `{{ allows access.events "write" }}`
 		},
 		"access is only for native rules": func(m *Manifest) { m.Proxy[0].Access = "events" },
+		"a native rule beside HTTP rules must name its access row": func(m *Manifest) {
+			m.Access = m.Access[1:]
+			m.Proxy[0].If = `{{ allows access.mail "read" }}`
+			m.Proxy[1].Access = ""
+		},
 	} {
 		m := mixedMailManifest(t)
 		change(m)

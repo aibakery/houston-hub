@@ -415,9 +415,15 @@ func (m *Manifest) validateRuleAccess(p Proxy) error {
 		}
 		return nil
 	}
+	if StorageProtocol(p.Match.Protocol) && slices.ContainsFunc(m.Proxy, func(other Proxy) bool { return !StorageProtocol(other.Match.Protocol) }) {
+		return fmt.Errorf("storage rules serve volumes and cannot be combined with other protocols")
+	}
 	name := m.nativeAccess(p)
 	if name == "" && len(m.Access) > 1 {
 		return fmt.Errorf("a native rule must name its access row")
+	}
+	if p.Access == "" && len(m.Access) == 1 && slices.ContainsFunc(m.Proxy, func(other Proxy) bool { return other.Match.Protocol == "http" }) {
+		return fmt.Errorf("a native rule beside HTTP rules must name its access row")
 	}
 	if name != "" {
 		row, ok := m.AccessRow(name)
@@ -428,11 +434,23 @@ func (m *Manifest) validateRuleAccess(p Proxy) error {
 	return nil
 }
 
+// NativeAccessRow returns the access row gating a native rule, if any.
+func (m *Manifest) NativeAccessRow(rule Proxy) (AccessRow, bool) {
+	return m.AccessRow(m.nativeAccess(rule))
+}
+
 // NativeWrites reports whether a native rule's access row allows writes: its
 // level is above read. Without a row, native writes are refused.
 func (m *Manifest) NativeWrites(rule Proxy, access map[string]string) bool {
-	row, ok := m.AccessRow(m.nativeAccess(rule))
+	row, ok := m.NativeAccessRow(rule)
 	return ok && row.Rank(access[row.Name]) > row.Rank("read")
+}
+
+// NativeSends reports whether a native rule's access row allows SMTP: its
+// level is send or above. Rows without a send level never send.
+func (m *Manifest) NativeSends(rule Proxy, access map[string]string) bool {
+	row, ok := m.NativeAccessRow(rule)
+	return ok && row.Rank("send") >= 0 && row.Rank(access[row.Name]) >= row.Rank("send")
 }
 
 // validateSetupLink checks a manual method's token creation link: a literal

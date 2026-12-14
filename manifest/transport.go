@@ -1031,7 +1031,10 @@ func (p Proxy) ResolveDatabase(c Context) (ResolvedDatabase, error) {
 	if out.Port, e = resolvePort(v.Port, c, out.Port); e != nil {
 		return out, e
 	}
-	if smtp := p.Action.SMTP; smtp != nil && c.Access[p.Access].Level == "send" {
+	if p.Action.SMTP != nil && p.Access == "" {
+		return out, fmt.Errorf("SMTP needs a resolved rule that names its access row")
+	}
+	if smtp := p.Action.SMTP; smtp != nil && slices.Contains(c.Access[p.Access].Includes, "send") {
 		enabled, err := EvaluatePredicate(smtp.If, c)
 		if err != nil {
 			return out, err
