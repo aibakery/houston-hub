@@ -101,9 +101,9 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 		if !read {
 			return fmt.Errorf("native read access has no conformance fixture")
 		}
-		row := m.Access[0]
-		for index, level := range row.Levels {
-			if level.Value == "read" && index+1 < len(row.Levels) && !write {
+		for _, rule := range m.Proxy {
+			row, ok := m.NativeAccessRow(rule)
+			if ok && row.Rank("read") >= 0 && row.Rank("read")+1 < len(row.Levels) && !write {
 				return fmt.Errorf("native write access has no conformance fixture")
 			}
 		}

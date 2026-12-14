@@ -72,7 +72,8 @@ func validVolumeRoot(root string) bool {
 	return true
 }
 
-func nativeStorageProtocol(protocol string) bool {
+// StorageProtocol reports whether a protocol serves native volumes rather than a sandbox global.
+func StorageProtocol(protocol string) bool {
 	switch protocol {
 	case "sftp", "ftp", "smb", "nfs":
 		return true
@@ -95,7 +96,7 @@ func (m *Manifest) validateVolumes() error {
 			return fmt.Errorf("volumes.%s.root: canonical relative root required", name)
 		}
 		for _, proxy := range m.Proxy {
-			if !nativeStorageProtocol(proxy.Match.Protocol) {
+			if !StorageProtocol(proxy.Match.Protocol) {
 				return fmt.Errorf("volumes.%s: native storage proxy required", name)
 			}
 			if proxy.Match.Protocol == "smb" && volume.Root != "." {
@@ -110,15 +111,25 @@ func (m *Manifest) validateVolumes() error {
 	return nil
 }
 
+// StorageWrites reports whether a resolution's single storage rule may write:
+// its access row allows native writes, and FTPS stays read-only.
+func (m *Manifest) StorageWrites(resolved *Resolved) bool {
+	if resolved == nil || len(resolved.Proxy) != 1 {
+		return false
+	}
+	rule := resolved.Proxy[0]
+	return StorageProtocol(rule.Match.Protocol) && rule.Match.Protocol != "ftp" && m.NativeWrites(rule, resolved.Access)
+}
+
 // AvailableVolumes derives discovery solely from trusted native resolution. It
 // does not inspect or execute connector exports, and grants no additional access.
 // Volumes are writable when the storage rule's access row allows native writes.
 func (m *Manifest) AvailableVolumes(resolved *Resolved) map[string]VolumeDescriptor {
 	volumes := map[string]VolumeDescriptor{}
-	if resolved == nil || len(resolved.Proxy) != 1 || !nativeStorageProtocol(resolved.Proxy[0].Match.Protocol) {
+	if resolved == nil || len(resolved.Proxy) != 1 || !StorageProtocol(resolved.Proxy[0].Match.Protocol) {
 		return volumes
 	}
-	writable := m.NativeWrites(resolved.Proxy[0], resolved.Access) && resolved.Proxy[0].Match.Protocol != "ftp"
+	writable := m.StorageWrites(resolved)
 	for name, binding := range m.Volumes {
 		volumes[name] = VolumeDescriptor{Native: binding.Native, Writable: writable}
 	}

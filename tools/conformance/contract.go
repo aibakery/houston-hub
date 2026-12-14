@@ -138,12 +138,15 @@ func contractCall(ctx context.Context, binary string, m manifest.Manifest, modul
 			Returns   []any    `json:"returns,omitempty"`
 		}
 		access := withDefaults(m, in.Access)
-		draft, _ := m.ResolveDraft(manifest.Inputs{Access: access, Config: in.Config, Method: in.AuthMethod})
+		draft, err := m.ResolveDraft(manifest.Inputs{Access: access, Config: in.Config, Method: in.AuthMethod})
+		if err != nil {
+			return nil, err
+		}
 		var active manifest.ProxyRules
 		for _, i := range draft.ProxyIndices {
 			active = append(active, m.Proxy[i])
 		}
-		err := call(ctx, binary, "connector-host", map[string]any{
+		err = call(ctx, binary, "connector-host", map[string]any{
 			"files": m.Files, "modules": modules, "access": m.AccessLevels(access), "config": in.Config,
 			"protocols": active.Protocols(), "args": []any{},
 			"auth": m.DiscoveryAuth(in.AuthMethod, in.Scopes, in.Facts),
