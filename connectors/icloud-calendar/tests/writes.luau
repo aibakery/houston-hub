@@ -30,7 +30,7 @@ end
 return {
 	scenario = {publisher = {}, config = {}, auth_method = "app_password",
 		auth_config = {username = "alice@icloud.com", password = "abcd-efgh-ijkl-mnop"}},
-	access = {events = "write", calendars = "write"},
+	access = {events = "write", calendars = "write", mail = "none"},
 	configure = function()
 		writes = {}
 		routes = build()
