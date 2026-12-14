@@ -28,12 +28,20 @@ return {
 					local want = m.concat(mailLevels[mail])
 					if events ~= "none" then want = m.concat(want, eventReads) end
 					if events == "write" then want = m.concat(want, eventWrites) end
-					if calendars ~= "none" then want = m.concat(want, calendarReads) end
+					if calendars ~= "none" then
+						want = m.concat(want, calendarReads)
+					elseif events ~= "none" then
+						-- Events name their calendar by its href and track changes by its sync-token.
+						want = m.concat(want, {"calendars.list"})
+					end
 					if calendars == "write" then want = m.concat(want, calendarWrites) end
 					local access = {events = events, calendars = calendars, mail = mail}
 					local result, err = m.exports(mailConfig, "app_password", nil, nil, access)
 					assert(result and not err and result.type == "result", tostring(err or (result and result.error)))
 					m.sortedEqual(want, result.exports)
+					if events == "none" then
+						assert(not string.find(result.help, "events%.%a"), "root help describes events operations that are not exported")
+					end
 				end
 			end
 		end

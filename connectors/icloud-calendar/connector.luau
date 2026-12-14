@@ -83,27 +83,33 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	}
 	local WRITE_NOTE = " A failed or interrupted change may already have applied: check with getMessages or listMessages before repeating it."
 
-	-- The lowercased address of one 'ana@example.com' or 'Ana <ana@example.com>' value, else nil.
+	-- The lowercased address of one 'ana@example.com' or 'Ana <ana@example.com>' value, else nil. A
+	-- display name holds , ; : @ only inside quotes, so an address list never passes as one address.
 	local function address(value: any): string?
 		if type(value) ~= "string" then return nil end
-		local bare = string.lower(string.match(string.match(value, "^[^<>]*<([^<>]*)>%s*$") or value, "^%s*(.-)%s*$") :: string)
+		local name, inner = string.match(value, "^([^<>]*)<([^<>]*)>%s*$")
+		if name ~= nil and string.find((string.gsub(name, "\"[^\"]*\"", "")), "[,;:@\"]") then return nil end
+		local bare = string.lower(string.match(inner or value, "^%s*(.-)%s*$") :: string)
 		return if string.match(bare, "^[^%s,;:<>\"()@]+@[^%s,;:<>\"()@]+$") then bare else nil
 	end
-	-- With settings.from, a sender must be that address, optionally with a display name; none means it.
-	local SENDER = settings.from
+	-- With settings.from, SENDER, its normalized address, is the only sender and the From of drafts and
+	-- messages that name none; a configured value that is not one address refuses every sender.
+	local CONFIGURED = settings.from
+	local SENDER = if CONFIGURED ~= nil then address(CONFIGURED) else nil
 	local function sender(operation: string, from: any): any
-		if SENDER == nil then return from end
+		if CONFIGURED == nil then return from end
+		if SENDER == nil then error(operation .. ": the connection's sender address, " .. CONFIGURED .. ", is not one email address; correct it in the connection's settings") end
 		if from == nil then return SENDER end
-		local own = address(SENDER)
-		if own == nil or address(from) ~= own then error(operation .. ": from must be " .. SENDER) end
+		if address(from) ~= SENDER then error(operation .. ": from must be " .. SENDER) end
 		return from
 	end
-	local FROM_NOTE = if SENDER then "from is always " .. SENDER .. ", the default; it may add a display name, as in 'Your Name <" .. SENDER .. ">'." else "from defaults to the account's address when its username is one."
+	local SHOWN = SENDER or CONFIGURED
+	local FROM_NOTE = if SHOWN then "from is always " .. SHOWN .. ", the default; it may add a display name, as in 'Your Name <" .. SHOWN .. ">'." else "from defaults to the account's address when its username is one."
 
 	local help = {
 		text = table.concat({
 			settings.about,
-			"Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, Organize adds message and folder management, and Send adds sending." .. (if SENDER then " Drafts and sent mail are always from " .. SENDER .. "." else ""),
+			"Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, Organize adds message and folder management, and Send adds sending." .. (if SHOWN then " Drafts and sent mail are always from " .. SHOWN .. "." else ""),
 			"Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message moves, and IDs from before a server reset fail clearly instead of matching another message. Folders are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an exact folder name wins over a role.",
 			"Call sequentially rather than in parallel. Mailbox operations and send attempts have separate connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent copies. SMTP uses the configured provider's authenticated server. Never automatically retry an ambiguous send.",
 			"Find mail with searchMessages and read a match with getMessage. To enumerate IDs in one folder, use listMessages, then getMessages in batches of at most 50.",
@@ -477,7 +483,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 		end
 
 		help.functions.sendDraft = {
-			description = "Sends a saved draft, preserving its MIME attachments and threading. Returns {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. The draft must be flagged \\Draft or in the drafts folder, have exactly one From address" .. (if SENDER then ", " .. SENDER .. " (checked first, costing one more mailbox operation)," else "") .. " and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried.",
+			description = "Sends a saved draft, preserving its MIME attachments and threading. Returns {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. The draft must be flagged \\Draft or in the drafts folder, have exactly one From address" .. (if SHOWN then ", " .. SHOWN .. " (checked first, costing one more mailbox operation)," else "") .. " and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried.",
 			inputSchema = {
 				type = "object",
 				properties = {id = DRAFT_ID},
@@ -492,8 +498,9 @@ local function mailNamespace(settings: MailSettings): MailOptions
 			local id = args.id
 			args.id = nil
 			assert(type(id) == "string" and id ~= "" and next(args) == nil, "sendDraft takes one id and nothing else")
-			if SENDER ~= nil then
+			if CONFIGURED ~= nil then
 				-- An id names one immutable message, so the From read here is the From sent.
+				sender("sendDraft", nil)
 				local draft = command("fetch", {ids = {id}, maxBodyBytes = 0})[1]
 				sender("sendDraft", if type(draft) == "table" and type(draft.from) == "string" then draft.from else "")
 			end
@@ -2906,18 +2913,25 @@ if CALENDAR_WRITES then
 end
 -- End of the shared request layer.
 
--- Each calendar namespace follows its own access row; at None the CalDAV layer's namespace and its
--- summary are left out.
-if not houston.allows("events:read") then
+-- Each calendar namespace follows its own access row. Events need calendars.list for calendar hrefs
+-- and sync-tokens, so with Calendars at None and Events on, only that operation stays. The CalDAV
+-- layer's root help describes events, so without them it describes only what remains.
+local EVENTS = houston.allows("events:read")
+local CALENDARS = houston.allows("calendars:read")
+if not CALENDARS then
+	local summary = "List the account's calendars, to name one in events operations."
+	exports.calendars = if EVENTS then {list = exports.calendars.list, help = {text = summary, functions = {list = exports.calendars.help.functions.list}}} else nil
+	exports.help.namespaces.calendars = if EVENTS then summary else nil
+end
+if not EVENTS then
 	exports.events = nil
 	exports.help.namespaces.events = nil
-end
-if not houston.allows("calendars:read") then
-	exports.calendars = nil
-	exports.help.namespaces.calendars = nil
-end
-if exports.events == nil and exports.calendars == nil then
-	exports.help.text = "iCloud for the connected Apple Account. This connection serves only iCloud Mail, in the mail namespace."
+	exports.help.text = if CALENDARS then ABOUT .. [[ Operations take one options object and return completed values: use them
+directly, without await. Calendars are named by href, the https URL calendars.list returns, and keep
+their WebDAV property names (displayname, calendar-color, sync-token, current-user-privilege-set).
+Limits: 64 calendars per list and a 2 MiB reply per request. Errors report the server's HTTP status
+and WebDAV precondition; 429 and transient server errors on reads are retryable.]]
+		else "iCloud for the connected Apple Account. This connection serves only iCloud Mail, in the mail namespace."
 end
 
 -- Mail sends only from the configured iCloud Mail address, which is also the IMAP and SMTP login.

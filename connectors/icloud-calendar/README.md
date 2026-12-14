@@ -5,14 +5,15 @@ description: Let your AI plan your time in iCloud Calendar and handle your iClou
 
 Let your AI check your schedule, plan events and work through your iCloud Mail,
 with one app-specific password. Choose access for calendars and mail below;
-sending mail is off unless you enable it.
+Mail is off unless you choose a level for it.
 
 - **Events**: Read covers events across your calendars, including recurring
   ones and calendars others share with you. Write lets your AI create, change
   and delete events and answer invitations. When an event has attendees, iCloud
   emails them, unless your AI asks for no invitations.
 - **Calendars**: Read lists your calendars and when you’re busy. Write lets your
-  AI create calendars, and delete them with all their events.
+  AI create calendars, and delete them with all their events. At None, Events
+  access still lists your calendars, so your AI can choose one.
 - **Mail**: each level includes the previous ones. Read searches and reads mail
   without marking it read. Draft prepares, edits and discards drafts for you to
   review. Organize also flags messages, moves them, including to Trash, and

@@ -29,8 +29,8 @@ return {
 
 		local _, missing = m.resolve(nil, {}, password, "app_password", {mail = "read"})
 		assert(missing and string.find(missing, "mail_address", 1, true), "Mail needs the iCloud Mail address: " .. tostring(missing))
-		local calendarOnly, err = m.resolve(nil, {}, password, "app_password", {mail = "none"})
-		assert(calendarOnly and not err, "a calendar-only connection needs no mail address: " .. tostring(err))
+		local calendarOnly, err = m.resolve(nil, {}, password, "app_password")
+		assert(calendarOnly and not err, "a new setup leaves Mail off and needs no mail address: " .. tostring(err))
 		assert(calendarOnly.PublicConfig.mail_address == nil and calendarOnly.PublicConfig.save_sent == nil)
 	end,
 }
