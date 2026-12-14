@@ -68,14 +68,38 @@ func validateBundle(dir string) error {
 	if err != nil {
 		return err
 	}
-	modules := map[string]string{}
-	fixtures := map[string]string{}
 	for _, file := range m.Files {
 		if _, err := bundleFile(dir, file); err != nil {
 			return fmt.Errorf("entrypoint: %w", err)
 		}
 	}
-	if err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+	modules, fixtures, err := bundleSources(dir)
+	if err != nil {
+		return err
+	}
+	if err := typecheck.Check(context.Background(), "", *m, modules); err != nil {
+		return err
+	}
+	if err := conformance.Check(context.Background(), "", *m, modules, fixtures); err != nil {
+		return err
+	}
+	if m.Icon != "" {
+		raw, err := bundleFile(dir, m.Icon)
+		if err != nil {
+			return err
+		}
+		if err := assets.ValidateIcon(m.Icon, raw); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// bundleSources reads the bundle's Luau modules and its fixtures (Luau and JSON
+// files under tests/), keyed by slash-separated paths relative to dir.
+func bundleSources(dir string) (modules, fixtures map[string]string, err error) {
+	modules, fixtures = map[string]string{}, map[string]string{}
+	err = filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -104,25 +128,8 @@ func validateBundle(dir string) error {
 			}
 		}
 		return err
-	}); err != nil {
-		return err
-	}
-	if err := typecheck.Check(context.Background(), "", *m, modules); err != nil {
-		return err
-	}
-	if err := conformance.Check(context.Background(), "", *m, modules, fixtures); err != nil {
-		return err
-	}
-	if m.Icon != "" {
-		raw, err := bundleFile(dir, m.Icon)
-		if err != nil {
-			return err
-		}
-		if err := assets.ValidateIcon(m.Icon, raw); err != nil {
-			return err
-		}
-	}
-	return nil
+	})
+	return modules, fixtures, err
 }
 func luaFile(name string) bool { ext := filepath.Ext(name); return ext == ".lua" || ext == ".luau" }
 

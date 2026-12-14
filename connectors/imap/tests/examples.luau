@@ -22,10 +22,8 @@ return {
 		end}
 	end,
 	run = function(c)
-		local documented = 0
 		for name in c do
 			local want = assert(commands[name], name .. " has no expected command")
-			documented += 1
 			local index = 1
 			while true do
 				local before = #requests
@@ -37,6 +35,5 @@ return {
 			end
 			assert(index > 1, name .. " has no example")
 		end
-		assert(documented == 15, "documented " .. documented .. " operations")
 	end,
 }

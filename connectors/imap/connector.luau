@@ -5,8 +5,9 @@
 -- consumer's fixtures. The native imap.command validates options, encodes message IDs and decodes
 -- MIME, so each operation forwards one command and documents it. mailNamespace(settings) returns
 -- the operations and their help: settings.access names the manifest access row whose draft,
--- organize and send levels enable changes, and settings.about opens the help text. Consumers
--- declare the mailbox_operations and sent_messages rate limits and the save_sent setting.
+-- organize and send levels enable changes, and settings.about, one summary sentence, is the
+-- help text's first paragraph. Consumers declare the mailbox_operations and sent_messages rate
+-- limits and the save_sent setting.
 type MailOptions = {[string]: any}
 type MailSettings = {access: string, about: string}
 
@@ -45,7 +46,12 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	local SENDS = houston.allows(settings.access .. ":send")
 
 	local READ = {readOnlyHint = true, openWorldHint = true}
-	local ID = {type = "string", minLength = 1, description = "An opaque message id as returned, such as '7:42:INBOX'."}
+	local WRITE = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true}
+	local IDEMPOTENT_WRITE = {readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = true}
+	local DESTRUCTIVE = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true}
+	local ID = {type = "string", minLength = 1, description = "An opaque message id as returned."}
+	local DRAFT_ID = {type = "string", minLength = 1, description = "The draft's id."}
+	local DRAFT_EXAMPLE = "3:1:Drafts"
 	local FOLDER = {type = "string", minLength = 1, description = "A folder id from listMailFolders or a role: inbox, sent, drafts, trash, junk, archive or all."}
 	local DATE = {type = "string", pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description = "A YYYY-MM-DD date."}
 	local BODY_LIMITS = {
@@ -55,21 +61,13 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	local WRITE_NOTE = " A failed or interrupted change may already have applied: check with getMessages or listMessages before repeating it."
 
 	local help = {
-		text = settings.about .. [[ Operations take one named options object and return plain data; Read exposes reads, Draft
-adds draft management, Organize adds message and folder management, and Send adds sending.
-
-Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message
-moves, and IDs from before a server reset fail clearly instead of matching another message. Folders
-are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an
-exact folder name wins over a role.
-
-Call sequentially rather than in parallel. Mailbox operations and send attempts have separate
-connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent
-copies. SMTP uses the configured provider's authenticated server. Never automatically retry an
-ambiguous send.
-
-Find mail with searchMessages and read a match with getMessage. To enumerate IDs in one folder, use
-listMessages, then getMessages in batches of at most 50.]],
+		text = table.concat({
+			settings.about,
+			"Operations take one named options object and return plain data; Read exposes reads, Draft adds draft management, Organize adds message and folder management, and Send adds sending.",
+			"Message IDs are opaque strings tied to their folder: keep them as returned. They change when a message moves, and IDs from before a server reset fail clearly instead of matching another message. Folders are folder ids from listMailFolders or roles (inbox, sent, drafts, trash, junk, archive, all); an exact folder name wins over a role.",
+			"Call sequentially rather than in parallel. Mailbox operations and send attempts have separate connection and user budgets. Each send may also access IMAP for reply threading, saved drafts or Sent copies. SMTP uses the configured provider's authenticated server. Never automatically retry an ambiguous send.",
+			"Find mail with searchMessages and read a match with getMessage. To enumerate IDs in one folder, use listMessages, then getMessages in batches of at most 50.",
+		}, "\n\n"),
 		functions = {} :: {[string]: any},
 	}
 	local mail: MailOptions = {help = help}
@@ -85,13 +83,14 @@ listMessages, then getMessages in batches of at most 50.]],
 		return command("list", {})
 	end
 
+	local ONE_ADDRESS = {anyOf = {{type = "string"}, {type = "array", maxItems = 1, items = {type = "string"}}} :: {any}}
 	help.functions.listMessages = {
 		description = "Lists message IDs in one folder (default INBOX), most recently added first. Returns {messages={{id}}, nextPageToken?}. Filters are combined with AND. Header filters use substring matching; text searches headers and body with server-dependent word matching and case handling. This is not Gmail query syntax. since and before compare the day the server received the message: since includes that day, before excludes it. unread and flagged filter by state when true or false. Pass nextPageToken as pageToken, repeating the same folder and filters, until it is absent. IDs only: read them with getMessages in batches of at most 50, or use searchMessages for summaries and account-wide search.",
 		inputSchema = {
 			type = "object",
 			properties = {
 				folder = {type = "string", default = "INBOX", description = FOLDER.description},
-				from = {type = "string"}, to = {type = "string"}, cc = {type = "string"}, subject = {type = "string"},
+				from = {type = "string"}, to = ONE_ADDRESS, cc = ONE_ADDRESS, subject = {type = "string"},
 				text = {type = "string", description = "Searches headers and body."},
 				since = DATE, before = DATE,
 				unread = {type = "boolean"}, flagged = {type = "boolean"},
@@ -107,77 +106,50 @@ listMessages, then getMessages in batches of at most 50.]],
 		return command("search", options(input))
 	end
 
-	local TEXT_LEAF = {type = "string", minLength = 1}
+	-- imap.command bounds filter strings at 4096 bytes; maxLength counts characters, so it is never stricter.
+	local TEXT_LEAF = {type = "string", minLength = 1, maxLength = 4096}
+	local KEYWORD = {type = "string", pattern = "^[A-Za-z0-9$_.+\\-]+$", maxLength = 4096, description = "An IMAP keyword such as $Important, not a \\-prefixed system flag."}
+	-- Nested filters must not be empty; the top-level filter may be.
+	local CHILD = {["$ref"] = "#/$defs/filter", minProperties = 1}
 	local FILTER = {
 		type = "object",
 		description = "Fields combine with AND; all, any and not nest, at most 8 levels and 64 clauses.",
 		properties = {
-			all = {type = "array", minItems = 1, items = {["$ref"] = "#/$defs/filter"}, description = "Every child filter must match."},
-			any = {type = "array", minItems = 1, items = {["$ref"] = "#/$defs/filter"}, description = "At least one child filter must match."},
-			["not"] = {["$ref"] = "#/$defs/filter", description = "Excludes messages matching the child filter."},
+			all = {type = "array", minItems = 1, items = CHILD, description = "Every child filter must match."},
+			any = {type = "array", minItems = 1, items = CHILD, description = "At least one child filter must match."},
+			["not"] = {["$ref"] = "#/$defs/filter", minProperties = 1, description = "Excludes messages matching the child filter."},
 			from = TEXT_LEAF, to = TEXT_LEAF, cc = TEXT_LEAF, bcc = TEXT_LEAF, subject = TEXT_LEAF,
-			text = {type = "string", minLength = 1, description = "Headers and body."},
-			body = {type = "string", minLength = 1, description = "Body only."},
-			header = {type = "object", minProperties = 1, additionalProperties = {type = "string"}, description = "Header name to substring; an empty value tests presence."},
+			text = {type = "string", minLength = 1, maxLength = 4096, description = "Headers and body."},
+			body = {type = "string", minLength = 1, maxLength = 4096, description = "Body only."},
+			header = {
+				type = "object",
+				minProperties = 1,
+				propertyNames = {pattern = "^[!-9;-~]+$", maxLength = 4096},
+				additionalProperties = {type = "string", maxLength = 4096},
+				description = "Header name to substring; an empty value tests presence.",
+			},
 			since = DATE, before = DATE, on = DATE, sentSince = DATE, sentBefore = DATE, sentOn = DATE,
 			unread = {type = "boolean"}, flagged = {type = "boolean"}, answered = {type = "boolean"}, draft = {type = "boolean"}, deleted = {type = "boolean"},
 			larger = {type = "integer", minimum = 1, description = "Exclusive lower size bound in bytes."},
 			smaller = {type = "integer", minimum = 1, description = "Exclusive upper size bound in bytes."},
-			keyword = TEXT_LEAF, notKeyword = TEXT_LEAF,
+			keyword = KEYWORD, notKeyword = KEYWORD,
 		},
 		additionalProperties = false,
 	}
 	help.functions.searchMessages = {
-		description = [[Searches the account or chosen folders for messages, with summaries. Returns {scope, order,
-messages, complete, coverage={searched, excluded={{folder, reason}}, failed={{folder, error}}, pending},
-nextPageToken?}. Use this to find mail. Omit folders to search the account's selectable folders,
-excluding identified junk and trash folders; exclusions are reported. includeJunk and includeTrash
-opt into those folders. Aggregate folders such as All Mail are included so archived mail is not
-missed; they may also expose copies from excluded folders. To target folders, pass a nonempty list
-of exact folder ids or roles, e.g. folders={'inbox','sent'}; explicitly selected folders are
-searched even when normally excluded. scope is 'account' or 'folders'.
-
-Results contain id, folder, subject, from, to, cc, bcc, replyTo, date, receivedAt, flags, size,
-messageId and inReplyTo, without bodies or attachments. Reading leaves unread mail unread. Use
-getMessage/getMessages for selected bodies.
-
-order='folderThenNewestAdded': folders are traversed deterministically and messages within each
-folder have descending UIDs. This is not global received-date, sent-date or relevance order. Copies
-in different folders have distinct ids and may both appear.
-
-Each page visits at most 5 folders. Repeat the same options with nextPageToken as pageToken until no
-token remains, even when messages is empty: local opts = {filter={text='invoice'}, maxResults=25};
-local page = searchMessages(opts); if page.nextPageToken then opts.pageToken = page.nextPageToken;
-page = searchMessages(opts) end. Inspect each page's messages and coverage. coverage lists searched,
-excluded, failed and pending folders. complete=true means no folders remain pending or failed; no
-token with complete=false means inspect failed folders. Require complete before reporting an
-exhaustive result. Exclusions describe folders not traversed, not a guarantee that their messages
-are absent from aggregate folders. A partial or failed search cannot establish that an email does
-not exist. Changes to the selected folder inventory or server UID numbering invalidate the token:
-restart the search. New mail and flag changes during pagination may also require a fresh search.
-
-filter fields combine with AND. all={filters} requires every child, any={filters} requires at least
-one, and ['not']=filter excludes a child; these may nest. Leaves: from, to, cc, bcc, subject, text
-(headers and body), body (body only), header={['Header-Name']='value'}, since, before, on, sentSince,
-sentBefore, sentOn, unread, flagged, answered, draft, deleted, larger, smaller, keyword, notKeyword.
-Address/text/keyword values are strings; state fields are booleans; larger/smaller are exclusive
-size bounds in bytes. Dates are YYYY-MM-DD: since is inclusive, before exclusive, on matches one
-day; sent-prefixed filters use the message Date header, others the server's received date, ignoring
-time and timezone. Header values match substrings; an empty header value tests header presence. Text
-matching and non-ASCII case handling depend on the server. Search terms are not parsed as Gmail
-operators; use any/all for alternatives or separate words. Attachment filenames/content, fuzzy
-matching and thread-wide matching are not supported.
-
-If a complete search finds no matches, relax uncertain words or dates, use any for alternate
-senders/subjects, or include junk/trash. For the newest mail by date, narrow the date range and
-inspect the returned dates; do not infer global recency from result position.
-
-A search reserves 5 mailbox-operation units, or min(number of explicitly requested folders, 5);
-reservations are not refunded when fewer folders are visited.]],
+		description = table.concat({
+			"Searches the account or chosen folders for messages, with summaries. Returns {scope, order, messages, complete, coverage={searched, excluded={{folder, reason}}, failed={{folder, error}}, pending}, nextPageToken?}. Use this to find mail. Omit folders to search the account's selectable folders, excluding identified junk and trash folders; exclusions are reported. includeJunk and includeTrash opt into those folders. Aggregate folders such as All Mail are included so archived mail is not missed; they may also expose copies from excluded folders. To target folders, pass a nonempty list of exact folder ids or roles, e.g. folders={'inbox','sent'}; explicitly selected folders are searched even when normally excluded. scope is 'account' or 'folders'.",
+			"Results contain id, folder, subject, from, to, cc, bcc, replyTo, date, receivedAt, flags, size, messageId and inReplyTo, without bodies or attachments. Reading leaves unread mail unread. Use getMessage/getMessages for selected bodies.",
+			"order='folderThenNewestAdded': folders are traversed deterministically and messages within each folder have descending UIDs. This is not global received-date, sent-date or relevance order. Copies in different folders have distinct ids and may both appear.",
+			"Each page visits at most 5 folders. Repeat the same options with nextPageToken as pageToken until no token remains, even when messages is empty: local opts = {filter={text='invoice'}, maxResults=25}; local page = searchMessages(opts); if page.nextPageToken then opts.pageToken = page.nextPageToken; page = searchMessages(opts) end. Inspect each page's messages and coverage. coverage lists searched, excluded, failed and pending folders. complete=true means no folders remain pending or failed; no token with complete=false means inspect failed folders. Require complete before reporting an exhaustive result. Exclusions describe folders not traversed, not a guarantee that their messages are absent from aggregate folders. A partial or failed search cannot establish that an email does not exist. Changes to the selected folder inventory or server UID numbering invalidate the token: restart the search. New mail and flag changes during pagination may also require a fresh search.",
+			"filter fields combine with AND. all={filters} requires every child, any={filters} requires at least one, and ['not']=filter excludes a child; these may nest. Leaves: from, to, cc, bcc, subject, text (headers and body), body (body only), header={['Header-Name']='value'}, since, before, on, sentSince, sentBefore, sentOn, unread, flagged, answered, draft, deleted, larger, smaller, keyword, notKeyword. Address/text/keyword values are strings; state fields are booleans; larger/smaller are exclusive size bounds in bytes. Dates are YYYY-MM-DD: since is inclusive, before exclusive, on matches one day; sent-prefixed filters use the message Date header, others the server's received date, ignoring time and timezone. Header values match substrings; an empty header value tests header presence. Text matching and non-ASCII case handling depend on the server. Search terms are not parsed as Gmail operators; use any/all for alternatives or separate words. Attachment filenames/content, fuzzy matching and thread-wide matching are not supported.",
+			"If a complete search finds no matches, relax uncertain words or dates, use any for alternate senders/subjects, or include junk/trash. For the newest mail by date, narrow the date range and inspect the returned dates; do not infer global recency from result position.",
+			"A search reserves 5 mailbox-operation units, or min(number of explicitly requested folders, 5); reservations are not refunded when fewer folders are visited.",
+		}, "\n\n"),
 		inputSchema = {
 			type = "object",
 			properties = {
-				folders = {type = "array", minItems = 1, maxItems = 1000, items = FOLDER, description = "Exact folder ids or roles; omit to search the account."},
+				folders = {type = "array", minItems = 1, maxItems = 1000, items = {type = "string", minLength = 1, maxLength = 1024, pattern = "^[^\\x00\\r\\n]+$", description = FOLDER.description}, description = "Exact folder ids or roles, each at most 1024 bytes; omit to search the account."},
 				includeJunk = {type = "boolean", default = false},
 				includeTrash = {type = "boolean", default = false},
 				filter = {["$ref"] = "#/$defs/filter"},
@@ -242,14 +214,14 @@ reservations are not refunded when fewer folders are visited.]],
 			type = "object",
 			properties = {
 				messageId = {type = "string", minLength = 1, description = "The message's id (not its messageId header)."},
-				attachmentId = {type = "string", minLength = 1, description = "An id from the message's attachments."},
+				attachmentId = {type = "string", pattern = "^[1-9][0-9]*(\\.[1-9][0-9]*)*$", description = "An id from the message's attachments."},
 				path = {type = "string", minLength = 1, description = "Session file path to write."},
 			},
 			required = {"messageId", "attachmentId", "path"},
 			additionalProperties = false,
 			examples = {{messageId = "7:42:INBOX", attachmentId = "2", path = "files/report.pdf"}},
 		},
-		annotations = READ,
+		annotations = IDEMPOTENT_WRITE,
 	}
 	function mail.getAttachment(input: any): any
 		local saved = command("download", options(input))
@@ -258,6 +230,7 @@ reservations are not refunded when fewer folders are visited.]],
 	end
 
 	local IDS = {type = "array", minItems = 1, maxItems = 1000, items = ID}
+	local FLAG = {type = "string", pattern = "^\\\\?[A-Za-z0-9$_.+\\-]+$"}
 
 	if ORGANIZES then
 		help.functions.setFlags = {
@@ -266,15 +239,15 @@ reservations are not refunded when fewer folders are visited.]],
 				type = "object",
 				properties = {
 					ids = IDS,
-					add = {type = "array", items = {type = "string", minLength = 1}, description = "Flags or keywords to add; \\Deleted is refused."},
-					remove = {type = "array", items = {type = "string", minLength = 1}, description = "Flags or keywords to remove."},
+					add = {type = "array", items = FLAG, description = "Flags or keywords to add; \\Deleted is refused."},
+					remove = {type = "array", items = FLAG, description = "Flags or keywords to remove."},
 				},
 				required = {"ids"},
 				anyOf = {{required = {"add"}}, {required = {"remove"}}},
 				additionalProperties = false,
 				examples = {{ids = {"7:42:INBOX", "7:43:INBOX"}, add = {"\\Seen"}}, {ids = {"7:42:INBOX"}, add = {"\\Flagged"}, remove = {"\\Seen"}}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = false, idempotentHint = true, openWorldHint = true},
+			annotations = IDEMPOTENT_WRITE,
 		}
 		function mail.setFlags(input: any): any
 			return command("store", options(input))
@@ -289,7 +262,7 @@ reservations are not refunded when fewer folders are visited.]],
 				additionalProperties = false,
 				examples = {{ids = {"7:42:INBOX", "7:43:INBOX"}, folder = "archive"}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true},
+			annotations = DESTRUCTIVE,
 		}
 		function mail.moveMessages(input: any): any
 			return command("move", options(input))
@@ -304,7 +277,7 @@ reservations are not refunded when fewer folders are visited.]],
 				additionalProperties = false,
 				examples = {{ids = {"7:42:INBOX"}}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
+			annotations = DESTRUCTIVE,
 		}
 		function mail.trashMessages(input: any): any
 			local args = options(input)
@@ -325,7 +298,7 @@ reservations are not refunded when fewer folders are visited.]],
 				additionalProperties = false,
 				examples = {{name = "Receipts"}, {name = "Receipts", parent = "INBOX"}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true},
+			annotations = WRITE,
 		}
 		function mail.createFolder(input: any): any
 			return command("create", options(input))
@@ -398,7 +371,7 @@ reservations are not refunded when fewer folders are visited.]],
 				description = "Session file paths or {path, filename?, mimeType?}.",
 			},
 		}
-		if id then properties.id = {type = "string", minLength = 1, description = "The draft to replace."} end
+		if id then properties.id = DRAFT_ID end
 		return properties
 	end
 	local DRAFT_NOTE = " to, cc, bcc and replyTo take an address ('Ana <ana@example.com>') or an array of them; from defaults to the account's address when its username is one. text and/or html give the body. inReplyTo=<id from listMessages or getMessages, not its messageId> makes a reply: to, subject (Re:) and threading headers default from the original; replyAll=true also copies its To and Cc (except you) into cc. attachments={'path' or {path, filename?, mimeType?}} reads session files, at most 20 files and 6 MiB in all, and must finish within 20 seconds. Saved with the \\Draft and \\Seen flags; nothing is ever sent. id is absent when the server can't report it."
@@ -411,7 +384,7 @@ reservations are not refunded when fewer folders are visited.]],
 		help.functions.createDraft = {
 			description = "Saves a new draft in the drafts folder for the user to review and send. Returns {id?, folder, messageId}." .. DRAFT_NOTE .. WRITE_NOTE,
 			inputSchema = {type = "object", properties = composition(false), additionalProperties = false, examples = DRAFT_EXAMPLES},
-			annotations = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true},
+			annotations = WRITE,
 		}
 		function mail.createDraft(input: any): any
 			return command("draft", compose("createDraft", input, false))
@@ -424,9 +397,9 @@ reservations are not refunded when fewer folders are visited.]],
 				properties = composition(true),
 				required = {"id"},
 				additionalProperties = false,
-				examples = {{id = "3:1:Drafts", to = "Ana <ana@example.com>", subject = "Agenda (revised)", text = "Here is the revised agenda."}},
+				examples = {{id = DRAFT_EXAMPLE, to = "Ana <ana@example.com>", subject = "Agenda (revised)", text = "Here is the revised agenda."}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
+			annotations = DESTRUCTIVE,
 		}
 		function mail.updateDraft(input: any): any
 			return command("draft", compose("updateDraft", input, true))
@@ -436,12 +409,12 @@ reservations are not refunded when fewer folders are visited.]],
 			description = "Moves a draft to the trash folder. Returns {folder, ids?}. Fails without changes unless the message is flagged \\Draft or in the drafts folder." .. WRITE_NOTE,
 			inputSchema = {
 				type = "object",
-				properties = {id = {type = "string", minLength = 1, description = "The draft's id."}},
+				properties = {id = DRAFT_ID},
 				required = {"id"},
 				additionalProperties = false,
-				examples = {{id = "3:1:Drafts"}},
+				examples = {{id = DRAFT_EXAMPLE}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
+			annotations = DESTRUCTIVE,
 		}
 		function mail.deleteDraft(input: any): any
 			local args = options(input)
@@ -456,7 +429,7 @@ reservations are not refunded when fewer folders are visited.]],
 		help.functions.sendMessage = {
 			description = "Sends a new message or reply through the configured SMTP server. Returns {sent=true, messageId, sentCopySaved, folder?, warnings?}. Uses the same composition fields as createDraft; 1 to 100 recipients across To/Cc/Bcc, at most 20 attachments and 6 MiB of attachment bytes, and 10 MiB for the complete MIME message. inReplyTo is an opaque mailbox message id and supplies the original subject, recipient and threading; replyAll also includes its other recipients. Bcc recipients are included in delivery but hidden in the message they receive. Sent copies follow the connection setting. sent=true confirms provider acceptance, not recipient delivery. Warnings report Sent-copy problems after acceptance: never resend to fix them. No automatic retries; after an interrupted send, check the provider before repeating it.",
 			inputSchema = {type = "object", properties = composition(false), additionalProperties = false, examples = DRAFT_EXAMPLES},
-			annotations = {readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = true},
+			annotations = WRITE,
 		}
 		function mail.sendMessage(input: any): any
 			return command("send", compose("sendMessage", input, false))
@@ -466,12 +439,12 @@ reservations are not refunded when fewer folders are visited.]],
 			description = "Sends a saved draft, preserving its MIME attachments and threading. Returns {sent=true, messageId, sentCopySaved, draftRemoved, folder?, warnings?}. The draft must be flagged \\Draft or in the drafts folder, have exactly one From address and 1 to 100 recipients, and be at most 10 MiB. Moves the draft to Trash only after SMTP acceptance. A warning or draftRemoved=false means the message was sent but mailbox cleanup failed: do not send that draft again. Interrupted sends are ambiguous and must not be automatically retried.",
 			inputSchema = {
 				type = "object",
-				properties = {id = {type = "string", minLength = 1, description = "The draft's id."}},
+				properties = {id = DRAFT_ID},
 				required = {"id"},
 				additionalProperties = false,
-				examples = {{id = "3:1:Drafts"}},
+				examples = {{id = DRAFT_EXAMPLE}},
 			},
-			annotations = {readOnlyHint = false, destructiveHint = true, idempotentHint = false, openWorldHint = true},
+			annotations = DESTRUCTIVE,
 		}
 		function mail.sendDraft(input: any): any
 			local args = options(input)
