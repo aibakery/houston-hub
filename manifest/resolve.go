@@ -521,6 +521,9 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			if !ok {
 				continue
 			}
+			if _, err := rule.ResolveStorageAccess(*c); err != nil {
+				return r, err
+			}
 			var err error
 			switch protocol {
 			case "sftp":

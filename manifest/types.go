@@ -237,9 +237,10 @@ type Proxy struct {
 	// Access names the access row gating a native rule: its writes above read,
 	// SMTP at send, and the rule itself, which none turns off. A manifest with one
 	// row may omit it; resolved rules always carry it.
-	Access string      `json:"access,omitempty"`
-	Match  ProxyMatch  `json:"match"`
-	Action ProxyAction `json:"action"`
+	Access        string         `json:"access,omitempty"`
+	StorageAccess *StorageAccess `json:"storage_access,omitempty"`
+	Match         ProxyMatch     `json:"match"`
+	Action        ProxyAction    `json:"action"`
 }
 type ProxyRules []Proxy
 type ProxyMatch struct {

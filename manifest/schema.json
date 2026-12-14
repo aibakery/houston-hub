@@ -1304,6 +1304,29 @@
         {
           "else": {
             "properties": {
+              "storage_access": false
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "enum": [
+                      "sftp",
+                      "ftp",
+                      "smb",
+                      "nfs"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
               "action": {
                 "properties": {
                   "smtp": false
@@ -1613,6 +1636,10 @@
         },
         "match": {
           "$ref": "#/$defs/ProxyMatch"
+        },
+        "storage_access": {
+          "$ref": "#/$defs/StorageAccess",
+          "description": "Storage protocols only, without access rows: select read, write or custom path permissions from public settings."
         }
       },
       "required": [
@@ -2049,6 +2076,23 @@
       },
       "required": [
         "values"
+      ],
+      "type": "object"
+    },
+    "StorageAccess": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "Literal read, write or custom, or a public setting template. FTPS always remains read-only.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "In custom mode, a JSON object or public setting template mapping canonical configured-root-relative paths to read-only or read-write. Nonempty, at most 64 rules and 64 KiB; duplicate keys are forbidden. Most specific rule wins; unmatched paths are blocked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
       ],
       "type": "object"
     },

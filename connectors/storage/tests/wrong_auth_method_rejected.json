@@ -1,13 +1,11 @@
 {
   "scenario": {
-    "access": {
-      "data": "read"
-    },
     "auth_config": {
       "private_key": "synthetic-key"
     },
     "auth_method": "private_key",
     "config": {
+      "access_mode": "read",
       "host": "storage.example.com",
       "host_key": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "nfs_gid": 1002,

@@ -65,3 +65,46 @@ func TestNativePublicationValidatesAccessAndDiscoveryWithoutVM(t *testing.T) {
 		t.Fatalf("credential rejection fixture failed: %v", err)
 	}
 }
+
+func TestNativePublicationChecksConfiguredStoragePolicies(t *testing.T) {
+	m, err := manifest.Parse([]byte(`{"schema_version":2,"name":"Policy fixture","config":{"mode":{"type":"string","label":"Mode","required":true,"options":[{"value":"read","label":"Read"},{"value":"write","label":"Write"},{"value":"custom","label":"Custom"}]},"paths":{"type":"string","label":"Paths","if":"{{ is config.mode \"custom\" }}","required":true},"password":{"type":"secret","label":"Password","required":true}},"volumes":{".":{"native":"storage","root":"."}},"proxy":[{"storage_access":{"mode":"{{config.mode}}","paths":"{{config.paths}}"},"match":{"protocol":"sftp"},"action":{"sftp":{"host":"storage.example.com","root":"/files","user":"reader","password":"{{config.password}}","host_key":"SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures := map[string]string{}
+	for _, mode := range []string{"read", "write", "custom"} {
+		fixture := nativeFixture{Scenario: Scenario{Config: map[string]any{"mode": mode, "paths": `{"/Reports":"read-only","/Incoming":"read-write"}`, "password": "synthetic"}}, Protocol: "sftp", Volumes: map[string]manifest.VolumeDescriptor{".": {Native: "storage", Writable: mode != "read"}}}
+		if mode == "custom" {
+			fixture.PathAccess = map[string]string{"/Reports": "read-only", "/Incoming": "read-write"}
+		}
+		raw, err := json.Marshal(fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fixtures[mode+".json"] = string(raw)
+	}
+	if err := Check(t.Context(), "/missing-connector-vm", *m, nil, fixtures); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"read", "write", "custom"} {
+		saved := fixtures[mode+".json"]
+		delete(fixtures, mode+".json")
+		if err := Check(t.Context(), "/missing-connector-vm", *m, nil, fixtures); err == nil {
+			t.Errorf("missing %s policy fixture accepted", mode)
+		}
+		fixtures[mode+".json"] = saved
+	}
+	var incorrect nativeFixture
+	if err := json.Unmarshal([]byte(fixtures["custom.json"]), &incorrect); err != nil {
+		t.Fatal(err)
+	}
+	incorrect.PathAccess["/Reports"] = "read-write"
+	raw, err := json.Marshal(incorrect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures["custom.json"] = string(raw)
+	if err := Check(t.Context(), "/missing-connector-vm", *m, nil, fixtures); err == nil {
+		t.Fatal("wrong custom permissions accepted")
+	}
+}

@@ -20,6 +20,7 @@ type nativeFixture struct {
 	Protocol     string                               `json:"protocol"`
 	Volumes      map[string]manifest.VolumeDescriptor `json:"volumes"`
 	PublicConfig map[string]any                       `json:"public_config,omitempty"`
+	PathAccess   map[string]string                    `json:"path_access,omitempty"`
 }
 
 func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]string) error {
@@ -31,6 +32,7 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 	}
 	methods, proxies := map[string]bool{}, map[int]bool{}
 	read, write := false, false
+	storageModes := map[string]bool{}
 	names := make([]string, 0, len(fixtures))
 	for name := range fixtures {
 		names = append(names, name)
@@ -70,6 +72,17 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 			return fmt.Errorf("native fixture %s protocol: got %s, want %s", name, got, fixture.Protocol)
 		}
 		writable := m.NativeWrites(resolved.Proxy[0], resolved.Access)
+		policy, err := resolved.Proxy[0].ResolveStorageAccess(resolved.Context)
+		if err != nil || !reflect.DeepEqual(policy.PathAccess, fixture.PathAccess) {
+			return fmt.Errorf("native fixture %s: resolved path permissions differ", name)
+		}
+		if declaration := resolved.Proxy[0].StorageAccess; declaration != nil {
+			mode, err := manifest.RenderString(declaration.Mode, resolved.Context)
+			if err != nil {
+				return err
+			}
+			storageModes[mode] = true
+		}
 		volumes := m.AvailableVolumes(resolved)
 		if len(volumes) == 0 || !reflect.DeepEqual(volumes, fixture.Volumes) {
 			return fmt.Errorf("native fixture %s: native volume descriptors differ", name)
@@ -95,6 +108,27 @@ func checkNative(ctx context.Context, m manifest.Manifest, fixtures map[string]s
 	for index := range m.Proxy {
 		if !proxies[index] {
 			return fmt.Errorf("proxy rule %d has no conformance fixture", index)
+		}
+		if declaration := m.Proxy[index].StorageAccess; declaration != nil {
+			modes := []string{declaration.Mode}
+			refs, _ := manifest.TemplateReferences(declaration.Mode)
+			if len(refs) != 0 {
+				modes = nil
+				for _, ref := range refs {
+					field := m.Config[strings.TrimPrefix(ref, "config.")]
+					if strings.HasPrefix(ref, "publisher.") {
+						field = m.Publisher[strings.TrimPrefix(ref, "publisher.")]
+					}
+					for _, option := range field.Options {
+						modes = append(modes, option.Value)
+					}
+				}
+			}
+			for _, mode := range modes {
+				if !storageModes[mode] {
+					return fmt.Errorf("native storage mode %s has no conformance fixture", mode)
+				}
+			}
 		}
 	}
 	if len(m.Access) > 0 {

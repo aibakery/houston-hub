@@ -281,6 +281,9 @@ func requestPath(raw string) (string, error) {
 	return p, nil
 }
 func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
+	if err := m.validateStorageAccess(p, used); err != nil {
+		return err
+	}
 	if p.Action.FTP != nil && p.Match.Protocol != "ftp" || p.Action.SMB != nil && p.Match.Protocol != "smb" || p.Action.NFS != nil && p.Match.Protocol != "nfs" {
 		return fmt.Errorf("storage settings must match the transport protocol")
 	}

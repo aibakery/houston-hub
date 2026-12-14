@@ -1,40 +1,23 @@
 {
-  "access": [
-    {
-      "default": "read",
-      "label": "Files",
-      "levels": [
-        {
-          "label": "Read",
-          "value": "read"
-        },
-        {
-          "label": "Write",
-          "value": "write"
-        }
-      ],
-      "name": "data"
-    }
-  ],
   "auth": {
     "certificate": {
       "config": {
         "certificate": {
           "label": "Client certificate (PEM)",
           "multiline": true,
-          "order": 20,
+          "order": 24,
           "required": true,
           "type": "secret"
         },
         "certificate_help": {
           "content": "Ask your server administrator for a PEM certificate chain and matching unencrypted private key authorized for this export.",
-          "order": 22,
+          "order": 26,
           "type": "markdown"
         },
         "private_key": {
           "label": "Client private key (PEM)",
           "multiline": true,
-          "order": 21,
+          "order": 25,
           "required": true,
           "type": "secret"
         }
@@ -48,7 +31,7 @@
       "config": {
         "password": {
           "label": "Password",
-          "order": 20,
+          "order": 24,
           "required": true,
           "type": "secret"
         }
@@ -62,24 +45,24 @@
       "config": {
         "key_passphrase": {
           "label": "Key passphrase",
-          "order": 22,
+          "order": 26,
           "type": "secret"
         },
         "passphrase_help": {
           "content": "Required only for an encrypted private key.",
-          "order": 23,
+          "order": 27,
           "type": "markdown"
         },
         "private_key": {
           "label": "SSH private key",
           "multiline": true,
-          "order": 20,
+          "order": 24,
           "required": true,
           "type": "secret"
         },
         "private_key_help": {
           "content": "Paste the complete private key, including its BEGIN and END lines. Its public key must be installed for this account on the server.",
-          "order": 21,
+          "order": 25,
           "type": "markdown"
         }
       },
@@ -90,32 +73,59 @@
     }
   },
   "config": {
+    "access_mode": {
+      "display": "segmented",
+      "label": "Files",
+      "options": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        },
+        {
+          "label": "Custom",
+          "value": "custom"
+        }
+      ],
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
     "ca": {
       "advanced": true,
       "format": "pem",
       "if": "{{ or (is config.protocol \"ftp\") (is config.protocol \"nfs\") }}",
       "label": "Certificate authority",
       "multiline": true,
-      "order": 11,
+      "order": 15,
       "type": "string"
     },
     "ca_help": {
       "advanced": true,
       "content": "Optional PEM certificates replace the public certificate authorities. The server hostname must still match the certificate.",
       "if": "{{ or (is config.protocol \"ftp\") (is config.protocol \"nfs\") }}",
-      "order": 12,
+      "order": 16,
+      "type": "markdown"
+    },
+    "custom_help": {
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling. FTPS remains read-only.",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "order": 3,
       "type": "markdown"
     },
     "domain": {
       "if": "{{ is config.protocol \"smb\" }}",
       "label": "Domain",
-      "order": 14,
+      "order": 18,
       "type": "string"
     },
     "ftp_help": {
       "content": "Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol. Requires MLST/MLSD metadata and passive TLS transfers.",
       "if": "{{ is config.protocol \"ftp\" }}",
-      "order": 10,
+      "order": 14,
       "type": "markdown"
     },
     "ftp_mode": {
@@ -133,32 +143,32 @@
           "value": "tls"
         }
       ],
-      "order": 9,
+      "order": 13,
       "required": true,
       "type": "string"
     },
     "host": {
       "label": "Server hostname",
-      "order": 1,
+      "order": 5,
       "required": true,
       "type": "string"
     },
     "host_help": {
       "content": "Public internet hostname or IP address. Private networks are not supported.",
-      "order": 2,
+      "order": 6,
       "type": "markdown"
     },
     "host_key": {
       "if": "{{ is config.protocol \"sftp\" }}",
       "label": "SSH host key",
-      "order": 7,
+      "order": 11,
       "required": true,
       "type": "string"
     },
     "host_key_help": {
       "content": "Get the SHA256 fingerprint or SSH public-key line from your server administrator through a trusted channel.",
       "if": "{{ is config.protocol \"sftp\" }}",
-      "order": 8,
+      "order": 12,
       "type": "markdown"
     },
     "nfs_gid": {
@@ -167,14 +177,14 @@
       "label": "NFS group ID",
       "maximum": 2147483647,
       "minimum": 0,
-      "order": 17,
+      "order": 21,
       "required": true,
       "type": "integer"
     },
     "nfs_help": {
       "content": "Requires NFSv4 with mutual RPC-with-TLS. Your server must restrict the client certificate to this export and these user/group IDs.",
       "if": "{{ is config.protocol \"nfs\" }}",
-      "order": 18,
+      "order": 22,
       "type": "markdown"
     },
     "nfs_uid": {
@@ -183,16 +193,27 @@
       "label": "NFS user ID",
       "maximum": 2147483647,
       "minimum": 0,
-      "order": 16,
+      "order": 20,
       "required": true,
       "type": "integer"
+    },
+    "path_access": {
+      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "format": "json",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "label": "File and folder access",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 2,
+      "required": true,
+      "type": "string"
     },
     "port": {
       "advanced": true,
       "label": "Port",
       "maximum": 65535,
       "minimum": 1,
-      "order": 3,
+      "order": 7,
       "type": "integer"
     },
     "protocol": {
@@ -217,41 +238,53 @@
           "value": "nfs"
         }
       ],
-      "order": 0,
+      "order": 4,
       "required": true,
       "type": "string"
     },
+    "read_help": {
+      "content": "Your AI can browse, read and download files beneath the configured root. Changes are unavailable.",
+      "if": "{{ is config.access_mode \"read\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
     "root": {
       "label": "Root directory",
-      "order": 4,
+      "order": 8,
       "placeholder": "/files",
       "required": true,
       "type": "string"
     },
     "root_help": {
       "content": "Use an existing absolute path; for SMB, '/' is the share root. Restrict this account to that directory or share on the server too.",
-      "order": 5,
+      "order": 9,
       "type": "markdown"
     },
     "share": {
       "if": "{{ is config.protocol \"smb\" }}",
       "label": "Share",
-      "order": 13,
+      "order": 17,
       "required": true,
       "type": "string"
     },
     "smb_help": {
       "content": "Requires SMB 3.1.1 with encryption and a dedicated account for this share.",
       "if": "{{ is config.protocol \"smb\" }}",
-      "order": 15,
+      "order": 19,
       "type": "markdown"
     },
     "username": {
       "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") (is config.protocol \"smb\") }}",
       "label": "Username",
-      "order": 6,
+      "order": 10,
       "required": true,
       "type": "string"
+    },
+    "write_help": {
+      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting. FTPS remains read-only.",
+      "if": "{{ is config.access_mode \"write\" }}",
+      "order": 2,
+      "type": "markdown"
     }
   },
   "connection_label": [
@@ -259,9 +292,10 @@
       "value": "{{config.host}} / {{config.root}}"
     }
   ],
+  "description": "Give your AI access to files on SFTP, NFS and SMB servers, with read-only FTPS support.",
   "help": "Browse this connection with Houston's fs API. Mount it with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, JSON and ZIP helpers. Reads preserve binary bytes. Writes require write access and native atomic replacement, publish only on explicit file:close(), and cannot seek. SFTP writes require the server's posix-rename@openssh.com extension. Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol, even though FTPS supports uploads and renames. FTPS reading is sequential. Read seeks on SFTP, SMB and NFS reopen the current remote file; they do not provide a snapshot. Unmount with await(fs.unmount(mount.path)). Copy a mounted file into workspace storage before sharing it. Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Credentials remain in Houston.",
   "icon": "icon.png",
-  "name": "Storage",
+  "name": "Storage (SFTP/NFS/SMB)",
   "proxy": [
     {
       "action": {
@@ -279,6 +313,10 @@
       "if": "{{ is config.protocol \"sftp\" }}",
       "match": {
         "protocol": "sftp"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
       }
     },
     {
@@ -296,6 +334,10 @@
       "if": "{{ is config.protocol \"ftp\" }}",
       "match": {
         "protocol": "ftp"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
       }
     },
     {
@@ -313,6 +355,10 @@
       "if": "{{ is config.protocol \"smb\" }}",
       "match": {
         "protocol": "smb"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
       }
     },
     {
@@ -331,6 +377,10 @@
       "if": "{{ is config.protocol \"nfs\" }}",
       "match": {
         "protocol": "nfs"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
       }
     }
   ],
