@@ -59,7 +59,69 @@
       "order": 6,
       "required": true,
       "type": "secret"
+    },
+    "tls_mode": {
+      "advanced": true,
+      "default": "verify-full",
+      "label": "TLS mode",
+      "options": [
+        {
+          "label": "Verify certificate and host name (recommended)",
+          "value": "verify-full"
+        },
+        {
+          "label": "Verify certificate only: doesn't check the host name",
+          "value": "verify-ca"
+        },
+        {
+          "label": "Encrypted, but doesn't check who the server is",
+          "value": "require"
+        }
+      ],
+      "order": 7,
+      "required": true,
+      "type": "string"
+    },
+    "tls_ca_help": {
+      "advanced": true,
+      "content": "> Checks the certificate authority but not the hostname. A CA certificate is required; prefer full verification when possible.",
+      "if": "{{ is config.tls_mode \"verify-ca\" }}",
+      "order": 8,
+      "type": "markdown"
+    },
+    "tls_full_help": {
+      "advanced": true,
+      "content": "Checks the server’s certificate and hostname. Keep this setting for production data.",
+      "if": "{{ is config.tls_mode \"verify-full\" }}",
+      "order": 8,
+      "type": "markdown"
+    },
+    "tls_require_help": {
+      "advanced": true,
+      "content": "> This mode encrypts traffic without verifying the server. Someone intercepting the connection could read your password and data. Use only for disposable test data.",
+      "if": "{{ is config.tls_mode \"require\" }}",
+      "order": 8,
+      "type": "markdown"
+    },
+    "ca_certificate": {
+      "advanced": true,
+      "format": "pem",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
+      "label": "CA certificate",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 9,
+      "placeholder": "-----BEGIN CERTIFICATE-----",
+      "type": "string"
+    },
+    "ca_help": {
+      "advanced": true,
+      "content": "For a private authority, paste its PEM certificate; for a self-signed server, paste the server certificate. Include the `BEGIN CERTIFICATE` and `END CERTIFICATE` lines, never a private key. This replaces the public certificate authorities for this connection.",
+      "if": "{{ or (is config.tls_mode \"verify-full\") (is config.tls_mode \"verify-ca\") }}",
+      "order": 10,
+      "type": "markdown"
     }
+
   },
   "proxy": [
     {
@@ -74,7 +136,8 @@
           "user": "{{config.username}}",
           "password": "{{config.password}}",
           "tls": {
-            "mode": "verify-full"
+            "mode": "{{config.tls_mode}}",
+            "ca": "{{config.ca_certificate}}"
           }
         }
       }
