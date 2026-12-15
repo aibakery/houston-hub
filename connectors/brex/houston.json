@@ -1,0 +1,1307 @@
+{
+  "access": [
+    {
+      "default": "read",
+      "label": "Card accounts and transactions",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        }
+      ],
+      "name": "card_accounts"
+    },
+    {
+      "default": "none",
+      "description": "Requires a Brex business account.",
+      "label": "Cash accounts and transactions",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        }
+      ],
+      "name": "cash_accounts"
+    },
+    {
+      "default": "read",
+      "label": "Expenses and receipts",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "expenses"
+    },
+    {
+      "default": "none",
+      "label": "Budgets and spend limits",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "budgets"
+    },
+    {
+      "default": "none",
+      "description": "Write access can issue and terminate cards.",
+      "label": "Cards",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "cards"
+    },
+    {
+      "default": "none",
+      "description": "Read reveals full card details; Write can also email them through Brex.",
+      "label": "Card numbers",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "card_numbers"
+    },
+    {
+      "default": "none",
+      "label": "Team",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "team"
+    },
+    {
+      "default": "none",
+      "label": "Vendors",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "vendors"
+    },
+    {
+      "default": "none",
+      "description": "Write access can move money.",
+      "label": "Payments",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "payments"
+    },
+    {
+      "default": "none",
+      "label": "Custom fields",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "fields"
+    },
+    {
+      "default": "none",
+      "description": "Requires Brex Travel.",
+      "label": "Travel",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        }
+      ],
+      "name": "travel"
+    },
+    {
+      "default": "none",
+      "description": "Some operations require a supported integration or are in alpha.",
+      "label": "Accounting",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "accounting"
+    },
+    {
+      "default": "none",
+      "description": "Read reveals signing secrets; Write can send events to an external destination.",
+      "label": "Webhooks and signing secrets",
+      "levels": [
+        {
+          "label": "None",
+          "value": "none"
+        },
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        }
+      ],
+      "name": "webhooks"
+    }
+  ],
+  "auth": {
+    "token": {
+      "config": {
+        "token": {
+          "label": "Brex API token",
+          "order": 1,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "label": "API token",
+      "type": "manual"
+    }
+  },
+  "config": {
+    "card_email_help": {
+      "type": "markdown",
+      "order": 21,
+      "if": "{{ allows access.card_numbers \"write\" }}",
+      "content": "Emailing card details requires [Brex developer support](mailto:developer-support@brex.com) to enable this feature for your account."
+    },
+    "accounting_read_scopes": {
+      "content": "**Accounting:** `accounting.integration.read`, `accounting.record.read`.",
+      "if": "{{ allows access.accounting \"read\" }}",
+      "order": 32,
+      "type": "markdown"
+    },
+    "accounting_write_scopes": {
+      "content": "**Accounting — also enable:** `accounting.integration.write`, `accounting.record.write`.",
+      "if": "{{ allows access.accounting \"write\" }}",
+      "order": 33,
+      "type": "markdown"
+    },
+    "budgets_read_scopes": {
+      "content": "**Budgets and spend limits:** `budgets.readonly`.",
+      "if": "{{ allows access.budgets \"read\" }}",
+      "order": 16,
+      "type": "markdown"
+    },
+    "budgets_write_scopes": {
+      "content": "**Budgets and spend limits — also enable:** `budgets`.",
+      "if": "{{ allows access.budgets \"write\" }}",
+      "order": 17,
+      "type": "markdown"
+    },
+    "card_accounts_read_scopes": {
+      "content": "**Card accounts and transactions:** `accounts.card.readonly`, `statements.card.readonly`, `transactions.card.readonly`.",
+      "if": "{{ allows access.card_accounts \"read\" }}",
+      "order": 10,
+      "type": "markdown"
+    },
+    "card_numbers_read_scopes": {
+      "content": "**Card numbers:** `cards.pan`.",
+      "if": "{{ allows access.card_numbers \"read\" }}",
+      "order": 20,
+      "type": "markdown"
+    },
+    "cards_read_scopes": {
+      "content": "**Cards:** `cards.readonly`.",
+      "if": "{{ allows access.cards \"read\" }}",
+      "order": 18,
+      "type": "markdown"
+    },
+    "cards_write_scopes": {
+      "content": "**Cards — also enable:** `cards`.",
+      "if": "{{ allows access.cards \"write\" }}",
+      "order": 19,
+      "type": "markdown"
+    },
+    "cash_accounts_read_scopes": {
+      "content": "**Cash accounts and transactions:** `accounts.cash.readonly`, `statements.cash.readonly`, `transactions.cash.readonly`.",
+      "if": "{{ allows access.cash_accounts \"read\" }}",
+      "order": 12,
+      "type": "markdown"
+    },
+    "expenses_read_scopes": {
+      "content": "**Expenses and receipts:** `expenses.card.readonly`.",
+      "if": "{{ allows access.expenses \"read\" }}",
+      "order": 14,
+      "type": "markdown"
+    },
+    "expenses_write_scopes": {
+      "content": "**Expenses and receipts — also enable:** `expenses.card`.",
+      "if": "{{ allows access.expenses \"write\" }}",
+      "order": 15,
+      "type": "markdown"
+    },
+    "fields_read_scopes": {
+      "content": "**Custom fields:** `fields.read`, `field_values.read`.",
+      "if": "{{ allows access.fields \"read\" }}",
+      "order": 28,
+      "type": "markdown"
+    },
+    "fields_write_scopes": {
+      "content": "**Custom fields — also enable:** `fields.write`, `field_values.write`.",
+      "if": "{{ allows access.fields \"write\" }}",
+      "order": 29,
+      "type": "markdown"
+    },
+    "payments_read_scopes": {
+      "content": "**Payments:** `linked_accounts.readonly`, `transfers.readonly`.",
+      "if": "{{ allows access.payments \"read\" }}",
+      "order": 26,
+      "type": "markdown"
+    },
+    "payments_write_scopes": {
+      "content": "**Payments — also enable:** `transfers`, `incoming_transfers`.",
+      "if": "{{ allows access.payments \"write\" }}",
+      "order": 27,
+      "type": "markdown"
+    },
+    "team_read_scopes": {
+      "content": "**Team:** `companies.readonly`, `cost_centers.readonly`, `departments.readonly`, `legal_entities.readonly`, `locations.readonly`, `roles.readonly`, `titles.readonly`, `users.readonly`.",
+      "if": "{{ allows access.team \"read\" }}",
+      "order": 22,
+      "type": "markdown"
+    },
+    "team_write_scopes": {
+      "content": "**Team — also enable:** `departments`, `locations`, `titles`, `users`.",
+      "if": "{{ allows access.team \"write\" }}",
+      "order": 23,
+      "type": "markdown"
+    },
+    "token_help": {
+      "content": "Create a token in [Brex Developer settings](https://dashboard.brex.com/developer). An account or card admin must accept the API agreement. Select the scopes shown below for your chosen access.",
+      "order": 2,
+      "type": "markdown"
+    },
+    "travel_read_scopes": {
+      "content": "**Travel:** `travel.trips.readonly`.",
+      "if": "{{ allows access.travel \"read\" }}",
+      "order": 30,
+      "type": "markdown"
+    },
+    "vendors_read_scopes": {
+      "content": "**Vendors:** `vendors.readonly`.",
+      "if": "{{ allows access.vendors \"read\" }}",
+      "order": 24,
+      "type": "markdown"
+    },
+    "vendors_write_scopes": {
+      "content": "**Vendors — also enable:** `vendors`.",
+      "if": "{{ allows access.vendors \"write\" }}",
+      "order": 25,
+      "type": "markdown"
+    },
+    "webhook_scopes": {
+      "content": "**Webhooks:** Brex lists no additional token scope. Webhook groups require a Brex partner account.",
+      "if": "{{ allows access.webhooks \"read\" }}",
+      "order": 40,
+      "type": "markdown"
+    }
+  },
+  "connection_label": [
+    {
+      "value": "API token"
+    }
+  ],
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "name": "Brex",
+  "proxy": [
+    {
+      "if": "{{ allows access.expenses \"read\" }}",
+      "match": {"protocol": "http", "host": ["*.amazonaws.com"], "method": ["GET"]},
+      "action": {"headers": {"remove": ["Authorization", "Cookie"]}}
+    },
+    {
+      "if": "{{ allows access.expenses \"write\" }}",
+      "match": {"protocol": "http", "host": ["*.amazonaws.com"], "method": ["PUT"]},
+      "action": {"headers": {"remove": ["Authorization", "Cookie"]}}
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.accounting \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v3/accounting/integration/{integration_id}",
+          "/v3/accounting/integration/{integration_id}/amortization",
+          "/v3/accounting/integration/{integration_id}/amortization/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-codes",
+          "/v3/accounting/integration/{integration_id}/tax-codes/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-groups",
+          "/v3/accounting/integration/{integration_id}/tax-groups/{brex_id}",
+          "/v3/accounting/integrations",
+          "/v3/accounting/records",
+          "/v3/accounting/records/{record_id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.accounting \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v3/accounting/integration/{integration_id}/amortization/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-codes/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-groups/{brex_id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.accounting \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PATCH"
+        ],
+        "path": [
+          "/v3/accounting/integration/{integration_id}/amortization/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-codes/{brex_id}",
+          "/v3/accounting/integration/{integration_id}/tax-groups/{brex_id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.accounting \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/accounting/integration",
+          "/v3/accounting/integration/{integration_id}/amortization",
+          "/v3/accounting/integration/{integration_id}/disconnect",
+          "/v3/accounting/integration/{integration_id}/reactivate",
+          "/v3/accounting/integration/{integration_id}/tax-codes",
+          "/v3/accounting/integration/{integration_id}/tax-groups",
+          "/v3/accounting/records",
+          "/v3/accounting/records/export-results"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.budgets \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/budget_programs",
+          "/v1/budget_programs/{id}",
+          "/v1/budgets",
+          "/v1/budgets/{id}",
+          "/v2/budgets",
+          "/v2/budgets/{id}",
+          "/v2/spend_limits",
+          "/v2/spend_limits/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.budgets \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/budgets",
+          "/v1/budgets/{id}/archive",
+          "/v2/budgets",
+          "/v2/budgets/{id}/archive",
+          "/v2/spend_limits",
+          "/v2/spend_limits/{id}/archive"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.budgets \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/budgets/{id}",
+          "/v2/budgets/{id}",
+          "/v2/spend_limits/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.card_accounts \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/accounts/card",
+          "/v2/accounts/card/primary/statements",
+          "/v2/transactions/card/primary"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.card_numbers \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/cards/{id}/pan"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.card_numbers \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v2/cards/{id}/secure_email"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.cards \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/cards",
+          "/v2/cards/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.cards \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v2/cards",
+          "/v2/cards/{id}/lock",
+          "/v2/cards/{id}/terminate",
+          "/v2/cards/{id}/unlock"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.cards \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v2/cards/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.cash_accounts \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/accounts/cash",
+          "/v2/accounts/cash/primary",
+          "/v2/accounts/cash/{id}",
+          "/v2/accounts/cash/{id}/statements",
+          "/v2/transactions/cash/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.expenses \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/expenses",
+          "/v1/expenses/card",
+          "/v1/expenses/card/{expense_id}",
+          "/v1/expenses/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.expenses \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/expenses/card/receipt_match",
+          "/v1/expenses/card/{expense_id}/receipt_upload"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.expenses \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/expenses/card/{expense_id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.fields \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/fields",
+          "/v1/fields/{field_id}/values",
+          "/v1/fields/{field_id}/values/{brex_id}",
+          "/v1/fields/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.fields \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v1/fields/{field_id}/values",
+          "/v1/fields/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.fields \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/fields",
+          "/v1/fields/{field_id}/values"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.fields \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/fields/{field_id}/values",
+          "/v1/fields/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.payments \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/linked_accounts",
+          "/v1/transfers",
+          "/v1/transfers/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.payments \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/incoming_transfers",
+          "/v1/transfers"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.team \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/company",
+          "/v2/cost_centers",
+          "/v2/cost_centers/{id}",
+          "/v2/departments",
+          "/v2/departments/{id}",
+          "/v2/legal_entities",
+          "/v2/legal_entities/{id}",
+          "/v2/locations",
+          "/v2/locations/{id}",
+          "/v2/roles",
+          "/v2/titles",
+          "/v2/titles/{id}",
+          "/v2/users",
+          "/v2/users/me",
+          "/v2/users/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.team \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v2/departments/{id}",
+          "/v2/locations/{id}",
+          "/v2/titles/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.team \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v2/departments",
+          "/v2/locations",
+          "/v2/titles",
+          "/v2/users",
+          "/v2/users/create"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.team \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v2/departments/{id}",
+          "/v2/locations/{id}",
+          "/v2/titles/{id}",
+          "/v2/users/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.travel \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/trips",
+          "/v1/trips/{trip_id}",
+          "/v1/trips/{trip_id}/bookings",
+          "/v1/trips/{trip_id}/bookings/{booking_id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.vendors \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/vendors",
+          "/v1/vendors/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.vendors \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v1/vendors/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.vendors \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/vendors"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.vendors \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/vendors/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.webhooks \"read\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v1/webhooks",
+          "/v1/webhooks/groups",
+          "/v1/webhooks/groups/{id}",
+          "/v1/webhooks/groups/{id}/members",
+          "/v1/webhooks/secrets",
+          "/v1/webhooks/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.webhooks \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "DELETE"
+        ],
+        "path": [
+          "/v1/webhooks/groups/{id}",
+          "/v1/webhooks/{id}"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.webhooks \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v1/webhooks",
+          "/v1/webhooks/groups",
+          "/v1/webhooks/groups/{id}/add_members",
+          "/v1/webhooks/groups/{id}/remove_members"
+        ],
+        "protocol": "http"
+      }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.token.token}}"
+          }
+        }
+      },
+      "if": "{{ allows access.webhooks \"write\" }}",
+      "match": {
+        "host": [
+          "api.brex.com"
+        ],
+        "method": [
+          "PUT"
+        ],
+        "path": [
+          "/v1/webhooks/{id}"
+        ],
+        "protocol": "http"
+      }
+    }
+  ],
+  "schema_version": 2
+}

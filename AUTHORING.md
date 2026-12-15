@@ -22,6 +22,7 @@ surface sharing a small request layer.
 
 1. Read the provider's official API and authentication documentation. List the
    operations, required permissions, pagination and file-transfer behavior.
+   Choose authentication using the [preference order](#authentication-preference).
 2. Create a bundle with a manifest, optional pure-initializing Luau entrypoints,
    official provider icon, account-user README and SETUP, and behavior fixtures.
 3. Implement operations using the runtime examples below. Keep credentials in
@@ -404,6 +405,35 @@ is abortive; explicit close is graceful. Invocation exit releases all resources
 and rejects unobserved asynchronous failures or unfinished accepted work.
 
 ## Settings and authentication
+
+### Authentication preference
+
+Choose the integration approach in this order for every connector. Prefer the
+provider's direct API for the first two options; MCP is a backend choice with its
+own authentication, not an authentication method itself.
+
+1. **Houston-owned OAuth application.** The publisher registers and configures
+   the application once; people adding a connection only sign in with the service
+   and authorize access. Use publisher-owned client fields. Check provider partner
+   approval, app verification and supported dynamic client registration before
+   concluding that this option is unavailable.
+2. **API key or personal access token.** If Houston-owned OAuth is unavailable,
+   let the connection admin supply a scoped credential through a manual auth
+   method. Explain where to create it and which permissions are needed.
+3. **MCP backend.** Prefer the provider's MCP service over requiring people to
+   create their own OAuth application when it supports the required operations
+   and simpler sign-in or token setup. Follow [Using MCP as a backend](#using-mcp-as-a-backend).
+4. **User-owned OAuth application.** Require each connection admin to create an
+   application, enter client credentials and register a callback only when none
+   of the preferred options can support the required operations. This is a last
+   resort because it makes connection setup substantially harder.
+
+Document provider restrictions and why a less preferred option is necessary.
+When several authentication methods are offered, set their `order` to follow this
+preference; do not declare MCP itself as an authentication method.
+Pending provider approval can be represented by the availability gate below while
+an API key remains usable. Request only the permissions needed for the selected
+capabilities, whichever method is used.
 
 Authentication methods may declare `availability: {"status": "preview",
 "message": "Waiting for provider approval"}`. Status is `available` (the default),
@@ -1244,9 +1274,11 @@ plain name, and never reuse a provider name for something else.
 
 ### Using MCP as a backend
 
-Prefer a provider's standard API (HTTP or another supported protocol) when it
-offers the required capabilities. When MCP is the available backend, treat it as
-an implementation detail of an ordinary connector. Expose stable domain functions
+Prefer a provider's standard API (HTTP or another supported protocol) with
+Houston-owned OAuth or an API key when it offers the required capabilities.
+MCP with simpler setup is preferred over requiring a user-owned OAuth application;
+see the [preference order](#authentication-preference). Treat MCP as an
+implementation detail of an ordinary connector. Expose stable domain functions
 such as Bump's `listFriends`, `getProfile` and `getLiveStatus`, with documented
 arguments, result fields, pagination and effects. Do not make callers discover
 tools and pass provider tool names to a generic `callTool` function.
