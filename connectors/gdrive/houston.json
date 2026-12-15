@@ -134,19 +134,45 @@
   "proxy": [
     {
       "action": {
-        "cloud": {
-          "provider": "gdrive",
-          "root": "{{config.root}}",
-          "token": "{{auth.oauth.access_token}}"
+        "filesystem": {
+          "module": "filesystem.luau",
+          "root": "{{config.root}}"
         }
       },
       "match": {
-        "protocol": "cloud"
+        "protocol": "filesystem"
       },
       "storage_access": {
         "mode": "{{config.access_mode}}",
         "paths": "{{config.path_access}}"
       }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "www.googleapis.com"
+        ],
+        "method": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "path": [
+          "/drive/v3/*",
+          "/upload/drive/v3/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
     }
   ],
   "publisher": {

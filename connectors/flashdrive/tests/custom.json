@@ -3,7 +3,7 @@
     "/Finance": "read-only",
     "/Incoming": "read-write"
   },
-  "protocol": "cloud",
+  "protocol": "filesystem",
   "public_config": {
     "access_token": null,
     "api_key": null,

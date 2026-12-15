@@ -34,6 +34,10 @@ surface sharing a small request layer.
 6. Connect a test account using the same flow account users see. Check discovery,
    read-only behavior, paging and a provider-confirmed write on disposable data.
 
+Keep provider behavior in Hub bundles. A connector-only change normally needs
+only a Hub PR; it does not require a Houston submodule-pointer PR. Change Houston
+or the runtime only when the shared connector contract needs a new capability.
+
 Use [runtime examples](#runtime-examples), [Luau practices](docs/luau-practices.md),
 [validation](#tests-and-publication), and [publication](#publish-a-connector-on-houston-hub)
 as the detailed references for these steps.
@@ -442,6 +446,17 @@ gate for starting sign-in, presented alongside the method. It does not revoke an
 existing connection or change its runtime authorization.
 
 ### Connection labels
+
+Use OAuth `token_response.facts` or `account.facts` for stable account and
+namespace identifiers that define what saved settings refer to. Account facts
+select strings from the verified account endpoint with JSON pointers; they share
+the existing `auth.facts` table and `{{auth.<method>.<fact>}}` templates. The two
+sources must use distinct names, with at most 16 facts total and 256 bytes per
+value. Facts are public metadata, never credentials. Houston preserves them on
+refresh, re-verifies declared account facts before accepting rotated tokens, and
+requires a new connection if authorization would change their values
+or add or remove a fact. Account request headers may use the access token and
+token-response facts, but cannot depend on their own response facts.
 
 Use the optional root `connection_label` array for the useful account, workspace,
 or authentication detail shown beneath a connection's title. Rules use the same
@@ -1025,7 +1040,7 @@ reply threading, remove Bcc from the delivered headers, and never retry submissi
 After confirmed SMTP acceptance, failures to save a Sent copy or remove a sent
 draft return warnings alongside `sent = true`; do not repeat the send to repair
 filing. A lost final SMTP response reports an uncertain outcome, not permission
-to retry. SMTP submission requires the `houston-native-v2` runtime contract.
+to retry. Current releases use the `houston-native-v3` runtime contract.
 
 SFTP, FTPS, SMB and NFS expose native filesystem bindings. The manifest declares
 `match.protocol = "sftp"` and
@@ -1061,14 +1076,84 @@ It requires NFSv4.0 over verified mutual RPC-with-TLS (TLS 1.3, `sunrpc` ALPN).
 The server must restrict the client certificate to its export and user/group IDs.
 Plain NFS, NFSv3, referrals and Kerberos are not supported.
 
-Cloud storage uses `match.protocol = "cloud"` and `action.cloud` with `provider`
-(`dropbox`, `onedrive`, `gdrive` or `flashdrive`), a secret `token` reference,
-canonical absolute `root`, and optional `drive`. OAuth connectors bind
-`token` to `{{auth.oauth.access_token}}`; FlashDrive binds its API key and requires
-its drive ID. OneDrive's optional drive selects a SharePoint document library;
-otherwise it uses the connected account's drive. Provider endpoints are fixed
-by the native transport, rather than supplied by scripts. Cloud file operations
-use the same mounted filesystem and path permissions as server storage.
+HTTP-backed storage uses `match.protocol = "filesystem"` and
+`action.filesystem = {"module":"filesystem.luau","root":"{{config.root}}"}`.
+The module is private: omit it from `files`. Declare its HTTP rules with
+`"scope":"filesystem"`; these rules are unavailable to public connector
+functions. Credentials remain in manifest injection rules. The adapter receives
+the resolved root through `volume.root()` and uses the same mounted filesystem,
+path policies and binary-transfer limits as server storage.
+
+The module returns these callbacks:
+
+```lua
+return {
+  capabilities = function()
+    return {seek = true, atomicReplace = true, uploadSizeRequired = false}
+  end,
+  stat = function(path) return {name = "file", kind = "file", size = 0} end,
+  list = function(path) return {} end,
+  read = function(path, offset, outputPath) -- stream into fs.open(outputPath, "w")
+    return 0 -- number of bytes written
+  end,
+  upload = function(path, inputPath, size, overwrite)
+    -- Stage bytes from fs.open(inputPath, "r"). Publication happens later.
+    return {bytes = 0, commit = function() return 0 end, abort = function() end}
+  end,
+  mkdir = function(path) return {commit = function() return true end} end,
+  rename = function(from, to) return {commit = function() return true end} end,
+  remove = function(path) return {commit = function() return true end} end,
+}
+```
+
+One private VM serves a mounted session. `capabilities` may discover provider
+metadata; module initialization stays offline. Entries use `name`, `kind`
+(`file`, `directory`, `symlink`), `size`, optional `modifiedAt` (Unix seconds)
+and `version`. Mutation callbacks prepare private closures. Houston rechecks
+path permissions and the connection lease before invoking `commit`; stat/list
+may run between preparation and commit. Recheck captured provider IDs before
+publishing. Only a commit closure may call `await(volume.publish(request))`.
+Never retry an ambiguous publication; return `volume.fail("commit_unknown")`.
+An `abort` closure can discard staging, but cancellation may leave provider
+staging until expiry.
+
+`uploadSizeRequired` asks Houston to spool the bounded input privately, supplying
+its size and permitting seek. Reopen the input and seek explicitly before each
+pass: HTTP, digest and Reader conversion consume file handles. Use
+`stream.reader(file):limit(length)` for a bounded slice, `sha.sha256(file)` for hashes,
+and `sha.md5(file, {encoding="base64"})` only for provider-required legacy
+checksums. `volume.requestId()` supplies a per-command idempotency identifier;
+`await(volume.sleep(milliseconds))` provides bounded, cancellable polling.
+No arbitrary local paths are available: read/upload receive the private output
+or input path. The parent retains all credentials, authorization and byte limits.
+
+Use the common runtime Reader/Writer types for file, HTTP, checksum and codec
+composition. Pass a Reader directly to `http.request` or `fd:write`; compatible
+handles move bytes within the host without sending file bodies through Luau or
+connector IPC. Transforms remain bounded streams even when they require a runtime
+relay. Do not implement another stream abstraction inside a connector.
+
+For an unknown-length multipart upload, convert the input with
+`stream.reader(fs.open(inputPath, "r"))`, then await `input:chunk(maxBytes)`.
+The result is `{reader, size, done}`: a separate, owned Reader of at most 8 MiB,
+ready to pass as an HTTP body. This buffers one bounded part, not a Lua string.
+The source remains usable for the next chunk; serialize calls and close it when
+finished. `done` means EOF was observed; an exact-sized final part may require a
+subsequent zero-sized chunk. Close unused chunk Readers. A private mutation may
+retain its final chunk in the commit closure; commit, abort and session teardown
+release remaining chunks. Prefer `:limit(length)` on a reopened seekable input
+when its size is already known, avoiding a chunk buffer.
+
+Reader bodies may have an unknown HTTP transfer length. When a provider requires
+`Content-Length`, set it explicitly from the known `part.size` or slice length;
+the runtime validates the transferred bytes against that declared length.
+
+Test adapters with `fixture.volume("filesystem.luau", operation, args)` and an
+explicit later `commit` or `abort`, mocking HTTP and files through the fixture
+helpers. Pure filesystem bundles keep JSON settings scenarios alongside these
+Luau behavior fixtures. Shared adapters live in `shared/filesystem`; run
+`go run ./tools/filesystemgen` to package self-contained generated copies, and
+`go run ./tools/filesystemgen --check` to verify drift.
 
 File operations use canonical paths beneath the mount. Listings fail rather than
 truncate beyond 10,000 entries or 4 MiB metadata; files are limited to 256 MiB.
@@ -1089,10 +1174,10 @@ configured native storage transport:
 }
 ```
 
-Only SFTP, FTPS, SMB, NFS and cloud proxies support native bindings. A binding's static
+Only SFTP, FTPS, SMB, NFS and filesystem proxies support native bindings. A binding's static
 relative root narrows the configured root; `.` preserves it. Discovery derives
-credential-free descriptors from the manifest and native access. Lua exports and
-callbacks do not implement native file operations or choose their credentials.
+credential-free descriptors from the manifest and native access. Public Lua
+exports cannot access private adapter callbacks or choose their credentials.
 One resolved storage proxy may coexist with HTTP rules for unrelated operations,
 as in SharePoint's sites, generic lists and pages. Those operations must not
 provide another path to file contents or bypass the volume's permissions.
@@ -1728,6 +1813,28 @@ helpers for repeated protocol behavior; keep public operations and provider
 semantics visible instead of building a generic SDK framework.
 
 ### JSON requests, errors and pagination
+
+Validate caller arguments before issuing provider requests. Use the
+connector-only `houston.invalidArgument(message)` helper to name a bad argument
+and how to repair it. It accepts one nonempty UTF-8 string of at most 800 bytes
+and never returns:
+
+```lua
+local function requiredText(value: any, name: string): string
+    if type(value) ~= "string" or value == "" then
+        return houston.invalidArgument(name .. " must be a nonempty string")
+    end
+    return value
+end
+```
+
+The invocation responds with HTTP 400 and `kind: "invalid_argument"`; request
+diagnostics remain warning or lower. Rethrowing the original error preserves
+the classification; stringifying it does not. Keep plain assertions for internal
+invariants, because an assertion may signal a connector defect. Keep
+`houston.fail` for structured provider failures, as shown below. Do not classify
+provider or transport failures as bad arguments just because no HTTP response
+was received.
 
 ```lua
 local function responseJSON(response: HttpResponse, operation: string): any

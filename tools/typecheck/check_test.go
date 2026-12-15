@@ -39,6 +39,9 @@ func TestRuntimeIOContracts(t *testing.T) {
 		bad          bool
 	}{
 		{"rate limit usage", `local usage=houston.rateLimit.consume("messages",3); local remaining:number=if usage.connection then usage.connection.remaining else 0; local period:number=houston.rateLimit.get("messages").period_seconds; return remaining,period`, false},
+		{"argument validation narrows input", `local function path(value:string?):string if value==nil or value=="" then return houston.invalidArgument("path must be a nonempty string") end return value end return path`, false},
+		{"argument diagnostic requires text", `houston.invalidArgument({path="missing"})`, true},
+		{"argument diagnostic required", `houston.invalidArgument()`, true},
 		{"rate limit default amount", `local usage=houston.rateLimit.consume("messages"); local limit:number=if usage.user then usage.user.limit else 0; return limit`, false},
 		{"rate limit enabled state", `local usage=houston.rateLimit.get("messages"); local enabled:boolean=usage.enabled; return enabled`, false},
 		{"rate limit amount type", `return houston.rateLimit.consume("messages","three")`, true},

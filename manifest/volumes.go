@@ -75,7 +75,7 @@ func validVolumeRoot(root string) bool {
 // StorageProtocol reports whether a protocol serves native volumes rather than a sandbox global.
 func StorageProtocol(protocol string) bool {
 	switch protocol {
-	case "sftp", "ftp", "smb", "nfs", "cloud":
+	case "sftp", "ftp", "smb", "nfs", "filesystem":
 		return true
 	}
 	return false

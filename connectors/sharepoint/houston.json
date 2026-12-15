@@ -177,15 +177,13 @@
   "proxy": [
     {
       "action": {
-        "cloud": {
-          "drive": "{{config.drive_id}}",
-          "provider": "onedrive",
-          "root": "{{config.root}}",
-          "token": "{{auth.oauth.access_token}}"
+        "filesystem": {
+          "module": "filesystem.luau",
+          "root": "{{config.root}}"
         }
       },
       "match": {
-        "protocol": "cloud"
+        "protocol": "filesystem"
       },
       "storage_access": {
         "mode": "{{config.access_mode}}",
@@ -315,6 +313,56 @@
         ],
         "protocol": "http"
       }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "graph.microsoft.com"
+        ],
+        "method": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "path": [
+          "/v1.0/me/drive/*",
+          "/v1.0/drives/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
+    },
+    {
+      "action": {},
+      "match": {
+        "host": [
+          "*.sharepoint.com",
+          "*.files.1drv.com",
+          "*.livefilestore.com",
+          "*.svc.ms",
+          "*.up.1drv.com",
+          "my.microsoftpersonalcontent.com"
+        ],
+        "method": [
+          "GET",
+          "PUT",
+          "DELETE"
+        ],
+        "path": [
+          "/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
     }
   ],
   "publisher": {

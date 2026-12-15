@@ -281,8 +281,20 @@ func requestPath(raw string) (string, error) {
 	return p, nil
 }
 func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
-	if p.Action.Cloud != nil && p.Match.Protocol != "cloud" {
-		return fmt.Errorf("cloud settings require a cloud rule")
+	if p.Scope != "" && (p.Scope != "filesystem" || p.Match.Protocol != "http") {
+		return fmt.Errorf("filesystem scope requires an HTTP rule")
+	}
+	if p.Scope == "filesystem" {
+		found := false
+		for _, candidate := range m.Proxy {
+			found = found || candidate.Match.Protocol == "filesystem"
+		}
+		if !found {
+			return fmt.Errorf("filesystem HTTP scope requires a filesystem adapter")
+		}
+	}
+	if p.Action.Filesystem != nil && p.Match.Protocol != "filesystem" {
+		return fmt.Errorf("filesystem settings require a filesystem rule")
 	}
 	if err := m.validateStorageAccess(p, used); err != nil {
 		return err
@@ -456,11 +468,11 @@ func (m *Manifest) validateProxy(p Proxy, used map[string]bool) error {
 			return fmt.Errorf("SFTP requires action.sftp and forbids other transport settings")
 		}
 		return m.validateSFTP(*p.Action.SFTP, used)
-	case "cloud":
-		if p.Action.Cloud == nil || p.Action.Connection != nil || p.hasHTTPFields() {
-			return fmt.Errorf("cloud requires action.cloud and forbids other transport settings")
+	case "filesystem":
+		if p.Action.Filesystem == nil || p.Action.Connection != nil || p.hasHTTPFields() {
+			return fmt.Errorf("filesystem requires action.filesystem and forbids other transport settings")
 		}
-		return m.validateCloud(*p.Action.Cloud, used)
+		return m.validateFilesystem(*p.Action.Filesystem, used)
 	case "ftp":
 		if p.Action.FTP == nil || p.Action.Connection != nil || p.hasHTTPFields() {
 			return fmt.Errorf("FTP requires action.ftp and forbids other transport settings")
@@ -706,7 +718,7 @@ func (rules ProxyRules) HTTPRecipe(method, rawURL string, caller http.Header) (H
 	request := requestSegments{escaped: strings.Split(escapedPath(u), "/"), decoded: strings.Split(path, "/"), err: pathError}
 	originFound := false
 	for _, rule := range rules {
-		if rule.Match.Protocol != "http" {
+		if rule.Match.Protocol != "http" || rule.Scope != "" {
 			continue
 		}
 		found := false

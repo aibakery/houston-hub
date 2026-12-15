@@ -226,7 +226,32 @@ type OAuthAccount struct {
 	Label    string                 `json:"label"`
 	Checks   []ResponseCheck        `json:"checks,omitempty"`
 	Bindings map[string]string      `json:"bindings,omitempty"`
+	Facts    map[string]string      `json:"facts,omitempty"`
 }
+
+// FactNames returns the public identities bound during initial authorization.
+func (a AuthMethod) FactNames() []string {
+	names := make([]string, 0, len(a.TokenResponse.Facts))
+	for name := range a.TokenResponse.Facts {
+		names = append(names, name)
+	}
+	if a.Account != nil {
+		for name := range a.Account.Facts {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func (a AuthMethod) HasFact(name string) bool {
+	_, token := a.TokenResponse.Facts[name]
+	account := false
+	if a.Account != nil {
+		_, account = a.Account.Facts[name]
+	}
+	return token || account
+}
+
 type OAuthShared struct {
 	URL     string                 `json:"url"`
 	Method  string                 `json:"method,omitempty"`
@@ -235,7 +260,8 @@ type OAuthShared struct {
 	Items   string                 `json:"items"`
 }
 type Proxy struct {
-	If string `json:"if,omitempty"`
+	If    string `json:"if,omitempty"`
+	Scope string `json:"scope,omitempty"`
 	// Access names the access row gating a native rule: its writes above read,
 	// SMTP at send, and the rule itself, which none turns off. A manifest with one
 	// row may omit it; resolved rules always carry it.
@@ -255,18 +281,18 @@ type ProxyMatch struct {
 	Header               map[string]any `json:"header,omitempty"`
 }
 type ProxyAction struct {
-	Rewrite    *Rewrite            `json:"rewrite,omitempty"`
-	Headers    HeaderActions       `json:"headers,omitempty"`
-	Query      map[string]string   `json:"query,omitempty"`
-	Body       *BodyAction         `json:"body,omitempty"`
-	BasicAuth  *BasicAuth          `json:"basic_auth,omitempty"`
-	Connection *DatabaseConnection `json:"connection,omitempty"`
-	SMTP       *SMTPSubmission     `json:"smtp,omitempty"`
-	SFTP       *SFTPConnection     `json:"sftp,omitempty"`
-	FTP        *FTPConnection      `json:"ftp,omitempty"`
-	SMB        *SMBConnection      `json:"smb,omitempty"`
-	NFS        *NFSConnection      `json:"nfs,omitempty"`
-	Cloud      *CloudConnection    `json:"cloud,omitempty"`
+	Rewrite    *Rewrite              `json:"rewrite,omitempty"`
+	Headers    HeaderActions         `json:"headers,omitempty"`
+	Query      map[string]string     `json:"query,omitempty"`
+	Body       *BodyAction           `json:"body,omitempty"`
+	BasicAuth  *BasicAuth            `json:"basic_auth,omitempty"`
+	Connection *DatabaseConnection   `json:"connection,omitempty"`
+	SMTP       *SMTPSubmission       `json:"smtp,omitempty"`
+	SFTP       *SFTPConnection       `json:"sftp,omitempty"`
+	FTP        *FTPConnection        `json:"ftp,omitempty"`
+	SMB        *SMBConnection        `json:"smb,omitempty"`
+	NFS        *NFSConnection        `json:"nfs,omitempty"`
+	Filesystem *FilesystemConnection `json:"filesystem,omitempty"`
 }
 
 // SMTPSubmission adds authenticated sending to an IMAP connection. Mode selects

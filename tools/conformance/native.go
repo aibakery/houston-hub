@@ -174,8 +174,8 @@ func resolveNativeFixture(resolved *manifest.Resolved) error {
 	case "ftp", "smb":
 		_, err := proxy.ResolveStorage(resolved.Context)
 		return err
-	case "cloud":
-		_, err := proxy.ResolveCloud(resolved.Context)
+	case "filesystem":
+		_, err := proxy.ResolveFilesystem(resolved.Context)
 		return err
 	default:
 		return fmt.Errorf("native storage proxy required")

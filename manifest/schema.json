@@ -441,29 +441,6 @@
       "required": [],
       "type": "object"
     },
-    "CloudConnection": {
-      "additionalProperties": false,
-      "properties": {
-        "drive": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "root": {
-          "type": "string"
-        },
-        "token": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "provider",
-        "token",
-        "root"
-      ],
-      "type": "object"
-    },
     "ConnectionLabelRequest": {
       "additionalProperties": false,
       "allOf": [
@@ -943,6 +920,22 @@
       ],
       "type": "object"
     },
+    "FilesystemConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "module": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "root"
+      ],
+      "type": "object"
+    },
     "HeaderActions": {
       "additionalProperties": false,
       "properties": {
@@ -1264,6 +1257,23 @@
           },
           "type": "array"
         },
+        "facts": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Public string identities from the verified account response, bound to the connection. Names must differ from token_response.facts; at most 16 facts total. Refresh preserves them and reconnect cannot replace them.",
+          "maxProperties": 16,
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "access_token",
+                "refresh_token"
+              ]
+            },
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "type": "object"
+        },
         "headers": {
           "additionalProperties": {
             "$ref": "#/$defs/HeaderValue"
@@ -1366,7 +1376,7 @@
                       "ftp",
                       "smb",
                       "nfs",
-                      "cloud"
+                      "filesystem"
                     ]
                   }
                 }
@@ -1676,7 +1686,7 @@
             "properties": {
               "action": {
                 "properties": {
-                  "cloud": false
+                  "filesystem": false
                 }
               }
             }
@@ -1686,7 +1696,7 @@
               "match": {
                 "properties": {
                   "protocol": {
-                    "const": "cloud"
+                    "const": "filesystem"
                   }
                 },
                 "required": [
@@ -1702,7 +1712,7 @@
                   "connection": false
                 },
                 "required": [
-                  "cloud"
+                  "filesystem"
                 ]
               }
             }
@@ -1724,6 +1734,12 @@
         "match": {
           "$ref": "#/$defs/ProxyMatch"
         },
+        "scope": {
+          "enum": [
+            "filesystem"
+          ],
+          "type": "string"
+        },
         "storage_access": {
           "$ref": "#/$defs/StorageAccess",
           "description": "Storage protocols only, without access rows: select read, write or custom path permissions from public settings."
@@ -1744,11 +1760,11 @@
         "body": {
           "$ref": "#/$defs/BodyAction"
         },
-        "cloud": {
-          "$ref": "#/$defs/CloudConnection"
-        },
         "connection": {
           "$ref": "#/$defs/DatabaseConnection"
+        },
+        "filesystem": {
+          "$ref": "#/$defs/FilesystemConnection"
         },
         "ftp": {
           "$ref": "#/$defs/FTPConnection"
@@ -1866,7 +1882,7 @@
             "ftp",
             "smb",
             "nfs",
-            "cloud"
+            "filesystem"
           ],
           "type": "string"
         }
