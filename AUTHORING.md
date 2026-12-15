@@ -1729,6 +1729,28 @@ semantics visible instead of building a generic SDK framework.
 
 ### JSON requests, errors and pagination
 
+Validate caller arguments before issuing provider requests. Use the
+connector-only `houston.invalidArgument(message)` helper to name a bad argument
+and how to repair it. It accepts one nonempty UTF-8 string of at most 800 bytes
+and never returns:
+
+```lua
+local function requiredText(value: any, name: string): string
+    if type(value) ~= "string" or value == "" then
+        return houston.invalidArgument(name .. " must be a nonempty string")
+    end
+    return value
+end
+```
+
+The invocation responds with HTTP 400 and `kind: "invalid_argument"`; request
+diagnostics remain warning or lower. Rethrowing the original error preserves
+the classification; stringifying it does not. Keep plain assertions for internal
+invariants, because an assertion may signal a connector defect. Keep
+`houston.fail` for structured provider failures, as shown below. Do not classify
+provider or transport failures as bad arguments just because no HTTP response
+was received.
+
 ```lua
 local function responseJSON(response: HttpResponse, operation: string): any
     if response.statusCode < 200 or response.statusCode >= 300 then
