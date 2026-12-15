@@ -19,6 +19,7 @@ return {
 				if req.method == "DELETE" then return response(204, "") end
 				assert(req.method == "PUT")
 				local body = await(req.body:readAll())
+				assert(req.headers["Content-Length"] and #req.headers["Content-Length"] == 1 and tonumber(req.headers["Content-Length"][1]) == #body, "upload length must match the consumed body")
 				if req.headers["Content-Range"][1] == "bytes 0-3276799/3276801" then assert(body == string.rep("a", 3276800)); return response(202, {nextExpectedRanges = {if uploadMode == "bad-progress" then "1-" else "3276800-"}}) end
 				assert(body == "Z" and req.headers["Content-Range"][1] == "bytes 3276800-3276800/3276801")
 				return response(201, {id = "uploaded", name = "new", size = 3276801})

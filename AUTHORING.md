@@ -1144,6 +1144,10 @@ retain its final chunk in the commit closure; commit, abort and session teardown
 release remaining chunks. Prefer `:limit(length)` on a reopened seekable input
 when its size is already known, avoiding a chunk buffer.
 
+Reader bodies may have an unknown HTTP transfer length. When a provider requires
+`Content-Length`, set it explicitly from the known `part.size` or slice length;
+the runtime validates the transferred bytes against that declared length.
+
 Test adapters with `fixture.volume("filesystem.luau", operation, args)` and an
 explicit later `commit` or `abort`, mocking HTTP and files through the fixture
 helpers. Pure filesystem bundles keep JSON settings scenarios alongside these

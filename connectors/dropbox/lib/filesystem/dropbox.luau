@@ -33,8 +33,10 @@ local function rpc(operation, value, publish, optional)
 	return C.decode(check(C.request("POST", API .. operation, json.encode(value), headers({["Content-Type"] = "application/json"}), publish)), optional)
 end
 
-local function content(operation, argument, body, publish, optional)
+local function content(operation, argument, body, publish, optional, length: number?)
 	local extra = headers({["Content-Type"] = "application/octet-stream", ["Dropbox-API-Arg"] = C.headerJSON(argument)})
+	if type(body) == "string" then extra["Content-Length"] = tostring(#body)
+	elseif length ~= nil then extra["Content-Length"] = tostring(length) end
 	return C.decode(check(C.request("POST", CONTENT .. operation, body, extra, publish)), optional)
 end
 
@@ -102,7 +104,7 @@ return {
 		while true do
 			local part = await(input:chunk(1024 * 1024))
 			if part.size > 0 then
-				content("upload_session/append_v2", {cursor = {session_id = session.session_id, offset = bytes}, close = false}, part.reader, false, true)
+				content("upload_session/append_v2", {cursor = {session_id = session.session_id, offset = bytes}, close = false}, part.reader, false, true, part.size)
 				bytes += part.size
 			else
 				part.reader:close()

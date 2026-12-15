@@ -104,7 +104,7 @@ return {
 			local offset = 0
 			while offset < total do
 				local wanted = math.min(10 * 320 * 1024, total - offset)
-				local extra = {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + wanted - 1, total)}
+				local extra = {["Content-Type"] = "application/octet-stream", ["Content-Length"] = tostring(wanted), ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + wanted - 1, total)}
 				if offset + wanted == total then
 					return {bytes = total, abort = abort, commit = function()
 						checkDestination()

@@ -96,7 +96,7 @@ return {
 				return {bytes = total, commit = function()
 					C.changed(resolve, name, parent.id, if existing then existing.id else "")
 					return C.commit(function()
-						local final = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = range}, true)
+						local final = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Length"] = tostring(part.size), ["Content-Range"] = range}, true)
 						if final.statusCode ~= 200 and final.statusCode ~= 201 then final.body:close(); C.fail("commit_unknown") end
 						local receipt = C.decode(final)
 						if type(receipt.id) ~= "string" or receipt.id == "" or receipt.name ~= C.base(name) or tonumber(receipt.size) ~= total or existing and receipt.id ~= existing.id then C.fail("commit_unknown") end
@@ -104,7 +104,7 @@ return {
 					end)
 				end}
 			end
-			local progress = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/*", bytes, bytes + part.size - 1)})
+			local progress = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Length"] = tostring(part.size), ["Content-Range"] = string.format("bytes %d-%d/*", bytes, bytes + part.size - 1)})
 			local acknowledged = progress.headers.range
 			if progress.statusCode ~= 308 or not acknowledged or acknowledged[1] ~= string.format("bytes=0-%d", bytes + part.size - 1) then progress.body:close(); C.fail("transfer_failed") end
 			progress.body:close()

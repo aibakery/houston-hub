@@ -29,6 +29,7 @@ return {
 				state.puts += 1
 				local range = req.headers["Content-Range"][1]
 				local body = if type(req.body) == "string" then req.body else await(req.body:readAll())
+				assert(req.headers["Content-Length"] and #req.headers["Content-Length"] == 1 and tonumber(req.headers["Content-Length"][1]) == #body, "upload length must match the consumed body")
 				state.uploaded ..= body
 				if string.sub(range, -2) == "/*" then
 					assert(not req.publishing)
