@@ -481,7 +481,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			yes = yes && r.Access[p.Access] != "none"
 		}
 		if yes {
-			native = native || p.Match.Protocol != "http" && p.Match.Protocol != "cloud"
+			native = native || p.Match.Protocol != "http" && p.Match.Protocol != "filesystem"
 			r.ProxyIndices = append(r.ProxyIndices, i)
 			active = append(active, p)
 		}
@@ -514,7 +514,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		// OAuth setup precedes acquisition; use a private stand-in only here.
 		if selected != "" && m.Auth[selected].Type == "oauth2" {
 			pending := map[string]any{"access_token": "pending-oauth-acquisition"}
-			for fact := range m.Auth[selected].TokenResponse.Facts {
+			for _, fact := range m.Auth[selected].FactNames() {
 				pending[fact] = "pending-oauth-acquisition"
 			}
 			preparation.Auth = map[string]map[string]any{selected: pending}
@@ -538,8 +538,8 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 				_, err = rule.ResolveStorage(*c)
 			case "nfs":
 				_, err = rule.ResolveNFS(*c)
-			case "cloud":
-				_, err = rule.ResolveCloud(preparation)
+			case "filesystem":
+				_, err = rule.ResolveFilesystem(*c)
 			default:
 				_, err = rule.ResolveDatabase(*c)
 			}

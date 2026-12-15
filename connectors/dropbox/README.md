@@ -31,10 +31,9 @@ filesystem operations do not take `session_path`.
 
 If Dropbox changes your root when joining, leaving or moving teams, existing
 mounts stop with `root_changed` instead of applying saved paths to a different
-hierarchy. Reconnect a whole-account connection to adopt the new root. For a
-connection with a subfolder root or custom folder rules, create a new connection
-and review those paths against the new hierarchy. Connections created before
-automatic account-root support need the same reconnect or recreation step.
+hierarchy. Create a new connection and review its root and folder rules against
+the new hierarchy. Connections created before automatic account-root support
+also need to be recreated, because their saved paths have no verified root identity.
 
 You can create and move folders, but deleting folders is not supported.
 

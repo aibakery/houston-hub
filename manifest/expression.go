@@ -426,7 +426,7 @@ func (m *Manifest) valueReference(ref string) (Field, error) {
 			if a.Type == "oauth2" && p[2] == "access_token" {
 				return Field{Type: "secret"}, nil
 			}
-			if _, fact := a.TokenResponse.Facts[p[2]]; fact && a.Type == "oauth2" {
+			if a.HasFact(p[2]) && a.Type == "oauth2" {
 				return Field{Type: "string", Required: true}, nil
 			}
 			if a.Type == "manual" {

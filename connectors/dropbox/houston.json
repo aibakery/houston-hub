@@ -2,6 +2,10 @@
   "auth": {
     "oauth": {
       "account": {
+        "facts": {
+          "account_id": "/account_id",
+          "root_namespace_id": "/root_info/root_namespace_id"
+        },
         "headers": {
           "Authorization": {
             "value": "Bearer {{auth.oauth.access_token}}"
@@ -127,19 +131,63 @@
   "proxy": [
     {
       "action": {
-        "cloud": {
-          "provider": "dropbox",
-          "root": "{{config.root}}",
-          "token": "{{auth.oauth.access_token}}"
+        "filesystem": {
+          "module": "filesystem.luau",
+          "root": "{{config.root}}"
         }
       },
       "match": {
-        "protocol": "cloud"
+        "protocol": "filesystem"
       },
       "storage_access": {
         "mode": "{{config.access_mode}}",
         "paths": "{{config.path_access}}"
       }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "api.dropboxapi.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/2/users/get_current_account",
+          "/2/files/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.oauth.access_token}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "content.dropboxapi.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/2/files/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
     }
   ],
   "publisher": {

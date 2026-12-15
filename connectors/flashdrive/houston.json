@@ -111,20 +111,61 @@
   "proxy": [
     {
       "action": {
-        "cloud": {
-          "drive": "{{config.drive_id}}",
-          "provider": "flashdrive",
-          "root": "{{config.root}}",
-          "token": "{{auth.api_key.api_key}}"
+        "filesystem": {
+          "module": "filesystem.luau",
+          "root": "{{config.root}}"
         }
       },
       "match": {
-        "protocol": "cloud"
+        "protocol": "filesystem"
       },
       "storage_access": {
         "mode": "{{config.access_mode}}",
         "paths": "{{config.path_access}}"
       }
+    },
+    {
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.api_key.api_key}}"
+          }
+        }
+      },
+      "match": {
+        "host": [
+          "api.flashdrive.space"
+        ],
+        "method": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "path": [
+          "/v1/drives/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
+    },
+    {
+      "action": {},
+      "match": {
+        "host": [
+          "storage.flashdrive.space"
+        ],
+        "method": [
+          "GET",
+          "PUT"
+        ],
+        "path": [
+          "/*"
+        ],
+        "protocol": "http"
+      },
+      "scope": "filesystem"
     }
   ],
   "schema_version": 2,

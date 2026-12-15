@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,27 @@ func TestSupportedBundles(t *testing.T) {
 				t.Fatalf("validated %d bundles, want 1", count)
 			}
 		})
+	}
+}
+
+func TestFilesystemEntrypointMustBelongToBundle(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"schema_version":2,"name":"Filesystem","help":"Use the mounted volume.","volumes":{".":{"native":"storage","root":"."}},"proxy":[{"match":{"protocol":"filesystem"},"storage_access":{"mode":"read"},"action":{"filesystem":{"module":"adapter.luau","root":"/"}}}]}`
+	if err := os.WriteFile(filepath.Join(dir, "houston.json"), []byte(raw), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validate(dir); err == nil || !strings.Contains(err.Error(), "filesystem entrypoint") {
+		t.Fatalf("missing adapter: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "adapter.luau")
+	if err := os.WriteFile(outside, []byte(`return {}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "adapter.luau")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validate(dir); err == nil || !strings.Contains(err.Error(), "filesystem entrypoint") {
+		t.Fatalf("escaping adapter: %v", err)
 	}
 }
 

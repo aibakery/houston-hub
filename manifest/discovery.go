@@ -4,7 +4,7 @@ import "slices"
 
 // AuthFacts contains only release-declared authentication facts, never credentials.
 // Nil scopes mean unknown; a non-nil empty list means no declared scopes granted.
-// Facts holds the selected OAuth method's declared token-response facts.
+// Facts holds the selected OAuth method's declared authorization facts.
 type AuthFacts struct {
 	Method string            `json:"method"`
 	Scopes *[]string         `json:"scopes,omitempty"`
@@ -18,7 +18,7 @@ func (m Manifest) DiscoveryAuth(method string, granted []string, facts map[strin
 		return out
 	}
 	for name, value := range facts {
-		if _, declared := a.TokenResponse.Facts[name]; declared {
+		if a.HasFact(name) {
 			if out.Facts == nil {
 				out.Facts = map[string]string{}
 			}

@@ -125,6 +125,13 @@ func TestPublicationProjectsBoundFacts(t *testing.T) {
 	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err != nil {
 		t.Fatal(err)
 	}
+	method := m.Auth["oauth"]
+	method.Account = &manifest.OAuthAccount{URL: "https://example.com/account", Label: "/name", Facts: method.TokenResponse.Facts}
+	method.TokenResponse.Facts = nil
+	m.Auth["oauth"] = method
+	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err != nil {
+		t.Fatalf("account-response facts were not projected to the connector: %v", err)
+	}
 	fixtures["facts.lua"] = `return {scenario={auth_method="oauth",facts={team_id="T1",other="x"}},run=function() end}`
 	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err == nil || !strings.Contains(err.Error(), "fact other is not declared") {
 		t.Fatalf("undeclared fixture fact accepted: %v", err)
@@ -276,5 +283,28 @@ func TestFixturesServeEveryActiveProtocolTogether(t *testing.T) {
 	}
 	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPublicationExecutesPrivateFilesystemAdapters(t *testing.T) {
+	m, err := manifest.Parse([]byte(`{"schema_version":2,"name":"Filesystem","help":"Mount the volume.","volumes":{".":{"native":"storage","root":"."}},"proxy":[{"match":{"protocol":"filesystem"},"storage_access":{"mode":"read"},"action":{"filesystem":{"module":"adapter.luau","root":"/reports"}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures := map[string]string{"settings.json": `{"scenario":{},"protocol":"filesystem","volumes":{".":{"native":"storage","writable":false}}}`, "behavior.luau": `return {scenario={},run=function() assert(fixture.volume('adapter.luau','stat',{'file'}).name=='file') end}`}
+	modules := map[string]string{"adapter.luau": `return {stat=function(path) assert(volume.root()=='/reports'); return {name=path,kind='file',size=0} end}`}
+	binary := fixtureHost(t)
+	if err := Check(context.Background(), binary, *m, modules, fixtures); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{`return nil`, `return {stat=function() return {name='wrong'} end}`} {
+		modules["adapter.luau"] = source
+		if err := Check(context.Background(), binary, *m, modules, fixtures); err == nil {
+			t.Fatal("adapter behavior was not executed")
+		}
+	}
+	delete(modules, "adapter.luau")
+	if err := Check(context.Background(), binary, *m, modules, fixtures); err == nil {
+		t.Fatal("missing private module accepted")
 	}
 }

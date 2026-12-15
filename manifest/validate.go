@@ -681,8 +681,8 @@ func validateInitialResponse(a AuthMethod) error {
 	if r.ScopesUnreported && len(r.Checks) == 0 {
 		return fmt.Errorf("token_response.scopes_unreported requires checks that prove the grant")
 	}
-	if len(r.Facts) > MaxFacts {
-		return fmt.Errorf("token_response allows at most %d facts", MaxFacts)
+	if len(a.FactNames()) > MaxFacts {
+		return fmt.Errorf("OAuth authorization allows at most %d facts", MaxFacts)
 	}
 	if r.Label != "" && a.Account != nil {
 		return fmt.Errorf("token_response.label conflicts with account")
@@ -840,13 +840,32 @@ func (m *Manifest) validateAccount(a AuthMethod, used map[string]bool) error {
 		if e := m.validateHeaders(c.Headers, used); e != nil {
 			return e
 		}
+		for name, pointer := range c.Facts {
+			if !nameRE.MatchString(name) || name == "access_token" || name == "refresh_token" || !validPointer(pointer) {
+				return fmt.Errorf("invalid OAuth account fact %s", name)
+			}
+			if _, duplicate := a.TokenResponse.Facts[name]; duplicate {
+				return fmt.Errorf("OAuth fact %s has multiple sources", name)
+			}
+		}
+		for _, header := range c.Headers {
+			refs, _ := TemplateReferences(header.Value)
+			for _, ref := range refs {
+				parts := strings.Split(ref, ".")
+				if method, oauth := m.oauthMethod(ref); oauth && len(parts) == 3 && method.Account != nil {
+					if _, unavailable := method.Account.Facts[parts[2]]; unavailable {
+						return fmt.Errorf("account headers cannot use facts from the account response")
+					}
+				}
+			}
+		}
 		for k, p := range c.Bindings {
 			if _, ok := a.AuthorizeParams[k]; !ok || !validPointer(p) {
 				return fmt.Errorf("invalid account binding")
 			}
 		}
 		for _, r := range []TokenResponse{ResponseDefaults(a.TokenResponse), ResponseDefaults(a.RefreshResponse)} {
-			for _, p := range append([]string{c.Label}, mapValues(c.Bindings)...) {
+			for _, p := range append(append([]string{c.Label}, mapValues(c.Bindings)...), mapValues(c.Facts)...) {
 				if targetsCredentials(p, r) {
 					return fmt.Errorf("account metadata targets credentials")
 				}
@@ -857,6 +876,9 @@ func (m *Manifest) validateAccount(a AuthMethod, used map[string]bool) error {
 }
 
 func (m *Manifest) validateComposio(a AuthMethod, used map[string]bool) error {
+	if a.Account != nil && len(a.Account.Facts) > 0 {
+		return fmt.Errorf("account facts require OAuth")
+	}
 	if a.Brand != "" && !slices.Contains(Brands, a.Brand) {
 		return fmt.Errorf("invalid brand")
 	}
@@ -1190,10 +1212,9 @@ func targetsCredentials(p string, r TokenResponse) bool {
 	return overlapPointer(p, r.AccessToken) || overlapPointer(p, r.RefreshToken)
 }
 
-// oauthFact reports whether ref is an auth.<method>.<fact> captured from an OAuth token response.
+// oauthFact reports whether ref names an identity captured during authorization.
 func (m *Manifest) oauthFact(ref string) bool {
 	p := strings.Split(ref, ".")
 	a, oauth := m.oauthMethod(ref)
-	_, declared := a.TokenResponse.Facts[p[len(p)-1]]
-	return oauth && len(p) == 3 && declared
+	return oauth && len(p) == 3 && a.HasFact(p[2])
 }

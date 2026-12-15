@@ -85,7 +85,8 @@ func Schema() ([]byte, error) {
 	enum("OAuthShared", "method", "GET", "POST")
 	enum("ConnectionLabelRequest", "method", "GET", "POST")
 	enum("ResponseCheck", "op", "exists", "equals")
-	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap", "sftp", "ftp", "smb", "nfs", "cloud")
+	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap", "sftp", "ftp", "smb", "nfs", "filesystem")
+	enum("Proxy", "scope", "filesystem")
 	enum("Manifest", "icon", "icon.svg", "icon.png")
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["minItems"] = 1
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["uniqueItems"] = true
@@ -167,6 +168,9 @@ func Schema() ([]byte, error) {
 	props("TokenResponse")["facts"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String(), "not": map[string]any{"enum": []string{"access_token", "refresh_token"}}}
 	props("TokenResponse")["facts"].(map[string]any)["maxProperties"] = MaxFacts
 	props("TokenResponse")["facts"].(map[string]any)["description"] = "Public string values from the initial token response, bound to the connection; method oauth exposes fact team_id as {{auth.oauth.team_id}}."
+	props("OAuthAccount")["facts"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String(), "not": map[string]any{"enum": []string{"access_token", "refresh_token"}}}
+	props("OAuthAccount")["facts"].(map[string]any)["maxProperties"] = MaxFacts
+	props("OAuthAccount")["facts"].(map[string]any)["description"] = "Public string identities from the verified account response, bound to the connection. Names must differ from token_response.facts; at most 16 facts total. Refresh preserves them and reconnect cannot replace them."
 	props("TokenResponse")["label"].(map[string]any)["description"] = "Account label from the initial token response, when no account request is declared."
 	props("TokenResponse")["scopes_unreported"].(map[string]any)["description"] = "token_response only: the provider reports granted scopes unreliably, so Houston keeps the requested scopes on the exchange and the previous ones on refresh. Requires checks that prove the grant; forbids scopes."
 
@@ -189,7 +193,7 @@ func Schema() ([]byte, error) {
 	props("StorageAccess")["paths"].(map[string]any)["description"] = "In custom mode, a JSON object or public setting template mapping canonical configured-root-relative paths to read-only or read-write. Nonempty, at most 64 rules and 64 KiB; duplicate keys are forbidden. Most specific rule wins; unmatched paths are blocked."
 	def("Proxy")["allOf"] = []any{
 		map[string]any{
-			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"sftp", "ftp", "smb", "nfs", "cloud"}}}}}},
+			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"sftp", "ftp", "smb", "nfs", "filesystem"}}}}}},
 			"else": forbid("storage_access"),
 		},
 		map[string]any{
@@ -217,7 +221,7 @@ func Schema() ([]byte, error) {
 		},
 	}
 	props("SMTPSubmission")["connection"] = map[string]any{"allOf": []any{props("SMTPSubmission")["connection"], forbid("database")}}
-	for _, protocol := range []string{"ftp", "smb", "nfs", "cloud"} {
+	for _, protocol := range []string{"ftp", "smb", "nfs", "filesystem"} {
 		def("Proxy")["allOf"] = append(def("Proxy")["allOf"].([]any), map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", protocol)}},
 			"then": map[string]any{"properties": map[string]any{"action": map[string]any{"required": []string{protocol}, "properties": map[string]any{"connection": false}}}},

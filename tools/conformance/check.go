@@ -83,8 +83,36 @@ func withDefaults(m manifest.Manifest, access map[string]string) map[string]stri
 
 // Check requires runnable behavioral evidence for each method and variant, with configured Lua help.
 func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fixtures map[string]string) error {
+	for _, rule := range m.Proxy {
+		if adapter := rule.Action.Filesystem; adapter != nil {
+			if _, ok := modules[adapter.Module]; !ok {
+				return fmt.Errorf("filesystem entrypoint %s is missing", adapter.Module)
+			}
+		}
+	}
 	if len(m.Files) == 0 {
-		return checkNative(ctx, m, fixtures)
+		native, behavior := map[string]string{}, map[string]string{}
+		filesystem := false
+		for _, rule := range m.Proxy {
+			filesystem = filesystem || rule.Match.Protocol == "filesystem"
+		}
+		for name, source := range fixtures {
+			if strings.HasSuffix(name, ".json") {
+				native[name] = source
+			} else {
+				behavior[name] = source
+			}
+		}
+		if err := checkNative(ctx, m, native); err != nil {
+			return err
+		}
+		if !filesystem {
+			return nil
+		}
+		if len(behavior) == 0 {
+			return fmt.Errorf("filesystem adapter requires behavioral fixtures")
+		}
+		fixtures = behavior
 	}
 	if binary == "" {
 		binary = os.Getenv("HOUSTON_RUNTIME")
@@ -136,8 +164,18 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 			return fmt.Errorf("fixture %s settings: %w", name, err)
 		}
 		input := map[string]any{"files": m.Files, "modules": modules, "access": resolved.Context.Access, "config": resolved.PublicConfig, "protocols": resolved.Proxy.Protocols(), "args": []any{}, "structured_help": true}
+		if len(m.Files) == 0 {
+			input["files"] = []string{}
+		}
+		if proxy := manifest.StorageProxy(resolved); proxy != nil && proxy.Match.Protocol == "filesystem" {
+			target, err := proxy.ResolveFilesystem(resolved.Context)
+			if err != nil {
+				return fmt.Errorf("fixture %s filesystem: %w", name, err)
+			}
+			input["volume_root"] = target.Root
+		}
 		for fact := range scenario.Facts {
-			if _, declared := m.Auth[scenario.AuthMethod].TokenResponse.Facts[fact]; !declared {
+			if !m.Auth[scenario.AuthMethod].HasFact(fact) {
 				return fmt.Errorf("fixture %s fact %s is not declared by auth method %q", name, fact, scenario.AuthMethod)
 			}
 		}
@@ -159,8 +197,10 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 			Returns []any          `json:"returns"`
 		}
 		var output, discovery result
-		if err := call(ctx, binary, "connector-host", input, &discovery); err != nil || discovery.Type != "result" {
-			return fmt.Errorf("fixture %s initialization failed", name)
+		if len(m.Files) > 0 {
+			if err := call(ctx, binary, "connector-host", input, &discovery); err != nil || discovery.Type != "result" {
+				return fmt.Errorf("fixture %s initialization failed", name)
+			}
 		}
 		if err := call(ctx, binary, "connector-fixture", map[string]any{"action": "run", "source": source, "input": input, "rate_limits": m.RateLimits}, &output); err != nil {
 			return fmt.Errorf("fixture %s behavior: %w", name, err)
@@ -168,20 +208,25 @@ func Check(ctx context.Context, binary string, m manifest.Manifest, modules, fix
 		if output.Type != "result" {
 			return fmt.Errorf("fixture %s failed", name)
 		}
-		if !reflect.DeepEqual(discovery.Exports, output.Exports) {
-			return fmt.Errorf("fixture %s changed configured exports", name)
-		}
-		text, _ := discovery.Help["text"].(string)
-		if strings.TrimSpace(text) == "" {
-			return fmt.Errorf("fixture %s requires connector Lua help", name)
-		}
-		if !reflect.DeepEqual(discovery.Help, output.Help) {
-			return fmt.Errorf("fixture %s changed configured help", name)
+		if len(m.Files) > 0 {
+			if !reflect.DeepEqual(discovery.Exports, output.Exports) {
+				return fmt.Errorf("fixture %s changed configured exports", name)
+			}
+			text, _ := discovery.Help["text"].(string)
+			if strings.TrimSpace(text) == "" {
+				return fmt.Errorf("fixture %s requires connector Lua help", name)
+			}
+			if !reflect.DeepEqual(discovery.Help, output.Help) {
+				return fmt.Errorf("fixture %s changed configured help", name)
+			}
 		}
 		methods[scenario.AuthMethod] = true
 		for _, index := range resolved.ProxyIndices {
 			proxies[index] = true
 		}
+	}
+	if len(m.Files) == 0 {
+		return nil
 	}
 	for method := range m.Auth {
 		if !methods[method] {

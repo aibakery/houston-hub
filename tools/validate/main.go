@@ -73,6 +73,13 @@ func validateBundle(dir string) error {
 			return fmt.Errorf("entrypoint: %w", err)
 		}
 	}
+	for _, rule := range m.Proxy {
+		if adapter := rule.Action.Filesystem; adapter != nil {
+			if _, err := bundleFile(dir, adapter.Module); err != nil {
+				return fmt.Errorf("filesystem entrypoint: %w", err)
+			}
+		}
+	}
 	modules, fixtures, err := bundleSources(dir)
 	if err != nil {
 		return err
