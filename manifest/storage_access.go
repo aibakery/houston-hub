@@ -39,8 +39,8 @@ func (m *Manifest) validateStorageAccess(p Proxy, used map[string]bool) error {
 	if p.StorageAccess == nil {
 		return nil
 	}
-	if !StorageProtocol(p.Match.Protocol) || p.Access != "" || len(m.Access) != 0 {
-		return fmt.Errorf("storage_access requires a storage protocol without access rows")
+	if !StorageProtocol(p.Match.Protocol) || p.Access != "" {
+		return fmt.Errorf("storage_access requires a storage protocol without a rule access row")
 	}
 	for _, value := range []string{p.StorageAccess.Mode, p.StorageAccess.Paths} {
 		if err := m.template(value, "public", used); err != nil {
@@ -182,12 +182,12 @@ func (a ResolvedStorageAccess) ForRoot(root string) ResolvedStorageAccess {
 }
 
 func (m *Manifest) storageAccess(resolved *Resolved) (ResolvedStorageAccess, error) {
-	if resolved == nil || len(resolved.Proxy) != 1 || !StorageProtocol(resolved.Proxy[0].Match.Protocol) {
+	rule := StorageProxy(resolved)
+	if rule == nil {
 		return ResolvedStorageAccess{}, fmt.Errorf("storage rule unavailable")
 	}
-	rule := resolved.Proxy[0]
 	if rule.StorageAccess != nil {
 		return rule.ResolveStorageAccess(resolved.Context)
 	}
-	return ResolvedStorageAccess{Writable: m.NativeWrites(rule, resolved.Access) && rule.Match.Protocol != "ftp"}, nil
+	return ResolvedStorageAccess{Writable: m.NativeWrites(*rule, resolved.Access) && rule.Match.Protocol != "ftp"}, nil
 }

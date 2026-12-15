@@ -170,6 +170,9 @@ return function(call, raw, modules)
 	function m.exports(config, method, scopes, facts, access)
 		return call("exports", { access = access, config = config, auth_method = method, scopes = scopes, facts = facts })
 	end
+	function m.volumes(resolved)
+		return call("volumes", { resolved = resolved })
+	end
 	function m.header(headers, name)
 		for key, values in headers or {} do
 			if string.lower(key) == string.lower(name) then

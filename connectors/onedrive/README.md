@@ -1,16 +1,24 @@
 ---
-description: Find, read and organize files in your OneDrive.
+description: Give your AI access to a Microsoft OneDrive volume, with file and folder access control.
 ---
 # Microsoft OneDrive
 
-Help agents find the files and documents you need without hunting through folders.
+Browse, read and organize files in Microsoft OneDrive alongside your other connected storage.
+Connect your personal, work or school Microsoft account and choose the root directory to make available.
 
-- Search your OneDrive by name or content, browse folders, and check who an item
-  is shared with.
-- Download files, or convert Word, Excel and PowerPoint documents to PDF.
-- With **Write** access: upload files up to 250 MB, create folders,
-  rename, move, copy and delete items, and share them with people or by link.
+Choose **Read** for browsing and downloads, **Write** to allow changes, or
+**Custom** to grant individual files and folders `read-only` or `read-write`
+access. Write access can replace and delete files.
 
-Works with personal Microsoft accounts and work or school accounts. Read
-access cannot change, share or delete your files, and deleted items go to the
-OneDrive recycle bin.
+Paths start at your configured root. Folder rules include descendants; the most
+specific rule wins and unmatched paths are blocked. A read-only child also
+prevents moving or deleting its parent folder.
+
+## Advanced
+
+You can create and move folders, but deleting folders is not supported. Shared
+shortcuts cannot be traversed through this volume.
+
+Files are limited to 256 MiB; directory listings to 10,000 entries and 4 MiB of
+metadata. Interrupted changes may have completed; inspect the destination before
+retrying. Provider permissions also apply.

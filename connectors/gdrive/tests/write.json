@@ -1,0 +1,29 @@
+{
+  "protocol": "cloud",
+  "public_config": {
+    "access_token": null,
+    "api_key": null,
+    "root": "/Team"
+  },
+  "scenario": {
+    "auth_method": "oauth",
+    "config": {
+      "access_mode": "write",
+      "root": "/Team"
+    },
+    "publisher": {
+      "client_id": "fixture-client",
+      "client_secret": "fixture-client-secret"
+    }
+  },
+  "scopes": [
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/drive"
+  ],
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": true
+    }
+  }
+}

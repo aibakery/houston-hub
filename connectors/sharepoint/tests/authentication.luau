@@ -3,7 +3,7 @@ return {
 		m.authentication({
 			{
 				auth = {},
-				config = {},
+				config = {access_mode = "read", root = "/", drive_id = "fixture-library"},
 				endpoint = {"GET", "https://graph.microsoft.com/v1.0/sites/root/drives"},
 				expected = "Bearer synthetic-oauth-token",
 				header = "Authorization",

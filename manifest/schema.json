@@ -441,6 +441,29 @@
       "required": [],
       "type": "object"
     },
+    "CloudConnection": {
+      "additionalProperties": false,
+      "properties": {
+        "drive": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "token",
+        "root"
+      ],
+      "type": "object"
+    },
     "ConnectionLabelRequest": {
       "additionalProperties": false,
       "allOf": [
@@ -617,6 +640,26 @@
     "Field": {
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "generate"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": false,
+              "max_length": false,
+              "min_length": false,
+              "multiline": false,
+              "options": false,
+              "placeholder": false,
+              "type": {
+                "const": "secret"
+              }
+            }
+          }
+        },
         {
           "else": {
             "properties": {
@@ -825,6 +868,12 @@
           "enum": [
             "json",
             "pem"
+          ],
+          "type": "string"
+        },
+        "generate": {
+          "enum": [
+            "ssh_key"
           ],
           "type": "string"
         },
@@ -1316,7 +1365,8 @@
                       "sftp",
                       "ftp",
                       "smb",
-                      "nfs"
+                      "nfs",
+                      "cloud"
                     ]
                   }
                 }
@@ -1620,6 +1670,43 @@
               }
             }
           }
+        },
+        {
+          "else": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "cloud": false
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "match": {
+                "properties": {
+                  "protocol": {
+                    "const": "cloud"
+                  }
+                },
+                "required": [
+                  "protocol"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "connection": false
+                },
+                "required": [
+                  "cloud"
+                ]
+              }
+            }
+          }
         }
       ],
       "properties": {
@@ -1656,6 +1743,9 @@
         },
         "body": {
           "$ref": "#/$defs/BodyAction"
+        },
+        "cloud": {
+          "$ref": "#/$defs/CloudConnection"
         },
         "connection": {
           "$ref": "#/$defs/DatabaseConnection"
@@ -1775,7 +1865,8 @@
             "sftp",
             "ftp",
             "smb",
-            "nfs"
+            "nfs",
+            "cloud"
           ],
           "type": "string"
         }

@@ -1,0 +1,30 @@
+{
+  "protocol": "cloud",
+  "public_config": {
+    "access_token": null,
+    "api_key": null,
+    "root": "/Team"
+  },
+  "scenario": {
+    "auth_method": "oauth",
+    "config": {
+      "access_mode": "read",
+      "root": "/Team"
+    },
+    "publisher": {
+      "client_id": "fixture-client",
+      "client_secret": "fixture-client-secret"
+    }
+  },
+  "scopes": [
+    "account_info.read",
+    "files.metadata.read",
+    "files.content.read"
+  ],
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": false
+    }
+  }
+}

@@ -27,7 +27,7 @@ func TestNativePublicationValidatesAccessAndDiscoveryWithoutVM(t *testing.T) {
 	if err := Check(t.Context(), "/missing-connector-vm", *m, nil, valid); err != nil {
 		t.Fatalf("native-only validation required a VM: %v", err)
 	}
-	for _, change := range []string{"no fixtures", "no read", "no write", "wrong protocol", "wrong access", "wrong projection", "missing descriptors", "missing credentials"} {
+	for _, change := range []string{"no fixtures", "no read", "no write", "wrong protocol", "wrong access", "wrong projection", "wrong scopes", "missing descriptors", "missing credentials"} {
 		t.Run(change, func(t *testing.T) {
 			fixtures := map[string]string{"read.json": valid["read.json"], "write.json": valid["write.json"]}
 			changed := fixture("read")
@@ -44,6 +44,8 @@ func TestNativePublicationValidatesAccessAndDiscoveryWithoutVM(t *testing.T) {
 				changed.Volumes["."] = manifest.VolumeDescriptor{Native: "storage", Writable: true}
 			case "wrong projection":
 				changed.PublicConfig["password"] = "protected-fixture-password"
+			case "wrong scopes":
+				changed.Scopes = &[]string{"files.write"}
 			case "missing descriptors":
 				changed.Volumes = nil
 			case "missing credentials":

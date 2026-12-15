@@ -720,7 +720,7 @@ optional `if` predicate. Conditions belong on rules or individual `headers.set`
 values, never on `match` or `action` themselves. Enabled rules may combine HTTP,
 database, Redis and IMAP rules; the sandbox provides one global per protocol,
 named after it: `http`, `postgres`, `mysql`, `clickhouse`, `redis` and `imap`.
-Storage rules (SFTP, FTPS, SMB, NFS) have no global: they serve native volumes,
+Storage rules (SFTP, FTPS, SMB, NFS and cloud storage) have no global: they serve native volumes,
 cannot be combined with other protocols, and only one may be enabled at a time. For HTTP, the first enabled rule matching the original request wins; only its action runs.
 Rules never merge, rematch after changes, or fall through after errors.
 
@@ -1005,6 +1005,17 @@ with a private key. Credential fields reference secrets. `host_key` is a SHA256
 SSH fingerprint or public-key line. Only public internet destinations are
 supported; configure a server account confined to the intended directory.
 
+For SSH identities, declare a manual-auth secret field with
+`"generate": "ssh_key"`. Houston generates and stores its private key and shows
+only the public key for installation in `authorized_keys`. Offer this method
+first, with importing an existing private key as a separate authentication
+method. Ed25519 is the default; the shared setup control also offers ECDSA P-256
+and RSA-4096. Only one generated-key declaration is allowed per connector, in
+connection configuration or manual authentication, never publisher settings.
+Generated fields cannot carry supplied values, defaults or value constraints.
+Do not add a second algorithm selector to connector configuration or expose
+generated private keys through public fields or functions.
+
 FTPS uses protocol `ftp` and `action.ftp` with `host`, `root`, `user`, a secret
 `password`, optional `port`, `mode` (`starttls` default or `tls`) and optional
 `ca` PEM trust roots. Both TLS modes verify the hostname and certificate on both
@@ -1019,6 +1030,15 @@ public `uid`/`gid` integers or templates (default 65534, range 0–2147483647).
 It requires NFSv4.0 over verified mutual RPC-with-TLS (TLS 1.3, `sunrpc` ALPN).
 The server must restrict the client certificate to its export and user/group IDs.
 Plain NFS, NFSv3, referrals and Kerberos are not supported.
+
+Cloud storage uses `match.protocol = "cloud"` and `action.cloud` with `provider`
+(`dropbox`, `onedrive`, `gdrive` or `flashdrive`), a secret `token` reference,
+canonical absolute `root`, and optional `drive`. OAuth connectors bind
+`token` to `{{auth.oauth.access_token}}`; FlashDrive binds its API key and requires
+its drive ID. OneDrive's optional drive selects a SharePoint document library;
+otherwise it uses the connected account's drive. Provider endpoints are fixed
+by the native transport, rather than supplied by scripts. Cloud file operations
+use the same mounted filesystem and path permissions as server storage.
 
 File operations use canonical paths beneath the mount. Listings fail rather than
 truncate beyond 10,000 entries or 4 MiB metadata; files are limited to 256 MiB.
@@ -1039,10 +1059,13 @@ configured native storage transport:
 }
 ```
 
-Only SFTP, FTPS, SMB and NFS proxies support native bindings. A binding's static
+Only SFTP, FTPS, SMB, NFS and cloud proxies support native bindings. A binding's static
 relative root narrows the configured root; `.` preserves it. Discovery derives
 credential-free descriptors from the manifest and native access. Lua exports and
 callbacks do not implement native file operations or choose their credentials.
+One resolved storage proxy may coexist with HTTP rules for unrelated operations,
+as in SharePoint's sites, generic lists and pages. Those operations must not
+provide another path to file contents or bypass the volume's permissions.
 
 Storage proxies can replace access rows with a reusable `storage_access`
 declaration. Use the shared segmented string field for Read/Write/Custom and a
@@ -1058,9 +1081,10 @@ conditional multiline JSON string field for custom rules, as Storage does:
 `mode` resolves to `read`, `write` or `custom`. `paths` is read only in custom
 mode and resolves to a nonempty JSON object mapping file or folder paths to
 `read-only` or `read-write`. Settings are public; secrets and auth references are
-forbidden. This declaration is limited to SFTP, FTPS, SMB and NFS and cannot be
-combined with access rows. Existing storage rules without it keep access-row
-semantics. FTPS remains read-only regardless of configured permissions.
+forbidden. This declaration is limited to storage proxies. It is independent of
+access rows for unrelated HTTP operations; a list-write permission cannot grant
+file writes. Existing storage rules without it keep access-row semantics. FTPS
+remains read-only regardless of configured permissions.
 
 Paths are canonical, absolute-looking paths relative to the configured root:
 `/Reports` under root `/srv/team` means `/srv/team/Reports`, and `/` means the
@@ -1097,13 +1121,16 @@ Native-only bundles use `tests/*.json` publication scenarios with `scenario`
 configuration/authentication/access, expected `protocol`, an exact `volumes`
 descriptor map and optional expected `public_config` fields (`null` asserts an
 absent field). Custom policies assert the exact resolved `path_access` map.
+A `scopes` array asserts the requested OAuth scopes for that configuration.
 A scenario's `settings_error` can check a refused configuration.
 Cover every auth method and proxy alternative, plus read and write access when
 declared. These checks execute resolution and descriptor projection in Go and
 need no Lua runtime. Bundles with Lua entrypoints retain their Lua behavioral
 fixtures and configured function/help checks.
 
-Native sessions stream directly, without whole-file local staging. Read seeks
+Server storage and Dropbox/Google uploads stream in bounded chunks. OneDrive and
+FlashDrive uploads require the total size first, so Houston uses a bounded private
+temporary file, immediately unlinks its name and closes it on every exit. Read seeks
 reopen at a native offset and provide no snapshot guarantee; FTPS cannot seek.
 Writes cannot seek and require native atomic replacement, so FTPS mounts are
 read-only. Explicit close publishes the remote staging file after fresh

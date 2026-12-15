@@ -27,6 +27,21 @@
       "order": 3,
       "type": "manual"
     },
+    "generated_key": {
+      "config": {
+        "private_key": {
+          "generate": "ssh_key",
+          "label": "Houston SSH key",
+          "order": 24,
+          "required": true,
+          "type": "secret"
+        }
+      },
+      "if": "{{ is config.protocol \"sftp\" }}",
+      "label": "Generate a Houston SSH key",
+      "order": 1,
+      "type": "manual"
+    },
     "password": {
       "config": {
         "password": {
@@ -38,7 +53,7 @@
       },
       "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") (is config.protocol \"smb\") }}",
       "label": "Password",
-      "order": 1,
+      "order": 3,
       "type": "manual"
     },
     "private_key": {
@@ -67,7 +82,7 @@
         }
       },
       "if": "{{ is config.protocol \"sftp\" }}",
-      "label": "Private key",
+      "label": "Use an existing SSH key",
       "order": 2,
       "type": "manual"
     }
@@ -111,7 +126,7 @@
       "type": "markdown"
     },
     "custom_help": {
-      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling. FTPS remains read-only.",
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
       "if": "{{ is config.access_mode \"custom\" }}",
       "order": 3,
       "type": "markdown"
@@ -281,7 +296,7 @@
       "type": "string"
     },
     "write_help": {
-      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting. FTPS remains read-only.",
+      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting.",
       "if": "{{ is config.access_mode \"write\" }}",
       "order": 2,
       "type": "markdown"
@@ -305,7 +320,7 @@
           "key_passphrase": "{{auth.private_key.key_passphrase}}",
           "password": "{{auth.password.password}}",
           "port": "{{config.port}}",
-          "private_key": "{{auth.private_key.private_key}}",
+          "private_key": "{{auth.generated_key.private_key || auth.private_key.private_key}}",
           "root": "{{config.root}}",
           "user": "{{config.username}}"
         }

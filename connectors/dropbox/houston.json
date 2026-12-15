@@ -1,107 +1,4 @@
 {
-  "connection_label": [
-    {
-      "if": "{{ isDefined auth.oauth }}",
-      "request": {
-        "headers": {
-          "Authorization": {
-            "value": "Bearer {{auth.oauth.access_token}}"
-          }
-        },
-        "method": "POST",
-        "url": "https://api.dropboxapi.com/2/users/get_current_account"
-      },
-      "select": "/email"
-    }
-  ],
-  "schema_version": 2,
-  "name": "Dropbox",
-  "files": [
-    "connector.luau"
-  ],
-  "icon": "icon.svg",
-  "access": [
-    {
-      "name": "sharing",
-      "if": "{{ or (is config.access_mode \"read\") (is config.access_mode \"write\") }}",
-      "label": "Sharing",
-      "description": "Shared links, folders and members.",
-      "levels": [
-        {
-          "value": "none",
-          "label": "None"
-        },
-        {
-          "value": "read",
-          "label": "Read"
-        },
-        {
-          "value": "write",
-          "label": "Write"
-        }
-      ],
-      "default": "none"
-    },
-    {
-      "name": "file_requests",
-      "if": "{{ or (is config.access_mode \"read\") (is config.access_mode \"write\") }}",
-      "label": "File requests",
-      "description": "Collect uploads from other people.",
-      "levels": [
-        {
-          "value": "none",
-          "label": "None"
-        },
-        {
-          "value": "read",
-          "label": "Read"
-        },
-        {
-          "value": "write",
-          "label": "Write"
-        }
-      ],
-      "default": "none"
-    }
-  ],
-  "config": {
-    "access_mode": {
-      "type": "string",
-      "label": "Files",
-      "display": "segmented",
-      "options": [{"value": "read", "label": "Read"}, {"value": "write", "label": "Write"}, {"value": "custom", "label": "Custom"}],
-      "required": true,
-      "order": 1
-    },
-    "read_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"read\" }}",
-      "content": "Your AI can search, read and download files. Changes to files are unavailable.",
-      "order": 2
-    },
-    "write_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"write\" }}",
-      "content": "Your AI can read and change files, including uploading, moving and deleting.",
-      "order": 2
-    },
-    "custom_help": {
-      "type": "markdown",
-      "if": "{{ is config.access_mode \"custom\" }}",
-      "content": "Set existing folder paths to `read-only` or `read-write`. Rules include subfolders; the most specific rule wins. Other paths are blocked.",
-      "order": 3
-    },
-    "path_access": {
-      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
-      "format": "json",
-      "if": "{{ is config.access_mode \"custom\" }}",
-      "label": "Folder access",
-      "multiline": true,
-      "order": 2,
-      "required": true,
-      "type": "string"
-    }
-  },
   "auth": {
     "oauth": {
       "account": {
@@ -118,36 +15,19 @@
         "token_access_type": "offline"
       },
       "authorize_url": "https://www.dropbox.com/oauth2/authorize",
+      "brand": "dropbox",
       "client_auth": "body",
       "client_id": "{{publisher.client_id}}",
       "client_secret": "{{publisher.client_secret}}",
       "label": "Connect with Dropbox",
-      "brand": "dropbox",
       "pkce": "S256",
       "require_refresh": true,
       "scopes": [
         {
           "values": [
-            "account_info.read"
-          ]
-        },
-        {
-          "if": "{{ isDefined config.access_mode }}",
-          "values": [
+            "account_info.read",
             "files.metadata.read",
             "files.content.read"
-          ]
-        },
-        {
-          "if": "{{ allows access.sharing \"read\" }}",
-          "values": [
-            "sharing.read"
-          ]
-        },
-        {
-          "if": "{{ allows access.file_requests \"read\" }}",
-          "values": [
-            "file_requests.read"
           ]
         },
         {
@@ -155,24 +35,113 @@
           "values": [
             "files.content.write"
           ]
-        },
-        {
-          "if": "{{ allows access.sharing \"write\" }}",
-          "values": [
-            "sharing.write"
-          ]
-        },
-        {
-          "if": "{{ allows access.file_requests \"write\" }}",
-          "values": [
-            "file_requests.write"
-          ]
         }
       ],
       "token_url": "https://api.dropboxapi.com/oauth2/token",
       "type": "oauth2"
     }
   },
+  "config": {
+    "access_mode": {
+      "display": "segmented",
+      "label": "Files",
+      "options": [
+        {
+          "label": "Read",
+          "value": "read"
+        },
+        {
+          "label": "Write",
+          "value": "write"
+        },
+        {
+          "label": "Custom",
+          "value": "custom"
+        }
+      ],
+      "order": 1,
+      "required": true,
+      "type": "string"
+    },
+    "custom_help": {
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "order": 3,
+      "type": "markdown"
+    },
+    "path_access": {
+      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "format": "json",
+      "if": "{{ is config.access_mode \"custom\" }}",
+      "label": "File and folder access",
+      "max_length": 65536,
+      "multiline": true,
+      "order": 2,
+      "required": true,
+      "type": "string"
+    },
+    "read_help": {
+      "content": "Your AI can browse, read and download files beneath the configured root. Changes are unavailable.",
+      "if": "{{ is config.access_mode \"read\" }}",
+      "order": 2,
+      "type": "markdown"
+    },
+    "root": {
+      "default": "/",
+      "label": "Root directory",
+      "order": 8,
+      "required": true,
+      "type": "string"
+    },
+    "root_help": {
+      "content": "Use an existing absolute folder path. `/` includes the whole drive. File and folder access rules start at this root.",
+      "order": 9,
+      "type": "markdown"
+    },
+    "write_help": {
+      "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting.",
+      "if": "{{ is config.access_mode \"write\" }}",
+      "order": 2,
+      "type": "markdown"
+    }
+  },
+  "connection_label": [
+    {
+      "if": "{{ isDefined auth.oauth }}",
+      "request": {
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.oauth.access_token}}"
+          }
+        },
+        "method": "POST",
+        "url": "https://api.dropboxapi.com/2/users/get_current_account"
+      },
+      "select": "/email"
+    }
+  ],
+  "description": "Give your AI access to a mounted Dropbox volume, with file and folder access control.",
+  "help": "Mount this connection with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, fs.mkdir, fs.rename, fs.remove and fs.copy. Access is confined to the configured root and file/folder rules. Use fs.copy to transfer binary files between mounted connections; verify a completed copy before removing the source. Close writable files explicitly to publish; cancel or abandon them to discard. Unmount with await(fs.unmount(mount.path)). Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Copy mounted files into workspace storage before sharing them. Provider credentials remain in Houston.",
+  "icon": "icon.svg",
+  "name": "Dropbox",
+  "proxy": [
+    {
+      "action": {
+        "cloud": {
+          "provider": "dropbox",
+          "root": "{{config.root}}",
+          "token": "{{auth.oauth.access_token}}"
+        }
+      },
+      "match": {
+        "protocol": "cloud"
+      },
+      "storage_access": {
+        "mode": "{{config.access_mode}}",
+        "paths": "{{config.path_access}}"
+      }
+    }
+  ],
   "publisher": {
     "client_id": {
       "label": "Dropbox app key",
@@ -187,28 +156,11 @@
       "type": "secret"
     }
   },
-  "proxy": [
-    {
-      "action": {
-        "headers": {
-          "set": {
-            "Authorization": "Bearer {{auth.oauth.access_token}}"
-          }
-        }
-      },
-      "match": {
-        "host": [
-          "api.dropboxapi.com",
-          "content.dropboxapi.com"
-        ],
-        "method": [
-          "POST"
-        ],
-        "path": [
-          "/2/*"
-        ],
-        "protocol": "http"
-      }
+  "schema_version": 2,
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "root": "."
     }
-  ]
+  }
 }

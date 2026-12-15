@@ -481,7 +481,7 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 			yes = yes && r.Access[p.Access] != "none"
 		}
 		if yes {
-			native = native || p.Match.Protocol != "http"
+			native = native || p.Match.Protocol != "http" && p.Match.Protocol != "cloud"
 			r.ProxyIndices = append(r.ProxyIndices, i)
 			active = append(active, p)
 		}
@@ -492,7 +492,13 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 		}
 		return r, fmt.Errorf("no proxy rule is active; check the connection settings and access levels")
 	}
-	if !draft && len(active) > 1 && StorageProtocol(active[0].Match.Protocol) {
+	storageRules := 0
+	for _, rule := range active {
+		if StorageProtocol(rule.Match.Protocol) {
+			storageRules++
+		}
+	}
+	if !draft && storageRules > 1 {
 		return r, fmt.Errorf("a storage connection serves one storage rule at a time")
 	}
 	if native && selected != "" && m.Auth[selected].RequiresAuthorization() {
@@ -532,6 +538,8 @@ func (m *Manifest) resolve(in Inputs, draft, federated bool) (*Resolved, error) 
 				_, err = rule.ResolveStorage(*c)
 			case "nfs":
 				_, err = rule.ResolveNFS(*c)
+			case "cloud":
+				_, err = rule.ResolveCloud(preparation)
 			default:
 				_, err = rule.ResolveDatabase(*c)
 			}

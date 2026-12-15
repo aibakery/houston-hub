@@ -73,6 +73,7 @@ func Schema() ([]byte, error) {
 	enum("Field", "type", "string", "boolean", "integer", "number", "secret", "markdown")
 	enum("Field", "display", "plain", "masked", "segmented")
 	enum("Field", "format", formats...)
+	enum("Field", "generate", "ssh_key")
 	enum("AuthMethod", "type", "manual", "oauth2", "composio")
 	enum("AuthAvailability", "status", "available", "preview", "disabled")
 	props("HeaderActions")["set"].(map[string]any)["additionalProperties"] = map[string]any{"oneOf": []any{map[string]any{"type": "string"}, map[string]any{"$ref": "#/$defs/HeaderValue"}}}
@@ -84,7 +85,7 @@ func Schema() ([]byte, error) {
 	enum("OAuthShared", "method", "GET", "POST")
 	enum("ConnectionLabelRequest", "method", "GET", "POST")
 	enum("ResponseCheck", "op", "exists", "equals")
-	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap", "sftp", "ftp", "smb", "nfs")
+	enum("ProxyMatch", "protocol", "http", "postgres", "mysql", "clickhouse", "redis", "imap", "sftp", "ftp", "smb", "nfs", "cloud")
 	enum("Manifest", "icon", "icon.svg", "icon.png")
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["minItems"] = 1
 	props("ProxyMatch")["opaque_path_parameters"].(map[string]any)["uniqueItems"] = true
@@ -188,7 +189,7 @@ func Schema() ([]byte, error) {
 	props("StorageAccess")["paths"].(map[string]any)["description"] = "In custom mode, a JSON object or public setting template mapping canonical configured-root-relative paths to read-only or read-write. Nonempty, at most 64 rules and 64 KiB; duplicate keys are forbidden. Most specific rule wins; unmatched paths are blocked."
 	def("Proxy")["allOf"] = []any{
 		map[string]any{
-			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"sftp", "ftp", "smb", "nfs"}}}}}},
+			"if":   map[string]any{"properties": map[string]any{"match": map[string]any{"properties": map[string]any{"protocol": map[string]any{"enum": []string{"sftp", "ftp", "smb", "nfs", "cloud"}}}}}},
 			"else": forbid("storage_access"),
 		},
 		map[string]any{
@@ -216,7 +217,7 @@ func Schema() ([]byte, error) {
 		},
 	}
 	props("SMTPSubmission")["connection"] = map[string]any{"allOf": []any{props("SMTPSubmission")["connection"], forbid("database")}}
-	for _, protocol := range []string{"ftp", "smb", "nfs"} {
+	for _, protocol := range []string{"ftp", "smb", "nfs", "cloud"} {
 		def("Proxy")["allOf"] = append(def("Proxy")["allOf"].([]any), map[string]any{
 			"if":   map[string]any{"properties": map[string]any{"match": condition("protocol", protocol)}},
 			"then": map[string]any{"properties": map[string]any{"action": map[string]any{"required": []string{protocol}, "properties": map[string]any{"connection": false}}}},
@@ -270,6 +271,7 @@ func Schema() ([]byte, error) {
 	def("ConnectionLabelRequest")["allOf"] = []any{map[string]any{"if": map[string]any{"required": []string{"body"}}, "then": map[string]any{"required": []string{"method"}, "properties": map[string]any{"method": map[string]any{"const": "POST"}}}}}
 	def("ResponseCheck")["allOf"] = []any{map[string]any{"if": condition("op", "equals"), "then": map[string]any{"required": []string{"value"}}, "else": forbid("value")}}
 	def("Field")["allOf"] = []any{
+		map[string]any{"if": map[string]any{"required": []string{"generate"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "secret"}, "default": false, "options": false, "placeholder": false, "min_length": false, "max_length": false, "multiline": false}}},
 		map[string]any{"if": condition("type", "markdown"), "then": map[string]any{"required": []string{"content"}, "properties": map[string]any{"content": map[string]any{"type": "string", "minLength": 1}, "label": false, "description": false, "placeholder": false, "required": false, "default": false, "options": false, "minimum": false, "maximum": false, "min_length": false, "max_length": false, "display": false, "multiline": false, "format": false, "reauthorize_on_change": false}}, "else": map[string]any{"required": []string{"label"}, "properties": map[string]any{"content": false}}},
 		map[string]any{"if": condition("display", "segmented"), "then": map[string]any{"required": []string{"required", "options"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "required": map[string]any{"const": true}, "options": map[string]any{"minItems": 2, "maxItems": 4}}}},
 		map[string]any{"if": condition("type", "secret"), "then": forbid("default", "display", "options")},

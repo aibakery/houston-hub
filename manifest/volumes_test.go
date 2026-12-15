@@ -171,11 +171,7 @@ func TestNativeOnlyManifestPreservesHelpWithoutEntrypoints(t *testing.T) {
 	}
 }
 
-func TestStorageRulesServeVolumesAlone(t *testing.T) {
-	mixed := strings.Replace(string(volumeManifest(`{}`)), `"proxy":[`, `"proxy":[{"match":{"protocol":"http","host":["api.example.com"]},"action":{}},`, 1)
-	if _, err := Parse([]byte(mixed)); err == nil || !strings.Contains(err.Error(), "cannot be combined with other protocols") {
-		t.Fatalf("storage beside HTTP: %v", err)
-	}
+func TestStorageRulesRequireOneActiveTransport(t *testing.T) {
 	m, err := Parse(volumeManifest(`{".":{"native":"storage","root":"."}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -189,5 +185,42 @@ func TestStorageRulesServeVolumesAlone(t *testing.T) {
 	resolved, err := m.Resolve(inputs)
 	if err != nil || !m.StorageWrites(resolved) {
 		t.Fatalf("one storage rule: writes=%v err=%v", m.StorageWrites(resolved), err)
+	}
+}
+
+func TestVolumeBesideHTTPKeepsStorageAuthority(t *testing.T) {
+	for _, first := range []bool{false, true} {
+		m, err := Parse(volumeManifest(`{".":{"native":"storage","root":"."}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Proxy[0].Access = "data"
+		httpRule := Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{"api.example.com"}}}
+		if first {
+			m.Proxy = append(ProxyRules{httpRule}, m.Proxy...)
+		} else {
+			m.Proxy = append(m.Proxy, httpRule)
+		}
+		if err := m.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		for _, level := range []string{"read", "publish"} {
+			resolved, err := m.Resolve(Inputs{Access: map[string]string{"data": level}, Config: map[string]any{"password": "native-secret"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			volumes := m.AvailableVolumes(resolved)
+			if len(volumes) != 1 || volumes["."].Writable != (level == "publish") {
+				t.Fatalf("HTTP changed storage permissions: %#v", volumes)
+			}
+			selected := StorageProxy(resolved)
+			if selected == nil || selected.Match.Protocol != "sftp" {
+				t.Fatal("HTTP rule selected as a volume transport")
+			}
+			resolved.Proxy = append(resolved.Proxy, *selected)
+			if len(m.AvailableVolumes(resolved)) != 0 || m.StorageWrites(resolved) {
+				t.Fatal("ambiguous transport exposed storage authority")
+			}
+		}
 	}
 }

@@ -1,0 +1,15 @@
+{
+  "scenario": {
+    "auth_method": "oauth",
+    "config": {
+      "access_mode": "custom",
+      "path_access": "{}",
+      "root": "/Team"
+    },
+    "publisher": {
+      "client_id": "fixture-client",
+      "client_secret": "fixture-client-secret"
+    },
+    "settings_error": "at least one rule"
+  }
+}

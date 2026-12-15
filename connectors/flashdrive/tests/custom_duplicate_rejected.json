@@ -1,0 +1,15 @@
+{
+  "scenario": {
+    "auth_config": {
+      "api_key": "fixture-api-key"
+    },
+    "auth_method": "api_key",
+    "config": {
+      "access_mode": "custom",
+      "drive_id": "fixture-drive",
+      "path_access": "{\"/Finance\":\"read-only\",\"/Finance\":\"read-write\"}",
+      "root": "/Team"
+    },
+    "settings_error": "duplicate path rule"
+  }
+}
