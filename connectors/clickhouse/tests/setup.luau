@@ -24,6 +24,6 @@ return {
 		assert(target and not targetErr, tostring(targetErr))
 		assert(target.Host == config.host and target.Port == 8443 and target.Database == "default")
 		assert(target.User == config.username and target.Password == config.password)
-		assert(target.TLSMode == "verify-full", "database connections must verify TLS")
+		assert(target.TLSMode == "verify-full", "connections verify TLS fully by default")
 	end,
 }

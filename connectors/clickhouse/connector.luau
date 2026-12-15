@@ -1,4 +1,4 @@
--- ClickHouse over Houston's verified HTTPS connection. Credentials stay on Houston.
+-- ClickHouse over Houston's HTTPS connection, in the configured TLS mode. Credentials stay on Houston.
 type Params = {[string]: string | number | boolean}
 type Result = {columns: {string}, rows: {{[string]: any}}, truncated: boolean}
 type Cursor = {table: string, column: number}

@@ -1,4 +1,4 @@
--- Redis over Houston's verified-TLS connection. Credentials stay on Houston.
+-- Redis over Houston's TLS connection, in the configured TLS mode. Credentials stay on Houston.
 type Arg = string | number
 local help = {
 	text = "redis: commands on one Redis database. Each call is one command on its own connection; your Redis ACL still applies.",
