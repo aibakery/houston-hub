@@ -1120,12 +1120,29 @@ staging until expiry.
 `uploadSizeRequired` asks Houston to spool the bounded input privately, supplying
 its size and permitting seek. Reopen the input and seek explicitly before each
 pass: HTTP, digest and Reader conversion consume file handles. Use
-`volume.limit(file, length)` for a bounded slice, `sha.sha256(file)` for hashes,
-and `volume.md5(file, {encoding="base64"})` only for provider-required legacy
+`stream.reader(file):limit(length)` for a bounded slice, `sha.sha256(file)` for hashes,
+and `sha.md5(file, {encoding="base64"})` only for provider-required legacy
 checksums. `volume.requestId()` supplies a per-command idempotency identifier;
 `await(volume.sleep(milliseconds))` provides bounded, cancellable polling.
 No arbitrary local paths are available: read/upload receive the private output
 or input path. The parent retains all credentials, authorization and byte limits.
+
+Use the common runtime Reader/Writer types for file, HTTP, checksum and codec
+composition. Pass a Reader directly to `http.request` or `fd:write`; compatible
+handles move bytes within the host without sending file bodies through Luau or
+connector IPC. Transforms remain bounded streams even when they require a runtime
+relay. Do not implement another stream abstraction inside a connector.
+
+For an unknown-length multipart upload, convert the input with
+`stream.reader(fs.open(inputPath, "r"))`, then await `input:chunk(maxBytes)`.
+The result is `{reader, size, done}`: a separate, owned Reader of at most 8 MiB,
+ready to pass as an HTTP body. This buffers one bounded part, not a Lua string.
+The source remains usable for the next chunk; serialize calls and close it when
+finished. `done` means EOF was observed; an exact-sized final part may require a
+subsequent zero-sized chunk. Close unused chunk Readers. A private mutation may
+retain its final chunk in the commit closure; commit, abort and session teardown
+release remaining chunks. Prefer `:limit(length)` on a reopened seekable input
+when its size is already known, avoiding a chunk buffer.
 
 Test adapters with `fixture.volume("filesystem.luau", operation, args)` and an
 explicit later `commit` or `abort`, mocking HTTP and files through the fixture

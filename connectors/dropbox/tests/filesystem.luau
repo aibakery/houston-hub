@@ -41,7 +41,7 @@ return {
 		local input = fs.open("input", "w"); await(input:write("\0\255payload")); await(input:close())
 		queue = {
 			{url = CONTENT .. "upload_session/start", body = '{"session_id":"session"}'},
-			{url = CONTENT .. "upload_session/append_v2", check = function(req) assert(req.body == "\0\255payload" and json.decode(req.headers["Dropbox-API-Arg"][1]).cursor.offset == 0) end},
+			{url = CONTENT .. "upload_session/append_v2", check = function(req) assert(await(req.body:readAll()) == "\0\255payload" and json.decode(req.headers["Dropbox-API-Arg"][1]).cursor.offset == 0) end},
 		}
 		assert(op("upload", {filename, "input", json.decode("null"), false}).bytes == 9 and published == 0 and #queue == 0)
 		assert(op("stat", {"."}).kind == "directory")

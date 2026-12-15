@@ -20,7 +20,7 @@ return {
 				local size = (req.headers["content-length"] or req.headers["Content-Length"])[1]
 				assert(tonumber(size) == #data)
 				if state.transport == "multipart" then
-					assert(req.headers["content-md5"][1] == volume.md5(data, {encoding = "base64"}))
+					assert(req.headers["content-md5"][1] == sha.md5(data, {encoding = "base64"}))
 					local expected = string.sub(state.payload, #state.uploaded + 1, #state.uploaded + #data)
 					assert(data == expected and #data > 0)
 				end
@@ -66,7 +66,7 @@ return {
 					assert(#body.parts == 1)
 					local part = body.parts[1]
 					local data = string.sub(state.payload, (part.part_number - 1) * size + 1, part.part_number * size)
-					assert(part.md5 == volume.md5(data, {encoding = "base64"}))
+					assert(part.md5 == sha.md5(data, {encoding = "base64"}))
 					return response(200, {parts = {{part_number = part.part_number, size_bytes = #data, url = "https://storage.flashdrive.space/part", headers = {["Content-MD5"] = part.md5, ["Content-Type"] = "application/octet-stream", ["Content-Length"] = tostring(#data)}}}})
 				end
 				if body.action == "complete" then assert(state.uploaded == state.payload); return response(200, {state = "verifying"}) end

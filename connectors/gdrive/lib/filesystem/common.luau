@@ -155,17 +155,6 @@ function M.range(response, offset: number): boolean
 	return true
 end
 
-function M.chunk(input, maximum)
-	local parts, size = {}, 0
-	while size < maximum do
-		local value = await(input:read(maximum - size))
-		if value.done then return table.concat(parts), true end
-		if type(value.data) ~= "string" or #value.data == 0 then M.fail("transfer_failed") end
-		table.insert(parts, value.data); size += #value.data
-	end
-	return table.concat(parts), false
-end
-
 function M.changed(resolve, name, parentId, fileId)
 	if resolve(M.parent(name)).id ~= parentId then M.fail("permission_denied") end
 	local current = M.try(function() return resolve(name) end)

@@ -96,25 +96,27 @@ return {
 		local session = C.json("POST", target .. "/createUploadSession", {item = {["@microsoft.graph.conflictBehavior"] = if overwrite then "replace" else "fail"}})
 		local uploadURL = signed(session.uploadUrl)
 		local function abort() pcall(function() local response = C.request("DELETE", uploadURL); response.body:close() end) end
+		local function source(offset, length)
+			local input = fs.open(inputPath, "r")
+			await(input:seek(offset, "start"))
+			return stream.reader(input):limit(length)
+		end
 		local ok, prepared = pcall(function(): any
-			local input, offset = fs.open(inputPath, "r"), 0
+			local offset = 0
 			while offset < total do
 				local wanted = math.min(10 * 320 * 1024, total - offset)
-				local chunk = C.chunk(input, wanted)
-				if #chunk ~= wanted then C.fail("transfer_failed") end
-				local extra = {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + #chunk - 1, total)}
-				if offset + #chunk == total then
-					await(input:close())
+				local extra = {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + wanted - 1, total)}
+				if offset + wanted == total then
 					return {bytes = total, abort = abort, commit = function()
 						checkDestination()
-						return C.commit(function() return receipt(C.request("PUT", uploadURL, chunk, extra, true)) end)
+						return C.commit(function() return receipt(C.request("PUT", uploadURL, source(offset, wanted), extra, true)) end)
 					end}
 				end
-				local response = C.request("PUT", uploadURL, chunk, extra)
+				local response = C.request("PUT", uploadURL, source(offset, wanted), extra)
 				if response.statusCode ~= 202 then response.body:close(); C.fail("transfer_failed") end
 				local progress = C.decode(response)
-				if type(progress.nextExpectedRanges) ~= "table" or #progress.nextExpectedRanges ~= 1 or progress.nextExpectedRanges[1] ~= tostring(offset + #chunk) .. "-" then C.fail("transfer_failed") end
-				offset += #chunk
+				if type(progress.nextExpectedRanges) ~= "table" or #progress.nextExpectedRanges ~= 1 or progress.nextExpectedRanges[1] ~= tostring(offset + wanted) .. "-" then C.fail("transfer_failed") end
+				offset += wanted
 			end
 			return C.fail("transfer_failed")
 		end)

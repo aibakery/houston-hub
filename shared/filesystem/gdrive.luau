@@ -78,20 +78,25 @@ return {
 		C.decode(response, true)
 		local session = location and location[1]
 		if type(session) ~= "string" or string.sub(session, 1, 27) ~= "https://www.googleapis.com/" then C.fail("permission_denied") end
-		local input = fs.open(inputPath, "r")
-		local chunk, done = C.chunk(input, 1024 * 1024)
+		local input = stream.reader(fs.open(inputPath, "r"))
+		local part = await(input:chunk(1024 * 1024))
 		local bytes = 0
 		while true do
-			local nextChunk, nextDone = "", true
-			if not done then nextChunk, nextDone = C.chunk(input, 1024 * 1024); done = #nextChunk == 0 and nextDone end
+			local nextPart = nil
+			local done = part.done
+			if not done then
+				nextPart = await(input:chunk(1024 * 1024))
+				done = nextPart.size == 0 and nextPart.done
+				if done then nextPart.reader:close() end
+			end
 			if done then
-				await(input:close())
-				local total = bytes + #chunk
-				local range = if #chunk == 0 then "bytes */0" else string.format("bytes %d-%d/%d", bytes, total - 1, total)
+				input:close()
+				local total = bytes + part.size
+				local range = if part.size == 0 then "bytes */0" else string.format("bytes %d-%d/%d", bytes, total - 1, total)
 				return {bytes = total, commit = function()
 					C.changed(resolve, name, parent.id, if existing then existing.id else "")
 					return C.commit(function()
-						local final = C.request("PUT", session, chunk, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = range}, true)
+						local final = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = range}, true)
 						if final.statusCode ~= 200 and final.statusCode ~= 201 then final.body:close(); C.fail("commit_unknown") end
 						local receipt = C.decode(final)
 						if type(receipt.id) ~= "string" or receipt.id == "" or receipt.name ~= C.base(name) or tonumber(receipt.size) ~= total or existing and receipt.id ~= existing.id then C.fail("commit_unknown") end
@@ -99,11 +104,11 @@ return {
 					end)
 				end}
 			end
-			local progress = C.request("PUT", session, chunk, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/*", bytes, bytes + #chunk - 1)})
+			local progress = C.request("PUT", session, part.reader, {["Content-Type"] = "application/octet-stream", ["Content-Range"] = string.format("bytes %d-%d/*", bytes, bytes + part.size - 1)})
 			local acknowledged = progress.headers.range
-			if progress.statusCode ~= 308 or not acknowledged or acknowledged[1] ~= string.format("bytes=0-%d", bytes + #chunk - 1) then progress.body:close(); C.fail("transfer_failed") end
+			if progress.statusCode ~= 308 or not acknowledged or acknowledged[1] ~= string.format("bytes=0-%d", bytes + part.size - 1) then progress.body:close(); C.fail("transfer_failed") end
 			progress.body:close()
-			bytes += #chunk; chunk, done = nextChunk, nextDone
+			bytes += part.size; part = nextPart
 		end
 	end,
 	mkdir = function(name)

@@ -20,8 +20,9 @@ return {
 			if req.url == "https://tenant.up.1drv.com/session" then
 				if req.method == "DELETE" then return response(204, "") end
 				assert(req.method == "PUT")
-				if req.headers["Content-Range"][1] == "bytes 0-3276799/3276801" then assert(#req.body == 3276800); return response(202, {nextExpectedRanges = {if uploadMode == "bad-progress" then "1-" else "3276800-"}}) end
-				assert(req.body == "Z" and req.headers["Content-Range"][1] == "bytes 3276800-3276800/3276801")
+				local body = await(req.body:readAll())
+				if req.headers["Content-Range"][1] == "bytes 0-3276799/3276801" then assert(body == string.rep("a", 3276800)); return response(202, {nextExpectedRanges = {if uploadMode == "bad-progress" then "1-" else "3276800-"}}) end
+				assert(body == "Z" and req.headers["Content-Range"][1] == "bytes 3276800-3276800/3276801")
 				return response(201, {id = "uploaded", name = "new", size = 3276801})
 			end
 			if req.url == "https://tenant.files.1drv.com/download" then

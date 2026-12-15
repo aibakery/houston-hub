@@ -98,16 +98,18 @@ return {
 	upload = function(name, inputPath, _, overwrite)
 		local session = content("upload_session/start", {close = false}, "")
 		if type(session.session_id) ~= "string" or session.session_id == "" then C.fail("transfer_failed") end
-		local input, bytes = fs.open(inputPath, "r"), 0
+		local input, bytes = stream.reader(fs.open(inputPath, "r")), 0
 		while true do
-			local data, done = C.chunk(input, 1024 * 1024)
-			if #data > 0 then
-				content("upload_session/append_v2", {cursor = {session_id = session.session_id, offset = bytes}, close = false}, data, false, true)
-				bytes += #data
+			local part = await(input:chunk(1024 * 1024))
+			if part.size > 0 then
+				content("upload_session/append_v2", {cursor = {session_id = session.session_id, offset = bytes}, close = false}, part.reader, false, true)
+				bytes += part.size
+			else
+				part.reader:close()
 			end
-			if done then break end
+			if part.done then break end
 		end
-		await(input:close())
+		input:close()
 		return {bytes = bytes, commit = function()
 			return C.commit(function()
 				local result = content("upload_session/finish", {cursor = {session_id = session.session_id, offset = bytes}, commit = {path = path(name), mode = if overwrite then "overwrite" else "add", autorename = false, mute = true, strict_conflict = true}}, "", true)

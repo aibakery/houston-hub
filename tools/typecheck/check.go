@@ -26,7 +26,12 @@ type Readable = {
     read: (Readable, number) -> Operation<ReadResult>,
     readAll: (Readable, number?) -> Operation<string>,
 }
-type StreamReader = Readable & {close: (Readable) -> (), readPrefix: (Readable, number) -> Operation<string>}
+type StreamReader = Readable & {
+    close: (Readable) -> (),
+    readPrefix: (Readable, number) -> Operation<string>,
+    limit: (StreamReader, number) -> StreamReader,
+    chunk: (StreamReader, number) -> Operation<{reader:StreamReader,size:number,done:boolean}>,
+}
 type Reader = StreamReader | File
 -- Bytes held in memory; a buffer is copied when a call takes it.
 type Bytes = string | buffer
@@ -48,7 +53,7 @@ local await: <T>(Operation<T>, number?) -> T = nil :: any
 local awaitAll: ({Operation<any>}, number?) -> PackedResults<any> = nil :: any
 local http: {request: (HttpRequest) -> Operation<HttpResponse>} = nil :: any
 local multipart: {create: ({MultipartPart}) -> {body: StreamReader, contentType: string}} = nil :: any
-local stream: {concat:({ByteSource})->StreamReader} = nil :: any
+local stream: {reader:(Reader)->StreamReader,concat:({ByteSource})->StreamReader} = nil :: any
 type ZipEntry = {name:string,body:ByteSource,method:("deflate" | "store")?}
 type ZipEntryInfo = {name:string,size:number,compressedSize:number}
 type ZipArchive = {entries:{ZipEntryInfo},open:(ZipArchive,string)->StreamReader,close:(ZipArchive)->()}
@@ -65,8 +70,8 @@ local base64: {
 } = nil :: any
 type ShaOptions = {encoding:("hex" | "base64" | "raw")?}
 type ShaDigest = ((Bytes,ShaOptions?)->string) & ((Reader,ShaOptions?)->Operation<string>)
-local sha: {sha1:ShaDigest,sha256:ShaDigest,sha512:ShaDigest} = nil :: any
-local volume: {fail:(string)->never,publish:(HttpRequest)->Operation<HttpResponse>,sleep:(number)->Operation<nil>,requestId:()->string,root:()->string,limit:(Reader,number)->StreamReader,md5:ShaDigest} = nil :: any
+local sha: {md5:ShaDigest,sha1:ShaDigest,sha256:ShaDigest,sha512:ShaDigest} = nil :: any
+local volume: {fail:(string)->never,publish:(HttpRequest)->Operation<HttpResponse>,sleep:(number)->Operation<nil>,requestId:()->string,root:()->string} = nil :: any
 local tz: {toUtc:(string,string)->string,toLocal:(string,string)->string,vtimezone:(string,string)->string} = nil :: any
 type DbParam = string | number | boolean
 type DbQuery = {sql:string,params:({DbParam} | {[string]:DbParam})?,maxRows:number?,readOnly:boolean?}

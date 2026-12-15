@@ -28,14 +28,15 @@ return {
 			if req.url == "https://www.googleapis.com/session" then
 				state.puts += 1
 				local range = req.headers["Content-Range"][1]
-				state.uploaded ..= req.body
+				local body = if type(req.body) == "string" then req.body else await(req.body:readAll())
+				state.uploaded ..= body
 				if string.sub(range, -2) == "/*" then
 					assert(not req.publishing)
 					local last = #state.uploaded - (if state.mode == "ack" then 2 else 1)
 					return response(308, nil, {range = {"bytes=0-" .. tostring(last)}})
 				end
 				assert(req.publishing, "final content reached provider before commit")
-				assert(range == (if #state.payload == 0 then "bytes */0" else string.format("bytes %d-%d/%d", #state.uploaded - #req.body, #state.uploaded - 1, #state.payload)))
+				assert(range == (if #state.payload == 0 then "bytes */0" else string.format("bytes %d-%d/%d", #state.uploaded - #body, #state.uploaded - 1, #state.payload)))
 				if state.mode == "lost" then error("connection lost") end
 				return response(200, {id = if state.mode == "receipt" then nil else "published", name = state.metadata.name, size = tostring(#state.uploaded)})
 			end

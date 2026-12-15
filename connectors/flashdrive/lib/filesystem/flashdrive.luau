@@ -70,7 +70,7 @@ end
 local function source(path, offset, size)
 	local input = fs.open(path, "r")
 	await(input:seek(offset, "start"))
-	return volume.limit(input, size)
+	return stream.reader(input):limit(size)
 end
 local function multipart(route: string, input: string, total: number)
 	local endpoint = route .. "/multipart"
@@ -80,7 +80,7 @@ local function multipart(route: string, input: string, total: number)
 	for number = 1, count do
 		local offset = (number - 1) * size
 		local length = math.min(size, total - offset)
-		local digest = await(volume.md5(source(input, offset, length), {encoding = "base64"}))
+		local digest = await(sha.md5(source(input, offset, length), {encoding = "base64"}))
 		local targets = mutate("POST", endpoint, {action = "parts", parts = {{part_number = number, md5 = digest}}})
 		if type(targets.parts) ~= "table" or #targets.parts ~= 1 then C.fail("transfer_failed") end
 		local target = targets.parts[1]
