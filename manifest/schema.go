@@ -172,6 +172,12 @@ func Schema() ([]byte, error) {
 	props("OAuthAccount")["facts"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String(), "not": map[string]any{"enum": []string{"access_token", "refresh_token"}}}
 	props("OAuthAccount")["facts"].(map[string]any)["maxProperties"] = MaxFacts
 	props("OAuthAccount")["facts"].(map[string]any)["description"] = "Public string identities from the verified account response, bound to the connection. Names must differ from token_response.facts; at most 16 facts total. Refresh preserves them and reconnect cannot replace them."
+	props("CallbackQuery")["facts"].(map[string]any)["propertyNames"] = map[string]any{"pattern": nameRE.String(), "not": map[string]any{"enum": []string{"access_token", "refresh_token"}}}
+	props("CallbackQuery")["facts"].(map[string]any)["additionalProperties"] = map[string]any{"type": "string", "pattern": paramRE.String()}
+	props("CallbackQuery")["facts"].(map[string]any)["minProperties"] = 1
+	props("CallbackQuery")["facts"].(map[string]any)["maxProperties"] = MaxFacts
+	props("CallbackQuery")["facts"].(map[string]any)["description"] = "Facts the provider returns as query parameters on the authorization redirect, mapped to the parameter name, such as {\"realm_id\": \"realmId\"}. Values are 1 to 256 letters, digits, underscores or hyphens. The account URL must use every callback fact as a whole path segment, so authorization succeeds only when the new token reaches that identity."
+	props("OAuthAccount")["url"].(map[string]any)["description"] = "HTTPS URL with a literal origin. Path segments may name this method's callback facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile."
 	props("TokenResponse")["label"].(map[string]any)["description"] = "Account label from the initial token response, when no account request is declared."
 	props("TokenResponse")["scopes_unreported"].(map[string]any)["description"] = "token_response only: the provider reports granted scopes unreliably, so Houston keeps the requested scopes on the exchange and the previous ones on refresh. Requires checks that prove the grant; forbids scopes."
 
@@ -253,12 +259,12 @@ func Schema() ([]byte, error) {
 
 	props("AuthMethod")["refresh_response"] = map[string]any{"allOf": []any{props("AuthMethod")["refresh_response"], forbid("facts", "label")}}
 
-	manualKeys := []string{"brand", "authorize_url", "token_url", "client_id", "client_secret", "client_auth", "token_encoding", "token_headers", "pkce", "scopes", "hide_scopes", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "account", "shared", "api_key", "auth_config_id", "app"}
+	manualKeys := []string{"brand", "authorize_url", "token_url", "client_id", "client_secret", "client_auth", "token_encoding", "token_headers", "pkce", "scopes", "hide_scopes", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "callback_query", "account", "shared", "api_key", "auth_config_id", "app"}
 	manual := forbid(manualKeys...)
 	manual["required"] = []string{"config"}
 	oauth := forbid("config", "api_key", "auth_config_id", "app", "setup_url", "setup_params")
 	oauth["required"] = []string{"authorize_url", "token_url", "client_id"}
-	composio := forbid("setup_url", "setup_params", "scopes", "hide_scopes", "client_id", "client_secret", "config", "authorize_url", "token_url", "client_auth", "token_encoding", "token_headers", "pkce", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "shared")
+	composio := forbid("setup_url", "setup_params", "scopes", "hide_scopes", "client_id", "client_secret", "config", "authorize_url", "token_url", "client_auth", "token_encoding", "token_headers", "pkce", "scope_parameter", "scope_separator", "authorize_params", "token_params", "refresh_params", "token_response", "refresh_response", "require_refresh", "callback_query", "shared")
 	composio["required"] = []string{"api_key", "auth_config_id", "app"}
 	def("AuthMethod")["allOf"] = []any{
 		map[string]any{"if": condition("type", "manual"), "then": manual},

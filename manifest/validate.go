@@ -606,6 +606,12 @@ func (m *Manifest) template(s, mode string, used map[string]bool) error {
 var paramRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
 var brokerAppRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 var reservedParams = map[string]bool{"client_id": true, "client_secret": true, "state": true, "response_type": true, "redirect_uri": true, "code": true, "grant_type": true, "refresh_token": true, "code_verifier": true, "code_challenge": true, "code_challenge_method": true}
+var reservedCallbackParams = map[string]bool{"error": true, "error_description": true, "error_uri": true, "iss": true, "scope": true}
+
+// CallbackFactValue bounds a fact read from the authorization redirect. The
+// browser supplies it and it fills whole URL path segments, so it stays within
+// characters that need no escaping and cannot form a dot segment.
+var CallbackFactValue = regexp.MustCompile(`^[A-Za-z0-9_-]{1,256}$`)
 
 func HTTPSURL(s string, query bool) error {
 	u, e := url.Parse(s)
@@ -785,7 +791,13 @@ func (m *Manifest) validateOAuth(key string, a AuthMethod, used map[string]bool)
 	if e := validateInitialResponse(a); e != nil {
 		return e
 	}
+	if e := validateCallbackQuery(a); e != nil {
+		return e
+	}
 	if e := m.validateAccount(a, used); e != nil {
+		return e
+	}
+	if e := validateAccountURL(key, a); e != nil {
 		return e
 	}
 	if s := a.Shared; s != nil {
@@ -829,12 +841,85 @@ func (m *Manifest) validateScopes(groups []ScopeGroup, used map[string]bool) err
 	return nil
 }
 
+func validateCallbackQuery(a AuthMethod) error {
+	if a.CallbackQuery == nil {
+		return nil
+	}
+	if len(a.CallbackQuery.Facts) == 0 {
+		return fmt.Errorf("callback_query requires facts")
+	}
+	for name, param := range a.CallbackQuery.Facts {
+		if !nameRE.MatchString(name) || name == "access_token" || name == "refresh_token" {
+			return fmt.Errorf("invalid or reserved OAuth fact name %s", name)
+		}
+		if !paramRE.MatchString(param) || reservedParams[param] || reservedCallbackParams[param] {
+			return fmt.Errorf("reserved or invalid callback parameter %s", param)
+		}
+		_, token := a.TokenResponse.Facts[name]
+		account := false
+		if a.Account != nil {
+			_, account = a.Account.Facts[name]
+		}
+		if token || account {
+			return fmt.Errorf("OAuth fact %s has multiple sources", name)
+		}
+	}
+	if a.Account == nil {
+		return fmt.Errorf("callback_query facts require an account request that verifies them")
+	}
+	return nil
+}
+
+// validateAccountURL keeps the account request's origin literal. Its path may
+// name this method's callback facts, whose values Houston checks against
+// CallbackFactValue, as whole segments, and must name every one: a successful
+// request with the new token then proves the provider granted access to the
+// identity the browser reported.
+func validateAccountURL(key string, a AuthMethod) error {
+	if a.Account == nil {
+		return nil
+	}
+	parts, err := parseTemplate(a.Account.URL)
+	if err != nil {
+		return err
+	}
+	var sample strings.Builder
+	named := map[string]bool{}
+	for i, part := range parts {
+		if len(part.refs) == 0 {
+			sample.WriteString(part.text)
+			continue
+		}
+		p := strings.Split(part.refs[0], ".")
+		if len(part.refs) != 1 || len(p) != 3 || p[0] != "auth" || p[1] != key || a.CallbackFacts()[p[2]] == "" {
+			return fmt.Errorf("account URL may only name this method's callback facts")
+		}
+		before := sample.String()
+		rest, literal := strings.CutPrefix(before, "https://")
+		next := ""
+		if i+1 < len(parts) {
+			next = parts[i+1].text
+		}
+		if !literal || strings.Index(rest, "/") < 1 || !strings.HasSuffix(before, "/") || strings.Contains(before, "?") || i+1 < len(parts) && !strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "?") {
+			return fmt.Errorf("account URL facts must fill whole path segments")
+		}
+		named[p[2]] = true
+		sample.WriteString("value")
+	}
+	if e := HTTPSURL(sample.String(), true); e != nil {
+		return e
+	}
+	for name := range a.CallbackFacts() {
+		if !named[name] {
+			return fmt.Errorf("account URL must use callback fact %s", name)
+		}
+	}
+	return nil
+}
+
 func (m *Manifest) validateAccount(a AuthMethod, used map[string]bool) error {
 	if a.Account != nil {
 		c := a.Account
-		if e := HTTPSURL(c.URL, true); e != nil {
-			return e
-		}
 		if c.Method != "" && c.Method != "GET" && c.Method != "POST" {
 			return fmt.Errorf("invalid account method")
 		}
@@ -885,6 +970,9 @@ func (m *Manifest) validateAccount(a AuthMethod, used map[string]bool) error {
 func (m *Manifest) validateComposio(a AuthMethod, used map[string]bool) error {
 	if a.Account != nil && len(a.Account.Facts) > 0 {
 		return fmt.Errorf("account facts require OAuth")
+	}
+	if err := validateAccountURL("", a); err != nil {
+		return err
 	}
 	if a.Brand != "" && !slices.Contains(Brands, a.Brand) {
 		return fmt.Errorf("invalid brand")

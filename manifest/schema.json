@@ -81,6 +81,7 @@
               "authorize_params": false,
               "authorize_url": false,
               "brand": false,
+              "callback_query": false,
               "client_auth": false,
               "client_id": false,
               "client_secret": false,
@@ -146,6 +147,7 @@
             "properties": {
               "authorize_params": false,
               "authorize_url": false,
+              "callback_query": false,
               "client_auth": false,
               "client_id": false,
               "client_secret": false,
@@ -250,6 +252,9 @@
             "discord"
           ],
           "type": "string"
+        },
+        "callback_query": {
+          "$ref": "#/$defs/CallbackQuery"
         },
         "client_auth": {
           "enum": [
@@ -439,6 +444,34 @@
         }
       },
       "required": [],
+      "type": "object"
+    },
+    "CallbackQuery": {
+      "additionalProperties": false,
+      "properties": {
+        "facts": {
+          "additionalProperties": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "type": "string"
+          },
+          "description": "Facts the provider returns as query parameters on the authorization redirect, mapped to the parameter name, such as {\"realm_id\": \"realmId\"}. Values are 1 to 256 letters, digits, underscores or hyphens. The account URL must use every callback fact as a whole path segment, so authorization succeeds only when the new token reaches that identity.",
+          "maxProperties": 16,
+          "minProperties": 1,
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "access_token",
+                "refresh_token"
+              ]
+            },
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "facts"
+      ],
       "type": "object"
     },
     "ConnectionLabelRequest": {
@@ -1330,6 +1363,7 @@
           "type": "string"
         },
         "url": {
+          "description": "HTTPS URL with a literal origin. Path segments may name this method's callback facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile.",
           "type": "string"
         }
       },

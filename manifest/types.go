@@ -178,6 +178,7 @@ type AuthMethod struct {
 	TokenParams     map[string]string `json:"token_params,omitempty"`
 	RefreshParams   map[string]string `json:"refresh_params,omitempty"`
 	TokenResponse   TokenResponse     `json:"token_response,omitempty"`
+	CallbackQuery   *CallbackQuery    `json:"callback_query,omitempty"`
 	RefreshResponse TokenResponse     `json:"refresh_response,omitempty"`
 	RequireRefresh  bool              `json:"require_refresh,omitempty"`
 	Account         *OAuthAccount     `json:"account,omitempty"`
@@ -220,6 +221,13 @@ type ResponseCheck struct {
 	Op    string `json:"op"`
 	Value any    `json:"value,omitempty"`
 }
+
+// CallbackQuery binds facts the provider returns as query parameters on the
+// authorization redirect. The browser carries them, so the account request must
+// use each one before Houston accepts the authorization.
+type CallbackQuery struct {
+	Facts map[string]string `json:"facts"`
+}
 type OAuthAccount struct {
 	URL      string                 `json:"url"`
 	Method   string                 `json:"method,omitempty"`
@@ -236,6 +244,9 @@ func (a AuthMethod) FactNames() []string {
 	for name := range a.TokenResponse.Facts {
 		names = append(names, name)
 	}
+	for name := range a.CallbackFacts() {
+		names = append(names, name)
+	}
 	if a.Account != nil {
 		for name := range a.Account.Facts {
 			names = append(names, name)
@@ -246,11 +257,21 @@ func (a AuthMethod) FactNames() []string {
 
 func (a AuthMethod) HasFact(name string) bool {
 	_, token := a.TokenResponse.Facts[name]
+	_, callback := a.CallbackFacts()[name]
 	account := false
 	if a.Account != nil {
 		_, account = a.Account.Facts[name]
 	}
-	return token || account
+	return token || callback || account
+}
+
+// CallbackFacts maps each fact bound from the authorization redirect to its
+// query parameter.
+func (a AuthMethod) CallbackFacts() map[string]string {
+	if a.CallbackQuery == nil {
+		return nil
+	}
+	return a.CallbackQuery.Facts
 }
 
 type OAuthShared struct {

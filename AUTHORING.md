@@ -639,6 +639,21 @@ a bound fact is rejected and the user must add a new connection, so bind stable
 identifiers only and use a repeatable `connection_label` request for display names. Fixtures set
 `scenario.facts = {guild_id = "1"}`; undeclared names are rejected.
 
+Some providers return an identity only as a query parameter on the
+authorization redirect: QuickBooks sends the company as `realmId`. Bind it with
+`"callback_query": {"facts": {"realm_id": "realmId"}}`, which maps each fact to
+its parameter. The browser carries these values, so Houston accepts each only
+as 1 to 256 letters, digits, underscores or hyphens, read before the code
+exchange. The method must also declare an `account` request whose URL uses
+every callback fact as a whole path segment, such as
+`https://quickbooks.api.intuit.com/v3/company/{{auth.oauth.realm_id}}/companyinfo/{{auth.oauth.realm_id}}`.
+Authorization succeeds only when that request succeeds with the new token, so
+a connection can never bind an identity its grant cannot reach. Callback facts
+then behave like token-response facts: refreshes keep them, a reconnect that
+reports another value is refused, and fixtures set them through
+`scenario.facts`. Account URLs may name callback facts only, always as whole
+path segments after a literal `https://` origin.
+
 Houston rejects a token whose response reports granted scopes that lack a
 requested one. A provider that reports scopes unreliably, such as Discord, which
 answers a `bot` install with an empty `scope`, sets `"scopes_unreported": true`
