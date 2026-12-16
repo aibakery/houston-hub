@@ -131,7 +131,7 @@ Set the optional root `private_networks` boolean to `true` to let connections
 reach their server through one of the workspace's private networks. Houston
 accepts it only when:
 
-- a config field has `"format": "host"` (see [Settings and authentication](#settings-and-authentication));
+- a required config field without `if` has `"format": "host"` (see [Settings and authentication](#settings-and-authentication));
 - a rule uses that field as its whole value: `"{{config.host}}"` in `match.host`
   or as `action.connection.host`;
 - every rule's protocol is `postgres`, `mysql`, `clickhouse`, `redis` or `http`;
@@ -746,7 +746,7 @@ or masked display) that holds a server address: a host name such as
 info are refused; write international names in their `xn--` form. A field used
 only as an HTTP `match.host` may end with a port, such as `dav.example.com:8443`
 or `[fd7a::1]:8443`. A host that a database, IMAP or storage rule connects to takes
-no port: the rule's `port` or the protocol default sets it. Houston checks the
+no port: the rule's `port` or the protocol default sets it. An IPv6 address is written in brackets when the field accepts a port, as in `[fd7a::1]`, and bare otherwise. A name whose last label is all digits must be a valid IPv4 address. Houston checks the
 value when a person saves it and shows the error in their language, so help notes
 need not repeat these rules. Saved values are not checked again when a connection
 follows a new release. A `default` must pass the same check. The value stays a

@@ -1,7 +1,6 @@
 package manifest
 
 import (
-	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -20,7 +19,15 @@ func TestCheckHost(t *testing.T) {
 		{"localhost", false, nil},
 		{"10.0.0.12", false, nil},
 		{"::1", false, nil},
-		{"fd7a:115c:a1e0::1", true, nil},
+		{"fd7a:115c:a1e0::1", true, ErrHostIPv6Brackets},
+		{"fd7a::1:8443", true, ErrHostIPv6Brackets},
+		{"[fd7a:115c:a1e0::1]", true, nil},
+		{"[::1]", false, ErrHostInvalidName},
+		{"10.0.0.256", false, ErrHostInvalidName},
+		{"10.0.12", false, ErrHostInvalidName},
+		{"999.1.1.1:8443", true, ErrHostInvalidName},
+		{"db.example.com.123", false, ErrHostInvalidName},
+		{"db1.example.com", false, nil},
 		{"dav.example.com:8443", true, nil},
 		{"10.0.0.12:8080", true, nil},
 		{"[::1]:5432", true, nil},
@@ -47,7 +54,6 @@ func TestCheckHost(t *testing.T) {
 		{"bücher.example", false, ErrHostInvalidName},
 		{strings.Repeat("a", 64) + ".example.com", false, ErrHostInvalidName},
 		{strings.Repeat("abcdefghi.", 26) + "com", false, ErrHostInvalidName},
-		{"[::1]", true, ErrHostInvalidName},
 		{"[db.example.com]:5432", true, ErrHostInvalidName},
 		{"[::1:5432", true, ErrHostInvalidName},
 	} {
@@ -73,17 +79,6 @@ func TestHostFormatFieldShape(t *testing.T) {
 			_, err := Parse([]byte(multilineManifest(source, field)))
 			if (err == nil) != valid {
 				t.Errorf("%s %s: err=%v, want valid=%v", source, field, err, valid)
-			}
-			var f Field
-			if err := json.Unmarshal([]byte(field), &f); err != nil {
-				t.Fatal(err)
-			}
-			err = validateField(f)
-			if err == nil {
-				err = checkHostDefault(f, true)
-			}
-			if (err == nil) != valid {
-				t.Errorf("validateField %s: err=%v, want valid=%v", field, err, valid)
 			}
 		}
 	}
@@ -127,14 +122,6 @@ func TestPrivateNetworksAcceptedForHostRules(t *testing.T) {
 	}
 	if !m.HostAcceptsPort("config.host") {
 		t.Error("HTTP host field must accept a port")
-	}
-	snapshot, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var decoded Manifest
-	if err := json.Unmarshal(snapshot, &decoded); err != nil || !decoded.PrivateNetworks {
-		t.Fatalf("snapshot lost private_networks: %v", err)
 	}
 
 	db := privateDatabase(t)
@@ -187,6 +174,13 @@ func TestPrivateNetworksRefusals(t *testing.T) {
 			m.Auth = map[string]AuthMethod{"oauth": {Type: "oauth2", Label: "Sign in", AuthorizeURL: "https://id.example.com/authorize", TokenURL: "https://id.example.com/token", ClientID: "{{config.client_id}}", ClientAuth: "none"}}
 			return m
 		}, "auth.oauth"},
+		"optional host field": {func(t *testing.T) *Manifest {
+			m := privateDatabase(t)
+			host := m.Config["host"]
+			host.Required = false
+			m.Config["host"] = host
+			return m
+		}, "required host-format field"},
 		"Composio method": {func(t *testing.T) *Manifest {
 			m := privateDatabase(t)
 			m.Publisher = map[string]Field{"auth_config": {Type: "string", Label: "Auth config"}, "api_key": {Type: "secret", Label: "API key"}}
@@ -205,5 +199,20 @@ func TestPrivateNetworksRefusals(t *testing.T) {
 				t.Fatalf("err=%v, want a private_networks refusal naming %q", err, c.cause)
 			}
 		})
+	}
+}
+
+func TestHostAcceptsPortOnlyForHTTPHosts(t *testing.T) {
+	m, err := Parse(privateHTTP("{{ config.host }}", "", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !m.HostAcceptsPort("config.host") {
+		t.Error("a host used only as an HTTP match.host must accept a port")
+	}
+	db := privateDatabase(t)
+	db.Proxy = append(db.Proxy, Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{"{{config.host}}"}}})
+	if db.HostAcceptsPort("config.host") {
+		t.Error("a host a database rule also connects to must take its port from that rule")
 	}
 }

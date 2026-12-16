@@ -1141,7 +1141,7 @@
           "type": "string"
         },
         "private_networks": {
-          "description": "Let connections reach their host through a workspace private network. Requires a config field with format host that a rule uses whole, as match.host or action.connection.host; only postgres, mysql, clickhouse, redis and http rules; and no OAuth or Composio method.",
+          "description": "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or action.connection.host; only postgres, mysql, clickhouse, redis and http rules; and no OAuth or Composio method.",
           "type": "boolean"
         },
         "proxy": {

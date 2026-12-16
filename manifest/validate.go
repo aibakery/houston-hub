@@ -270,7 +270,7 @@ func (m *Manifest) Validate() error {
 			if e := validateField(f); e != nil {
 				return fmt.Errorf("%s.%s: %w", source, n, e)
 			}
-			if e := checkHostDefault(f, m.HostAcceptsPort(source+"."+n)); e != nil {
+			if e := m.checkHostDefault(f, source+"."+n); e != nil {
 				return fmt.Errorf("%s.%s: %w", source, n, e)
 			}
 			if e := m.validatePredicate(f.If, source, used); e != nil {
@@ -308,7 +308,7 @@ func (m *Manifest) Validate() error {
 				if e := validateField(f); e != nil {
 					return fmt.Errorf("auth.%s.%s: %w", k, n, e)
 				}
-				if e := checkHostDefault(f, m.HostAcceptsPort("auth."+k+"."+n)); e != nil {
+				if e := m.checkHostDefault(f, "auth."+k+"."+n); e != nil {
 					return fmt.Errorf("auth.%s.%s: %w", k, n, e)
 				}
 				if f.ReauthorizeOnChange != nil {

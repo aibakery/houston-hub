@@ -3,8 +3,11 @@
 package manifest
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,18 +19,20 @@ const FormatHost = "host"
 
 // Host value errors, one per cause a person can fix. Houston translates them.
 var (
-	ErrHostEmpty       = errors.New("host is empty")
-	ErrHostScheme      = errors.New("host must not include a scheme such as https://")
-	ErrHostUserInfo    = errors.New("host must not include a user name or password")
-	ErrHostPath        = errors.New("host must not include a path, query or fragment")
-	ErrHostPort        = errors.New("host must not include a port; use the port setting")
-	ErrHostInvalidPort = errors.New("port must be a number from 1 to 65535")
-	ErrHostInvalidName = errors.New("host must be a host name or an IP address")
+	ErrHostEmpty        = errors.New("host is empty")
+	ErrHostScheme       = errors.New("host must not include a scheme such as https://")
+	ErrHostUserInfo     = errors.New("host must not include a user name or password")
+	ErrHostPath         = errors.New("host must not include a path, query or fragment")
+	ErrHostPort         = errors.New("host must not include a port")
+	ErrHostInvalidPort  = errors.New("port must be a number from 1 to 65535")
+	ErrHostIPv6Brackets = errors.New("an IPv6 address must be written in brackets, as in [fd7a::1]")
+	ErrHostInvalidName  = errors.New("host must be a host name or an IP address")
 )
 
 // CheckHost checks a host-format value as a person enters it: a host name, an
-// IPv4 address or an IPv6 address, with an optional :port when allowPort is
-// set. An IPv6 address with a port is written in brackets, as in [::1]:5432.
+// IPv4 address or an IPv6 address. When allowPort is set (a host used only as
+// an HTTP match host) the value may end with :port, and an IPv6 address is
+// written in brackets, as in [fd7a::1]:8443; otherwise IPv6 is written bare.
 // Saved values are never checked again, so ValidateValue does not call it.
 func CheckHost(value string, allowPort bool) error {
 	switch {
@@ -44,14 +49,21 @@ func CheckHost(value string, allowPort bool) error {
 	if rest, bracketed := strings.CutPrefix(value, "["); bracketed {
 		address, suffix, closed := strings.Cut(rest, "]")
 		port, hasPort = strings.CutPrefix(suffix, ":")
-		if !closed || !hasPort || !strings.Contains(address, ":") {
+		if !closed || !strings.Contains(address, ":") || net.ParseIP(address) == nil || suffix != "" && !hasPort {
+			return ErrHostInvalidName
+		}
+		if !allowPort && !hasPort {
 			return ErrHostInvalidName
 		}
 		host = address
-	} else if strings.Count(value, ":") == 1 {
+	} else if strings.Count(value, ":") > 1 {
+		if allowPort {
+			return ErrHostIPv6Brackets
+		}
+	} else if strings.Contains(value, ":") {
 		host, port, hasPort = strings.Cut(value, ":")
 	}
-	if !ValidHost(host) {
+	if !ValidHost(host) || net.ParseIP(host) == nil && numericLabel(host) {
 		return ErrHostInvalidName
 	}
 	if !hasPort {
@@ -67,52 +79,70 @@ func CheckHost(value string, allowPort bool) error {
 	return nil
 }
 
+func numericLabel(host string) bool {
+	labels := strings.Split(strings.TrimSuffix(host, "."), ".")
+	return strings.Trim(labels[len(labels)-1], "0123456789") == ""
+}
+
 // HostAcceptsPort reports whether a host-format field's value may end with
-// :port. ref names the field, such as config.host. A host that a native rule
-// (a database, IMAP or storage server) connects to takes its port from the
-// rule, so only fields used solely as HTTP hosts accept one.
+// :port. ref names the field, such as config.host. A field that any non-HTTP
+// rule uses (a database, IMAP or storage server) takes its port from that rule,
+// so only fields used by HTTP rules alone, where match.host is always a whole
+// reference, accept one.
 func (m *Manifest) HostAcceptsPort(ref string) bool {
 	for _, rule := range m.Proxy {
-		for _, host := range rule.nativeHosts() {
-			if refs, err := TemplateReferences(host); err == nil && slices.Contains(refs, ref) {
-				return false
-			}
+		if rule.Match.Protocol == "http" {
+			continue
+		}
+		data, err := json.Marshal(rule)
+		var tree any
+		if err != nil || json.Unmarshal(data, &tree) != nil {
+			return false
+		}
+		used := false
+		eachString(tree, func(s string) {
+			refs, err := TemplateReferences(s)
+			used = used || err == nil && slices.Contains(refs, ref)
+		})
+		if used {
+			return false
 		}
 	}
 	return true
 }
 
-func (p Proxy) nativeHosts() []string {
-	var hosts []string
-	a := p.Action
-	if a.Connection != nil {
-		hosts = append(hosts, a.Connection.Host)
+func eachString(v any, f func(string)) {
+	switch v := v.(type) {
+	case string:
+		f(v)
+	case []any:
+		for _, item := range v {
+			eachString(item, f)
+		}
+	case map[string]any:
+		for _, item := range v {
+			eachString(item, f)
+		}
 	}
-	if a.SMTP != nil {
-		hosts = append(hosts, a.SMTP.Connection.Host)
+}
+
+// wholeReference returns the one reference s consists of, such as config.host
+// for {{ config.host }}.
+func wholeReference(s string) (string, bool) {
+	parts, err := parseTemplate(s)
+	if err != nil || len(parts) != 1 || len(parts[0].refs) != 1 {
+		return "", false
 	}
-	if a.SFTP != nil {
-		hosts = append(hosts, a.SFTP.Host)
-	}
-	if a.FTP != nil {
-		hosts = append(hosts, a.FTP.Host)
-	}
-	if a.SMB != nil {
-		hosts = append(hosts, a.SMB.Host)
-	}
-	if a.NFS != nil {
-		hosts = append(hosts, a.NFS.Host)
-	}
-	return hosts
+	return parts[0].refs[0], true
 }
 
 // checkHostDefault checks a host-format field's default as a person's entry.
-func checkHostDefault(f Field, allowPort bool) error {
+func (m *Manifest) checkHostDefault(f Field, ref string) error {
 	if f.Format != FormatHost || f.Default == nil {
 		return nil
 	}
 	value, _ := f.Default.(string)
-	if err := CheckHost(value, allowPort); err != nil {
+	if err := CheckHost(value, m.HostAcceptsPort(ref)); err != nil {
 		return fmt.Errorf("invalid default: %w", err)
 	}
 	return nil
@@ -137,17 +167,14 @@ var errFormat = errors.New("format must be json or pem on a multiline string, or
 var privateNetworkProtocols = []string{"postgres", "mysql", "clickhouse", "redis", "http"}
 
 // validatePrivateNetworks accepts the private_networks flag only for a
-// connector whose rules reach a host-format config field over supported
-// protocols, and whose sign-in never finishes in a browser callback.
+// connector whose rules reach a required, unconditional host-format config
+// field over supported protocols, and whose sign-in never finishes in a
+// browser callback.
 func (m *Manifest) validatePrivateNetworks() error {
 	if !m.PrivateNetworks {
 		return nil
 	}
-	hostField := false
-	for _, f := range m.Config {
-		hostField = hostField || f.Format == FormatHost
-	}
-	if !hostField {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(m.Config)), func(f Field) bool { return f.Format == FormatHost }) {
 		return fmt.Errorf("private_networks requires a config field with format host")
 	}
 	used := false
@@ -159,10 +186,10 @@ func (m *Manifest) validatePrivateNetworks() error {
 		if rule.Action.Connection != nil {
 			hosts = append(slices.Clone(hosts), rule.Action.Connection.Host)
 		}
-		used = used || slices.ContainsFunc(hosts, m.hostFieldReference)
+		used = used || slices.ContainsFunc(hosts, m.requiredHostReference)
 	}
 	if !used {
-		return fmt.Errorf("private_networks requires a proxy rule whose match.host or action.connection.host is exactly {{config.<field>}} for a host-format field")
+		return fmt.Errorf("private_networks requires a proxy rule whose match.host or action.connection.host is exactly {{config.<field>}} for a required host-format field without if")
 	}
 	for name, method := range m.Auth {
 		if method.RequiresAuthorization() {
@@ -172,13 +199,11 @@ func (m *Manifest) validatePrivateNetworks() error {
 	return nil
 }
 
-// hostFieldReference reports whether s is exactly one reference to a
-// host-format config field, such as {{ config.host }}.
-func (m *Manifest) hostFieldReference(s string) bool {
-	parts, err := parseTemplate(s)
-	if err != nil || len(parts) != 1 || len(parts[0].refs) != 1 {
-		return false
-	}
-	name, config := strings.CutPrefix(parts[0].refs[0], "config.")
-	return config && m.Config[name].Format == FormatHost
+// requiredHostReference reports whether s is exactly one reference to a
+// required, unconditional host-format config field, such as {{ config.host }}.
+func (m *Manifest) requiredHostReference(s string) bool {
+	ref, ok := wholeReference(s)
+	name, config := strings.CutPrefix(ref, "config.")
+	f := m.Config[name]
+	return ok && config && f.Format == FormatHost && f.Required && f.If == ""
 }
