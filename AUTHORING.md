@@ -127,6 +127,16 @@ Workspace admins can't add a connection the policy refuses, and once a release
 sets a policy, Houston removes the connector's existing connections of the other
 kind with their credentials.
 
+Set the optional root `private_networks` boolean to `true` to let connections
+reach their server through one of the workspace's private networks. Houston
+accepts it only when:
+
+- a required config field without `if` has `"format": "host"` (see [Settings and authentication](#settings-and-authentication));
+- a rule uses that field as its whole value: `"{{config.host}}"` in `match.host`
+  or as `action.connection.host`;
+- every rule's protocol is `postgres`, `mysql`, `clickhouse`, `redis` or `http`;
+- no auth method is `oauth2` or `composio`, whose sign-in ends in a browser callback.
+
 
 ```json
 {
@@ -702,7 +712,8 @@ value is accepted, including arrays and scalars; an optional field may be omitte
 but an explicitly empty string is invalid. Connector code must still validate the
 structure and meaning before using it. Secret fields also accept `multiline: true`
 for private keys and certificate chains: their controls stay concealed and preserve
-line breaks. Secrets cannot use `format`; formats apply only to plain strings.
+line breaks. Secrets cannot use `format`; formats apply only to plain strings,
+and `json` and `pem` only to multiline ones.
 Multiline fields cannot use masked string display or choices.
 The same metadata works for publisher, connection, and manual-auth settings.
 When a JSON editor should start with an example people can change, put that JSON
@@ -728,6 +739,18 @@ Conditional required fields are required only while active, for example:
 Inactive fields are omitted from forms and runtime config; a save cannot submit
 values for them. Previously saved inactive values can be reused when reactivated.
 Unsaved edits to a field are discarded when its condition becomes inactive.
+
+Use `"format": "host"` on a single-line plain string (no `multiline`, `options`
+or masked display) that holds a server address: a host name such as
+`db.example.com`, an IPv4 address or an IPv6 address. Scheme, path, query and user
+info are refused; write international names in their `xn--` form. A field used
+only as an HTTP `match.host` may end with a port, such as `dav.example.com:8443`
+or `[fd7a::1]:8443`. A host that a database, IMAP or storage rule connects to takes
+no port: the rule's `port` or the protocol default sets it. An IPv6 address is written in brackets when the field accepts a port, as in `[fd7a::1]`, and bare otherwise. A name whose last label is all digits must be a valid IPv4 address. Houston checks the
+value when a person saves it and shows the error in their language, so help notes
+need not repeat these rules. Saved values are not checked again when a connection
+follows a new release. A `default` must pass the same check. The value stays a
+string, read as `{{config.host}}`.
 
 ### Re-authorization
 

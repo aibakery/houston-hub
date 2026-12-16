@@ -801,16 +801,50 @@
           },
           "then": {
             "properties": {
-              "multiline": {
-                "const": true
-              },
               "type": {
                 "const": "string"
               }
+            }
+          }
+        },
+        {
+          "else": {
+            "if": {
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "multiline": {
+                  "const": true
+                }
+              },
+              "required": [
+                "multiline"
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "format": {
+                "const": "host"
+              }
             },
             "required": [
-              "multiline"
+              "format"
             ]
+          },
+          "then": {
+            "properties": {
+              "display": {
+                "const": "plain"
+              },
+              "multiline": {
+                "const": false
+              },
+              "options": false
+            }
           }
         }
       ],
@@ -841,10 +875,11 @@
           "type": "string"
         },
         "format": {
-          "description": "json requires valid JSON and pem one or more PEM certificates; the string value is preserved and connectors validate its meaning.",
+          "description": "json requires valid JSON and pem one or more PEM certificates, both on multiline strings; the string value is preserved and connectors validate its meaning. host marks a single-line string holding a host name or IP address with an optional :port, never a scheme, path or user info; Houston checks it when a person saves it. A host that a native rule connects to takes no port.",
           "enum": [
             "json",
-            "pem"
+            "pem",
+            "host"
           ],
           "type": "string"
         },
@@ -1104,6 +1139,10 @@
         "name": {
           "minLength": 1,
           "type": "string"
+        },
+        "private_networks": {
+          "description": "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or action.connection.host; only postgres, mysql, clickhouse, redis and http rules; and no OAuth or Composio method.",
+          "type": "boolean"
         },
         "proxy": {
           "items": {

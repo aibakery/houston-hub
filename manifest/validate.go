@@ -20,8 +20,9 @@ const MaxInteger = 9007199254740991
 // Brands are the providers whose official branding an OAuth connect button can show.
 var Brands = []string{"google", "microsoft", "dropbox", "slack", "notion", "github", "linear", "figma", "discord"}
 
-// formats are the string field formats whose values the server validates.
-var formats = []string{"json", "pem"}
+// formats are the string field formats. ValidateValue checks json and pem
+// values; host values are checked only when a person saves them (CheckHost).
+var formats = []string{"json", "pem", FormatHost}
 
 func ValidateValue(f Field, v any) error {
 	if f.Type == "markdown" {
@@ -131,8 +132,8 @@ func validateField(f Field) error {
 	if f.Multiline && (f.Type != "string" && f.Type != "secret" || f.Display == "masked" || len(f.Options) > 0) {
 		return fmt.Errorf("multiline requires a plain string or secret without options")
 	}
-	if f.Format != "" && (!slices.Contains(formats, f.Format) || !f.Multiline || f.Type != "string") {
-		return fmt.Errorf("format must be json or pem and requires a multiline string")
+	if f.Format != "" && !formatFits(f.Format, f.Type, f.Multiline, f.Options != nil, f.Display) {
+		return errFormat
 	}
 	if f.Options != nil {
 		if f.Type != "string" || len(f.Options) == 0 {
@@ -269,6 +270,9 @@ func (m *Manifest) Validate() error {
 			if e := validateField(f); e != nil {
 				return fmt.Errorf("%s.%s: %w", source, n, e)
 			}
+			if e := m.checkHostDefault(f, source+"."+n); e != nil {
+				return fmt.Errorf("%s.%s: %w", source, n, e)
+			}
 			if e := m.validatePredicate(f.If, source, used); e != nil {
 				return fmt.Errorf("%s.%s.if: %w", source, n, e)
 			}
@@ -302,6 +306,9 @@ func (m *Manifest) Validate() error {
 					return fmt.Errorf("invalid auth field name")
 				}
 				if e := validateField(f); e != nil {
+					return fmt.Errorf("auth.%s.%s: %w", k, n, e)
+				}
+				if e := m.checkHostDefault(f, "auth."+k+"."+n); e != nil {
 					return fmt.Errorf("auth.%s.%s: %w", k, n, e)
 				}
 				if f.ReauthorizeOnChange != nil {
@@ -367,7 +374,7 @@ func (m *Manifest) Validate() error {
 			}
 		}
 	}
-	return nil
+	return m.validatePrivateNetworks()
 }
 
 // MaxAccessRows and MaxAccessLevels bound the access matrix a form can present.
@@ -1065,8 +1072,12 @@ func checkPresence(data []byte) error {
 					return fmt.Errorf("multiline forbidden with options")
 				}
 			}
-			if value, ok := f["format"]; ok && (!slices.Contains(formats, fmt.Sprint(value)) || f["multiline"] != true || t != "string") {
-				return fmt.Errorf("format must be json or pem and requires a multiline string")
+			if value, ok := f["format"]; ok {
+				_, options := f["options"]
+				display, _ := f["display"].(string)
+				if !formatFits(fmt.Sprint(value), t, f["multiline"] == true, options, display) {
+					return errFormat
+				}
 			}
 			for _, k := range []string{"placeholder", "min_length", "max_length"} {
 				if _, ok := f[k]; ok && t != "string" && t != "secret" {

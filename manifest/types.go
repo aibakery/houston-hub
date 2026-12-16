@@ -21,6 +21,7 @@ type Manifest struct {
 	Setup           string                `json:"setup,omitempty"`
 	Warning         string                `json:"warning,omitempty"`
 	Stateless       bool                  `json:"stateless,omitempty"`
+	PrivateNetworks bool                  `json:"private_networks,omitempty"`
 	Connections     ConnectionPolicy      `json:"connections,omitempty"`
 	Icon            string                `json:"icon,omitempty"`
 	VerificationKey string                `json:"verification_key,omitempty"`
