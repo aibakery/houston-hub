@@ -1363,7 +1363,7 @@
           "type": "string"
         },
         "url": {
-          "description": "HTTPS URL with a literal origin. Path segments may name this method's callback or token-response facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile.",
+          "description": "HTTPS URL with a literal origin. Path segments may name this method's callback facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile.",
           "type": "string"
         }
       },

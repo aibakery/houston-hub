@@ -39,8 +39,13 @@ func TestCallbackFactsValidation(t *testing.T) {
 		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/id-{{auth.oauth.realm_id}}`, "whole path segments"},
 		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo?id={{auth.oauth.realm_id}}`, "whole path segments"},
 		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/{{auth.oauth.realm_id}}.json`, "whole path segments"},
-		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/{{auth.oauth.access_token}}`, "callback or token-response facts"},
-		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/{{publisher.client_id}}`, "callback or token-response facts"},
+		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/{{auth.oauth.access_token}}`, "may only name this method's callback facts"},
+		{`/companyinfo/{{auth.oauth.realm_id}}`, `/companyinfo/{{publisher.client_id}}`, "may only name this method's callback facts"},
+		{`https://api.example.com/v3/company/{{auth.oauth.realm_id}}`, `HTTPS://{{auth.oauth.realm_id}}`, "whole path segments"},
+		{`"pkce":"none",`, `"pkce":"none","token_response":{"facts":{"team_id":"/team"}},`, ""},
+		{`"callback_query":{"facts":{"realm_id":"realmId"}},
+  "account":{"url":"https://api.example.com/v3/company/{{auth.oauth.realm_id}}/companyinfo/{{auth.oauth.realm_id}}"`, `"callback_query":{"facts":{"realm_id":"realmId"}},"token_response":{"facts":{"team_id":"/team"}},
+  "account":{"url":"https://api.example.com/v3/company/{{auth.oauth.realm_id}}/companyinfo/{{auth.oauth.team_id}}"`, "may only name this method's callback facts"},
 	} {
 		raw := strings.Replace(callbackManifest, tc.old, tc.new, 1)
 		if raw == callbackManifest {

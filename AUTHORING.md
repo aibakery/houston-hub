@@ -651,8 +651,8 @@ Authorization succeeds only when that request succeeds with the new token, so
 a connection can never bind an identity its grant cannot reach. Callback facts
 then behave like token-response facts: refreshes keep them, a reconnect that
 reports another value is refused, and fixtures set them through
-`scenario.facts`. Account URLs may name callback and token-response facts only,
-always as whole path segments after a literal origin.
+`scenario.facts`. Account URLs may name callback facts only, always as whole
+path segments after a literal `https://` origin.
 
 Houston rejects a token whose response reports granted scopes that lack a
 requested one. A provider that reports scopes unreliably, such as Discord, which

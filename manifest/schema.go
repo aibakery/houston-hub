@@ -177,7 +177,7 @@ func Schema() ([]byte, error) {
 	props("CallbackQuery")["facts"].(map[string]any)["minProperties"] = 1
 	props("CallbackQuery")["facts"].(map[string]any)["maxProperties"] = MaxFacts
 	props("CallbackQuery")["facts"].(map[string]any)["description"] = "Facts the provider returns as query parameters on the authorization redirect, mapped to the parameter name, such as {\"realm_id\": \"realmId\"}. Values are 1 to 256 letters, digits, underscores or hyphens. The account URL must use every callback fact as a whole path segment, so authorization succeeds only when the new token reaches that identity."
-	props("OAuthAccount")["url"].(map[string]any)["description"] = "HTTPS URL with a literal origin. Path segments may name this method's callback or token-response facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile."
+	props("OAuthAccount")["url"].(map[string]any)["description"] = "HTTPS URL with a literal origin. Path segments may name this method's callback facts, such as https://api.example.com/v1/{{auth.oauth.realm_id}}/profile."
 	props("TokenResponse")["label"].(map[string]any)["description"] = "Account label from the initial token response, when no account request is declared."
 	props("TokenResponse")["scopes_unreported"].(map[string]any)["description"] = "token_response only: the provider reports granted scopes unreliably, so Houston keeps the requested scopes on the exchange and the previous ones on refresh. Requires checks that prove the grant; forbids scopes."
 

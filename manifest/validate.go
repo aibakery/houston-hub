@@ -871,9 +871,10 @@ func validateCallbackQuery(a AuthMethod) error {
 }
 
 // validateAccountURL keeps the account request's origin literal. Its path may
-// name this method's callback or token-response facts as whole segments, and
-// must name every callback fact: a successful request with the new token then
-// proves the provider granted access to the identity the browser reported.
+// name this method's callback facts, whose values Houston checks against
+// CallbackFactValue, as whole segments, and must name every one: a successful
+// request with the new token then proves the provider granted access to the
+// identity the browser reported.
 func validateAccountURL(key string, a AuthMethod) error {
 	if a.Account == nil {
 		return nil
@@ -890,16 +891,16 @@ func validateAccountURL(key string, a AuthMethod) error {
 			continue
 		}
 		p := strings.Split(part.refs[0], ".")
-		if len(part.refs) != 1 || len(p) != 3 || p[0] != "auth" || p[1] != key || a.CallbackFacts()[p[2]] == "" && a.TokenResponse.Facts[p[2]] == "" {
-			return fmt.Errorf("account URL may only name this method's callback or token-response facts")
+		if len(part.refs) != 1 || len(p) != 3 || p[0] != "auth" || p[1] != key || a.CallbackFacts()[p[2]] == "" {
+			return fmt.Errorf("account URL may only name this method's callback facts")
 		}
 		before := sample.String()
-		host, _ := strings.CutPrefix(before, "https://")
+		rest, literal := strings.CutPrefix(before, "https://")
 		next := ""
 		if i+1 < len(parts) {
 			next = parts[i+1].text
 		}
-		if !strings.Contains(host, "/") || !strings.HasSuffix(before, "/") || strings.Contains(before, "?") || i+1 < len(parts) && !strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "?") {
+		if !literal || strings.Index(rest, "/") < 1 || !strings.HasSuffix(before, "/") || strings.Contains(before, "?") || i+1 < len(parts) && !strings.HasPrefix(next, "/") && !strings.HasPrefix(next, "?") {
 			return fmt.Errorf("account URL facts must fill whole path segments")
 		}
 		named[p[2]] = true
