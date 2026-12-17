@@ -46,16 +46,12 @@
       "type": "markdown"
     },
     "host": {
+      "format": "host",
       "label": "Host",
       "order": 2,
       "placeholder": "db.example.com",
       "required": true,
       "type": "string"
-    },
-    "host_help": {
-      "content": "Use the hostname from your database provider’s connection details, without `postgresql://`, a port or a path.",
-      "order": 3,
-      "type": "markdown"
     },
     "database": {
       "label": "Database",
@@ -157,6 +153,7 @@
       "type": "markdown"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "action": {

@@ -46,6 +46,7 @@
       "order": 1
     },
     "host": {
+      "format": "host",
       "label": "Host",
       "order": 2,
       "placeholder": "your-service.clickhouse.cloud",
@@ -54,7 +55,7 @@
     },
     "host_help": {
       "type": "markdown",
-      "content": "In [ClickHouse Cloud](https://console.clickhouse.cloud), open your service’s **Connect** panel and choose **HTTPS**. Copy just the host, without `https://`, a port or a path. For a self-managed server, ask your administrator for its HTTPS host.",
+      "content": "In [ClickHouse Cloud](https://console.clickhouse.cloud), open your service’s **Connect** panel, choose **HTTPS** and copy its host. For a self-managed server, ask your administrator for its HTTPS host.",
       "order": 3
     },
     "port": {
@@ -158,6 +159,7 @@
       "type": "markdown"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "match": {

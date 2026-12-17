@@ -29,6 +29,7 @@
       "type": "string"
     },
     "host": {
+      "format": "host",
       "label": "Host",
       "order": 2,
       "required": true,
@@ -61,6 +62,7 @@
   ],
   "icon": "icon.svg",
   "name": "Supabase",
+  "private_networks": true,
   "proxy": [
     {
       "action": {

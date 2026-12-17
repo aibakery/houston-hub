@@ -12,7 +12,8 @@
   "icon": "icon.png",
   "config": {
     "host": {
-      "description": "The address you open NETSoins at, without https:// or a path.",
+      "description": "The address you open NETSoins at.",
+      "format": "host",
       "label": "NETSoins domain",
       "max_length": 253,
       "order": 1,
@@ -45,6 +46,7 @@
       "type": "manual"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "action": {

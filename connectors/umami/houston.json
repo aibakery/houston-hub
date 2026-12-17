@@ -49,7 +49,8 @@
     },
     "host": {
       "default": "api.umami.is",
-      "description": "Keep api.umami.is for Umami Cloud. For self-hosting, enter the public HTTPS hostname (optionally :port), without a scheme or path.",
+      "description": "Keep api.umami.is for Umami Cloud. For self-hosting, enter its HTTPS hostname, optionally with :port.",
+      "format": "host",
       "label": "API host",
       "order": 1,
       "required": true,
@@ -327,6 +328,7 @@
     }
   ],
   "name": "Umami",
+  "private_networks": true,
   "proxy": [
     {
       "action": {

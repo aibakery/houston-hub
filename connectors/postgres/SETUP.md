@@ -39,8 +39,8 @@ certificates. For a host mismatch, use the host named by the certificate.
 ## Private network
 
 To reach a server that is not on the internet, a workspace admin adds a Tailscale
-private network under **Connections → Private networks**, then chooses it under
-**Network** on this connection's page once it exists. Private networks are
+private network under **Connections → Private networks**, then you choose it
+before **Host** when you add or edit this connection. Private networks are
 included with the Pro, Max, Ultra and Enterprise plans. Use the server's MagicDNS
 name or Tailscale address as the host, or its private address behind a subnet
 router, and let the network's tag reach this port in your tailnet's access

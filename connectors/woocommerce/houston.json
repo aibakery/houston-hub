@@ -29,7 +29,8 @@
   ],
   "config": {
     "store_host": {
-      "description": "The domain your store is served from, without https:// or a path.",
+      "description": "The domain your store is served from.",
+      "format": "host",
       "label": "Store domain",
       "max_length": 253,
       "order": 2,
@@ -58,6 +59,7 @@
       "type": "manual"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "action": {
