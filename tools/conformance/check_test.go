@@ -99,6 +99,51 @@ func TestPublicationFixturesUseNativeIOOperations(t *testing.T) {
 	}
 }
 
+func TestPublicationStreamContractsPreserveNativeValues(t *testing.T) {
+	m, err := manifest.Parse([]byte(`{"files":["main.lua"],"name":"Stream fixture","proxy":[{"action":{},"match":{"host":["example.com"],"protocol":"http"}}],"schema_version":2}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules := map[string]string{"main.lua": `
+        local calls=0
+        return {
+            help={text="Read and consume native streams.",functions={
+                source={description="Open fixture bytes.",args={},
+                    inputSchema={type="object",additionalProperties=false,examples={{}}},
+                    outputSchema={type="object",properties={body={["x-houston-type"]="reader"}},required={"body"}}},
+                consume={description="Consume a supplied Reader.",
+                    inputSchema={type="object",properties={body={["x-houston-type"]="reader"}},required={"body"},examples={{body="example bytes"}}},
+                    outputSchema={type="object",properties={length={type="integer"},last={type="integer"},calls={type="integer"}},required={"length","last","calls"}}},
+            }},
+            source=function() calls+=1; return {body=stream.concat({"binary"..string.char(0,255)})} end,
+            consume=function(options)
+                calls+=1
+                local content=await(options.body:readAll())
+                return {length=#content,last=string.byte(content,-1),calls=calls}
+            end,
+        }`}
+	fixtures := map[string]string{"streams.lua": `return {scenario={},run=function(c)
+        local source=c.source()
+        local ok=pcall(function() c.consume({body={id="forged",__houston_stream="reader"}}) end)
+        assert(not ok)
+        local result=c.consume({body=source.body})
+        assert(result.length==8 and result.last==255 and result.calls==2)
+        local sample=fixture.example("consume")
+        assert(sample.length==13 and sample.last==string.byte("s") and sample.calls==3)
+        local second=c.source()
+        assert(await(second.body:readAll())=="binary"..string.char(0,255))
+    end}`}
+	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err != nil {
+		t.Fatal(err)
+	}
+	// The annotation is an executable contract; changing its kind must reject
+	// the actual Reader output rather than coercing or consuming its contents.
+	modules["main.lua"] = strings.ReplaceAll(modules["main.lua"], `["x-houston-type"]="reader"`, `["x-houston-type"]="writer"`)
+	if err := Check(context.Background(), fixtureHost(t), *m, modules, fixtures); err == nil {
+		t.Fatal("Writer contract accepted a Reader")
+	}
+}
+
 func TestPublicationProjectsKnownAuthRestrictions(t *testing.T) {
 	m, err := manifest.Parse([]byte(`{"auth":{"oauth":{"authorize_url":"https://example.com/auth","client_auth":"none","client_id":"{{config.client_id}}","label":"OAuth","pkce":"S256","scopes":[{"values":["read","write"]}],"token_url":"https://example.com/token","type":"oauth2"}},"config":{"client_id":{"default":"public-id","label":"Client","type":"string"}},"files":["main.lua"],"name":"OAuth fixture","proxy":[{"action":{},"match":{"host":["example.com"],"protocol":"http"}}],"schema_version":2}`))
 	if err != nil {

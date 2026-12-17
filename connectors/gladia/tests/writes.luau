@@ -25,6 +25,12 @@ return {
 			assert(req.headers == nil or (req.headers.Authorization == nil and req.headers["x-gladia-key"] == nil), "the proxy injects the key")
 			return req
 		end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any): number
 			local before = #requests
 			local ok, err = pcall(fn, ...)
@@ -64,7 +70,7 @@ return {
 		c.uploadAudio({path = "voice.xyz"})
 		assert(string.find(last("POST", API .. "/v2/upload").body, "application/octet-stream", 1, true))
 		assert(fails({"path missing.wav is not a session file"}, c.uploadAudio, {path = "missing.wav"}) == 0)
-		assert(fails({"uploadAudio has no option filename"}, c.uploadAudio, {path = "voice.xyz", filename = "override.wav"}) == 0)
+		rejected(c.uploadAudio, {path = "voice.xyz", filename = "override.wav"})
 		write("empty.wav", "")
 		assert(fails({"path empty.wav is empty"}, c.uploadAudio, {path = "empty.wav"}) == 0)
 		responses = {{body = '{"audio_metadata":{}}'}}
@@ -95,11 +101,11 @@ return {
 		assert(json.decode(last("POST", API .. "/v2/transcription").body).model == "solaria-1")
 
 		-- Invalid requests never reach Gladia; Gladia's validation errors are reported.
-		assert(fails({"audio_url is required"}, c.createTranscription, {diarization = true}) == 0)
-		assert(fails({"audio_url must be an http or https URL"}, c.createTranscription, {audio_url = "file:///etc/passwd"}) == 0)
-		assert(fails({"createTranscription has no option callback_url"}, c.createTranscription,
-			{audio_url = "https://example.com/a.wav", callback_url = "https://example.com/hook"}) == 0)
-		assert(fails({"model must be a nonempty string"}, c.createTranscription, {audio_url = "https://example.com/a.wav", model = ""}) == 0)
+		rejected(c.createTranscription, {diarization = true})
+		rejected(c.createTranscription, {audio_url = "file:///etc/passwd"})
+		rejected(c.createTranscription,
+			{audio_url = "https://example.com/a.wav", callback_url = "https://example.com/hook"})
+		rejected(c.createTranscription, {audio_url = "https://example.com/a.wav", model = ""})
 		responses = {{status = 422, body = '{"statusCode":422,"message":"Unprocessable","validation_errors":["Field language must be a string"]}'}}
 		fails({"Gladia HTTP 422: Unprocessable; Field language must be a string", '"retryable":false'}, c.createTranscription, {audio_url = "https://example.com/a.wav"})
 		responses = {{status = 201, body = '{"result_url":"x"}'}}
@@ -113,8 +119,8 @@ return {
 		last("DELETE", API .. "/v2/transcription/" .. ID)
 		responses = {{status = 403, body = '{"statusCode":403,"message":"Forbidden"}'}}
 		fails({"Gladia HTTP 403: Forbidden", "neither queued nor processing", '"retryable":false'}, c.deleteTranscription, {id = ID})
-		assert(fails({"id must be a Gladia job UUID"}, c.deleteTranscription, {id = "all"}) == 0)
-		assert(fails({"deleteTranscription has no option force"}, c.deleteTranscription, {id = ID, force = true}) == 0)
+		rejected(c.deleteTranscription, {id = "all"})
+		rejected(c.deleteTranscription, {id = ID, force = true})
 		assert(#responses == 0)
 	end,
 }

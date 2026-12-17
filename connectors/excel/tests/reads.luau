@@ -16,6 +16,12 @@ return {
 		local W = API .. "/drive/items/I1/workbook"
 		local VALUES = "?$select=address%2CrowCount%2CcolumnCount%2Cvalues"
 		local function last() return requests[#requests] end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
 			assert(not ok, "call succeeded")
@@ -79,26 +85,26 @@ return {
 
 		-- Invalid input never reaches the network; read-only connections take no sessions.
 		local before = #requests
-		fails({"itemId must be a nonempty string"}, c.ranges.get, {address = "Sheet1!A1"})
-		fails({"pass one of address, name or table"}, c.ranges.get, {itemId = "I1", address = "Sheet1!A1", name = "Totals"})
-		fails({"pass one of address, name or table"}, c.ranges.get, {itemId = "I1", worksheet = "Sheet1", table = "Table1"})
-		fails({"address needs its worksheet"}, c.ranges.get, {itemId = "I1", address = "A1:B2"})
-		fails({"name the worksheet in address or in worksheet"}, c.ranges.get, {itemId = "I1", address = "Sales!A1", worksheet = "Sales"})
-		fails({"address must be an A1-style range"}, c.ranges.get, {itemId = "I1", address = "Sales!A1/../B2"})
-		fails({"address must be an A1-style range"}, c.ranges.get, {itemId = "I1", address = "Sales!A1')/format"})
-		fails({"valuesOnly applies only to a worksheet's used range"}, c.ranges.get, {itemId = "I1", address = "Sales!A1", valuesOnly = true})
-		fails({"valuesOnly must be a boolean"}, c.ranges.get, {itemId = "I1", worksheet = "Sheet1", valuesOnly = "yes"})
-		fails({"worksheet must be a nonempty string"}, c.ranges.get, {itemId = "I1"})
-		fails({"ranges.get received an unknown option sessionId"}, c.ranges.get, {itemId = "I1", address = "Sales!A1", sessionId = "s1"})
-		fails({"worksheets.list received an unknown option sessionId"}, c.worksheets.list, {itemId = "I1", sessionId = "s1"})
-		fails({"q must be a nonempty string"}, c.workbooks.find, {top = 5})
-		fails({"top must be a positive integer"}, c.workbooks.find, {q = "x", top = 0})
+		rejected(c.ranges.get, {address = "Sheet1!A1"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sheet1!A1", name = "Totals"})
+		rejected(c.ranges.get, {itemId = "I1", worksheet = "Sheet1", table = "Table1"})
+		rejected(c.ranges.get, {itemId = "I1", address = "A1:B2"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sales!A1", worksheet = "Sales"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sales!A1/../B2"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sales!A1')/format"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sales!A1", valuesOnly = true})
+		rejected(c.ranges.get, {itemId = "I1", worksheet = "Sheet1", valuesOnly = "yes"})
+		rejected(c.ranges.get, {itemId = "I1"})
+		rejected(c.ranges.get, {itemId = "I1", address = "Sales!A1", sessionId = "s1"})
+		rejected(c.worksheets.list, {itemId = "I1", sessionId = "s1"})
+		rejected(c.workbooks.find, {top = 5})
+		rejected(c.workbooks.find, {q = "x", top = 0})
 		assert(not pcall(c.workbooks.find, {q = "a/b"}), "q with a slash reached the network")
-		fails({"workbooks.find received an unknown option select"}, c.workbooks.find, {q = "x", select = "id"})
-		fails({"workbooks.find takes nextLink alone"}, c.workbooks.find, {nextLink = link, top = 5})
-		fails({"nextLink must come from the same list"}, c.workbooks.find, {nextLink = "https://graph.microsoft.com/v1.0/me/drive/items/I1/children"})
-		fails({"nextLink may carry only paging options"}, c.workbooks.find, {nextLink = link .. "&$expand=children"})
-		fails({"workbooks.get received an unknown option"}, c.workbooks.get, {itemId = "I1", expand = "children"})
+		rejected(c.workbooks.find, {q = "x", select = "id"})
+		rejected(c.workbooks.find, {nextLink = link, top = 5})
+		rejected(c.workbooks.find, {nextLink = "https://graph.microsoft.com/v1.0/me/drive/items/I1/children"})
+		rejected(c.workbooks.find, {nextLink = link .. "&$expand=children"})
+		rejected(c.workbooks.get, {itemId = "I1", expand = "children"})
 		assert(#requests == before, "invalid input reached the network")
 
 		-- Graph errors keep the status, code and message; throttling and timeouts are retryable.

@@ -717,7 +717,7 @@ end
 
 help.functions.listEnabledServices = {
 	description = "APIs enabled in the project: {services=[{name='projects/123/services/run.googleapis.com', config={name, title}, state}], nextPageToken?}. Explains [SERVICE_DISABLED] errors. pageSize is at most 200.",
-	inputSchema = schema({project = PROJECT, pageSize = PAGE_SIZE, pageToken = PAGE_TOKEN}, {"project"}, {project = "my-project-123", pageSize = 200}),
+	inputSchema = schema({project = PROJECT, filter = FILTER, pageSize = PAGE_SIZE, pageToken = PAGE_TOKEN}, {"project"}, {project = "my-project-123", pageSize = 200}),
 	annotations = READ,
 }
 function exports.listEnabledServices(args: Options): Options

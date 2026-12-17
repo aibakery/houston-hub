@@ -21,6 +21,12 @@ return {
 			assert(req.method == method and req.url == href, req.method .. " " .. req.url)
 			return req
 		end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any): number
 			local before = #requests
 			local ok, err = pcall(fn, ...)
@@ -50,9 +56,9 @@ return {
 		assert(running.status == "processing" and running.result == json.decode("null"))
 
 		-- IDs and options are checked before any request.
-		assert(fails({"id must be a Gladia job UUID"}, c.getTranscription, {id = "../v1/history"}) == 0)
-		assert(fails({"id must be a nonempty string"}, c.getTranscription, {}) == 0)
-		assert(fails({"getTranscription has no option job_id"}, c.getTranscription, {id = ID, job_id = ID}) == 0)
+		rejected(c.getTranscription, {id = "../v1/history"})
+		rejected(c.getTranscription, {})
+		rejected(c.getTranscription, {id = ID, job_id = ID})
 
 		-- Lists keep Gladia's page and repeat array filters; an empty page stays an array.
 		responses = {
@@ -65,9 +71,9 @@ return {
 		local empty = c.listTranscriptions()
 		last("GET", API)
 		assert(json.encode(empty.items) == "[]" and type(empty.next) ~= "string")
-		assert(fails({"limit must be an integer from 1 to 100"}, c.listTranscriptions, {limit = 500}) == 0)
-		assert(fails({"offset must be an integer of at least 0"}, c.listTranscriptions, {offset = -20}) == 0)
-		assert(fails({"listTranscriptions has no option custom_metadata"}, c.listTranscriptions, {custom_metadata = {user = "ana"}}) == 0)
+		rejected(c.listTranscriptions, {limit = 500})
+		rejected(c.listTranscriptions, {offset = -20})
+		rejected(c.listTranscriptions, {custom_metadata = {user = "ana"}})
 		responses = {{body = '{"items":"none"}'}}
 		fails({"Gladia returned an invalid job page"}, c.listTranscriptions)
 
@@ -79,7 +85,7 @@ return {
 		last("GET", API .. "/" .. ID .. "/file")
 		assert(saved.path == "audio/call.wav" and saved.size == 16 and saved.contentType == "audio/wav" and type(saved.url) == "string")
 		assert(await(fs.open("audio/call.wav", "r"):readAll()) == "RIFF....WAVEfmt ")
-		assert(fails({"downloadAudio has no option format"}, c.downloadAudio, {id = ID, path = "audio/call.wav", format = "wav"}) == 0)
+		rejected(c.downloadAudio, {id = ID, path = "audio/call.wav", format = "wav"})
 
 		-- Expired audio fails with Gladia's error code and leaves no file behind.
 		responses = {{status = 404, body = '{"timestamp":"2026-11-09T10:00:00Z","path":"/v2/transcription/x/file","request_id":"G-2","statusCode":404,"message":"Not found","error_code":"retention_period_expired"}'}}

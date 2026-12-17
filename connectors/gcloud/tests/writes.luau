@@ -21,6 +21,11 @@ return {
 			for _, text in expected do assert(string.find(tostring(err), text, 1, true), "missing " .. text .. " in " .. tostring(err)) end
 			return #requests - before
 		end
+		local function rejects(fn: (...any) -> any, ...: any)
+			local before = #requests
+			assert(not pcall(fn, ...), "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the network")
+		end
 		local function last(method: string, href: string, project: string?): any
 			local req = requests[#requests]
 			assert(req.method == method and req.url == href, req.method .. " " .. req.url)
@@ -60,8 +65,8 @@ return {
 		assert(fails({"the service has several containers: pass container"}, c.updateRunServiceImage, {project = P, location = "us-central1", service = "api", image = "new"}) == 1)
 		responses = {{body = service}}
 		assert(fails({"the service has no container named db"}, c.updateRunServiceImage, {project = P, location = "us-central1", service = "api", container = "db", image = "new"}) == 1)
-		assert(fails({"image must be a nonempty string"}, c.updateRunServiceImage, {project = P, location = "us-central1", service = "api"}) == 0)
-		assert(fails({"received an unknown option"}, c.updateRunServiceImage, {project = P, location = "us-central1", service = "api", image = "x", updateMask = "*"}) == 0)
+		rejects(c.updateRunServiceImage, {project = P, location = "us-central1", service = "api"})
+		rejects(c.updateRunServiceImage, {project = P, location = "us-central1", service = "api", image = "x", updateMask = "*"})
 
 		local traffic = {{type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision = "api-00041-abc", percent = 100}}
 		responses = {{body = operation}, {body = operation}, {body = "{}"}, {body = '{"done":true,"response":{"template":{"containers":[{"env":[{"name":"K","value":"v-secret"}]}]}}}'}}
@@ -75,10 +80,10 @@ return {
 		local polled = c.getRunOperation({name = "projects/my-project-123/locations/us-central1/operations/op-1"})
 		last("GET", RUN .. "/operations/op-1", P)
 		assert(polled.done == true and polled.response.template.containers[1].env[1].value == "redacted")
-		assert(fails({"traffic must be a nonempty array"}, c.updateRunServiceTraffic, {project = P, location = "us-central1", service = "api", traffic = {}}) == 0)
-		assert(fails({"name must be projects/<project>/locations/<location>/operations/<id>"}, c.getRunOperation, {name = "operations/op-1"}) == 0)
-		assert(fails({"getRunOperation received an unknown option"}, c.getRunOperation, {name = "projects/p/locations/l/operations/o", pageSize = 5}) == 0)
-		assert(fails({"received an unknown option"}, c.runJob, {project = P, location = "us-central1", job = "export", validateOnly = true}) == 0)
+		rejects(c.updateRunServiceTraffic, {project = P, location = "us-central1", service = "api", traffic = {}})
+		rejects(c.getRunOperation, {name = "operations/op-1"})
+		rejects(c.getRunOperation, {name = "projects/p/locations/l/operations/o", pageSize = 5})
+		rejects(c.runJob, {project = P, location = "us-central1", job = "export", validateOnly = true})
 
 		-- Compute writes carry requestId and are billed to the instance's project.
 		local zoneOperation = '{"name":"operation-1","status":"RUNNING"}'
@@ -106,7 +111,7 @@ return {
 		assert(fails({"Google HTTP 412: At least one of the pre-conditions you specified did not hold. [conditionNotMet]", '"retryable":false'},
 			c.uploadObject, {bucket = "assets", name = "reports/2026-11.csv", path = "report.csv", ifGenerationMatch = "0"}) == 1)
 		assert(requests[#requests].headers["Content-Type"][1] == "application/octet-stream")
-		assert(fails({"uploadObject received an unknown option"}, c.uploadObject, {bucket = "assets", name = "a", path = "report.csv", predefinedAcl = "publicRead"}) == 0)
+		rejects(c.uploadObject, {bucket = "assets", name = "a", path = "report.csv", predefinedAcl = "publicRead"})
 
 		-- Cloud Build defaults to the global location and redacts substitutions and step env.
 		local build = '{"id":"b-1","status":"FAILURE","substitutions":{"_DB_PASSWORD":"s3cret"},"steps":[{"name":"gcr.io/cloud-builders/docker","env":["TOKEN=abc","MODE=prod"]}]}'

@@ -19,7 +19,7 @@ return {
   req=requests[#requests]
   assert(string.find(req.url,"country=US",1,true) and string.find(req.url,"browser=Chrome",1,true))
   responseValue=json.decode('[]')
-  local args={websiteId="site",type="path",period="7d",filter={path="c./pricing?plan=pro",country1="neq.US,CA",epf0="1.eq.plan.pro",spf0="1.eq.tier.paid"}}
+  local args={websiteId="123e4567-e89b-42d3-a456-426614174000",type="path",period="7d",filter={path="c./pricing?plan=pro",country1="neq.US,CA",epf0="1.eq.plan.pro",spf0="1.eq.tier.paid"}}
   local snapshot=json.encode(args)
   assert(json.encode(c.websites.analytics.metrics(args))=="[]")
   req=requests[#requests]
@@ -31,10 +31,10 @@ return {
   local before=#requests
   for _,bad in {
    {websiteId="../other",type="path"},
-   {websiteId="site",type="path",filter={unknown="x"}},
-   {websiteId="site",type="path",country="US",filter={country="CA"}},
-   {websiteId="site",type="path",limit=0/0},
-   {websiteId="site",type="path",body={}},
+   {websiteId="123e4567-e89b-42d3-a456-426614174000",type="path",filter={unknown="x"}},
+   {websiteId="123e4567-e89b-42d3-a456-426614174000",type="path",country="US",filter={country="CA"}},
+   {websiteId="123e4567-e89b-42d3-a456-426614174000",type="path",limit=0/0},
+   {websiteId="123e4567-e89b-42d3-a456-426614174000",type="path",body={}},
   } do assert(not pcall(c.websites.analytics.metrics,bad)) end
   assert(#requests==before,"invalid arguments reached transport")
   responseValue={data=json.decode('[]'),count=21,page=2,pageSize=20}

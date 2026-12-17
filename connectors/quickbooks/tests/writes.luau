@@ -94,17 +94,17 @@ return {
 		rejected(function() qb.create({entity = "Invoice", body = {CustomerRef = {value = "58"}, EmailStatus = "NeedToSend", BillEmail = {Address = "a@example.com"}}}) end, "NeedToSend is refused")
 		rejected(function() qb.update({entity = "Estimate", body = {Id = "4", SyncToken = "0", EmailStatus = "NeedToSend"}}) end, "NeedToSend is refused")
 		for _, entity in {"Batch", "Query", "Preferences", "CompanyInfo", "TaxCode", "TaxService", "Upload", "invoice"} do
-			rejected(function() qb.create({entity = entity, body = {}}) end, "entity must be one of")
+			rejected(function() qb.create({entity = entity, body = {}}) end, "help.functions.create.inputSchema/entity")
 		end
-		rejected(function() qb.create({entity = "Invoice", body = {{CustomerRef = {value = "58"}}}}) end, "body must be a Invoice object")
-		rejected(function() qb.create({entity = "Invoice", body = {}, requestId = "x&operation=delete"}) end, "requestId must be")
-		rejected(function() qb.create({entity = "Invoice", body = {}, requestId = string.rep("a", 51)}) end, "requestId must be")
-		rejected(function() qb.update({entity = "Invoice", body = {SyncToken = "1"}}) end, "id must be a QuickBooks Invoice ID")
+		rejected(function() qb.create({entity = "Invoice", body = {{CustomerRef = {value = "58"}}}}) end, "help.functions.create.inputSchema/body")
+		rejected(function() qb.create({entity = "Invoice", body = {}, requestId = "x&operation=delete"}) end, "help.functions.create.inputSchema/requestId")
+		rejected(function() qb.create({entity = "Invoice", body = {}, requestId = string.rep("a", 51)}) end, "help.functions.create.inputSchema/requestId")
+		rejected(function() qb.update({entity = "Invoice", body = {SyncToken = "1"}}) end, '"Id" is a required property')
 		rejected(function() qb.update({entity = "Invoice", body = {Id = "130"}}) end, "SyncToken")
 		rejected(function() qb.update({entity = "Invoice", body = {Id = "130", SyncToken = 1}}) end, "SyncToken")
 		rejected(function() qb.update({entity = "InventoryAdjustment", body = {Id = "5", SyncToken = "0"}, sparse = false}) end, "only sparse updates")
-		rejected(function() qb.uploadAttachment({path = "receipt.pdf", contentType = "application/zip"}) end, "contentType must be one of")
+		rejected(function() qb.uploadAttachment({path = "receipt.pdf", contentType = "application/zip"}) end, "help.functions.uploadAttachment.inputSchema/contentType")
 		rejected(function() qb.uploadAttachment({path = "receipt.pdf", contentType = "application/pdf", fileName = 'a"b.pdf'}) end, "fileName must be")
-		rejected(function() qb.uploadAttachment({path = "receipt.pdf", contentType = "application/pdf", attachTo = {entity = "Bill", id = "../1"}}) end, "id must be")
+		rejected(function() qb.uploadAttachment({path = "receipt.pdf", contentType = "application/pdf", attachTo = {entity = "Bill", id = "../1"}}) end, "help.functions.uploadAttachment.inputSchema/attachTo/id")
 	end,
 }

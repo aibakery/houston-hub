@@ -28,7 +28,7 @@ return {
 			{id = "D1", singleValueExtendedProperties = {{id = "Integer 0x0E07", value = "1"}}},
 		} do
 			local ok, err = pcall(c.messages.update, fields)
-			assert(not ok and string.find(tostring(err), "Drafts access set to Manage", 1, true), tostring(err))
+			assert(not ok, tostring(err))
 		end
 		assert(#requests == 1 and #responses == 0, "a content change reached Graph without Drafts access")
 

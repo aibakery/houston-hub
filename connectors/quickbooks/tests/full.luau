@@ -57,12 +57,12 @@ return {
 			assert(sent().Id == "33" and sent().SyncToken == "1" and sent().sparse == true)
 		end
 
-		rejected(function() qb.delete({entity = "Customer", id = "58", syncToken = "0"}) end, "entity must be one of")
-		rejected(function() qb.delete({entity = "Account", id = "1", syncToken = "0"}) end, "entity must be one of")
-		rejected(function() qb.delete({entity = "Invoice", id = "130"}) end, "syncToken must be")
-		rejected(function() qb.delete({entity = "Invoice", id = "130", syncToken = "2", requestId = "a b"}) end, "requestId must be")
-		rejected(function() qb.void({entity = "Bill", id = "1", syncToken = "0"}) end, "entity must be one of")
-		rejected(function() qb.void({entity = "Purchase", id = "1", syncToken = "0"}) end, "entity must be one of")
-		rejected(function() qb.void({entity = "CreditMemo", id = "1", syncToken = "0"}) end, "entity must be one of")
+		rejected(function() qb.delete({entity = "Customer", id = "58", syncToken = "0"}) end, "help.functions.delete.inputSchema/entity")
+		rejected(function() qb.delete({entity = "Account", id = "1", syncToken = "0"}) end, "help.functions.delete.inputSchema/entity")
+		rejected(function() qb.delete({entity = "Invoice", id = "130"}) end, '"syncToken" is a required property')
+		rejected(function() qb.delete({entity = "Invoice", id = "130", syncToken = "2", requestId = "a b"}) end, "help.functions.delete.inputSchema/requestId")
+		rejected(function() qb.void({entity = "Bill", id = "1", syncToken = "0"}) end, "help.functions.void.inputSchema/entity")
+		rejected(function() qb.void({entity = "Purchase", id = "1", syncToken = "0"}) end, "help.functions.void.inputSchema/entity")
+		rejected(function() qb.void({entity = "CreditMemo", id = "1", syncToken = "0"}) end, "help.functions.void.inputSchema/entity")
 	end,
 }

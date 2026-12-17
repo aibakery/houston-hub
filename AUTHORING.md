@@ -307,12 +307,17 @@ database or live account.
 
 ### Waiting for native operations
 
-Each exported operation runs in a fresh connector VM and returns completed plain
-data. Connectors and caller scripts share `http.request`, `fs`, `json`, `stream`,
+One logical execution owns one Luau VM. Each connection gets its own private
+module instance inside that VM; repeated calls reuse its state until the run ends.
+Connections cannot read each other's private globals. Configured exports and
+public configuration stay fixed for that run. A later run starts fresh.
+Connectors and caller scripts share `http.request`, `fs`, `json`, `stream`,
 `gzip`, `zip`, `multipart`, `url`, `base64`, `sha`, `tz`, `await`, and `awaitAll`. A request starts immediately and its operation settles
 when final headers and a body Reader are available. `await` retrieves the result;
-it does not start or rerun work. A local session cache lasts only for that
-invocation. No background work continues through another invocation.
+it does not start or rerun work. An exported call can pass a live Reader or Writer
+to another call in the same run. These opaque values cannot be serialized into
+JSON, persisted in a cache, or returned as the run's final result. Run completion
+or cancellation closes its remaining native resources.
 
 `await(operation, timeoutMs?)` requires an Operation or File. Connector calls
 already return completed values: use `connector.getItem(...)` directly, without
@@ -1146,7 +1151,8 @@ return {
 }
 ```
 
-One private VM serves a mounted session. `capabilities` may discover provider
+A filesystem adapter shares its owning execution's VM and private connection
+scope. `capabilities` may discover provider
 metadata; module initialization stays offline. Entries use `name`, `kind`
 (`file`, `directory`, `symlink`), `size`, optional `modifiedAt` (Unix seconds)
 and `version`. Mutation callbacks prepare private closures. Houston rechecks
@@ -1321,9 +1327,12 @@ Return only functions enabled by the connection's access and public
 configuration: every caller granted a connection gets exactly what it is
 configured for. A policy setting, such as a folder list, is enforced on each
 operation.
-The same configured Luau serves discovery and execution. Native dispatch
-rechecks current connection access and the configuration before each
-transport request. Do not infer permission from function names or HTTP verbs.
+The same configured Luau serves discovery and execution. Native dispatch checks
+the connection's approved local policy and short-lived authorization lease before
+each transport request. Renewal reads current authority within the lease's
+60-second limit. Changed settings, credentials or publisher configuration make
+the binding stale and require a fresh execution; renewal cannot expand its
+exports or access. Do not infer permission from function names or HTTP verbs.
 Provider and database grants remain authoritative.
 
 Supply structured `help` metadata for precisely the configured functions: a
@@ -1331,6 +1340,21 @@ nonempty `text`, local `functions` records with descriptions, JSON Schema input
 schemas and valid examples, optional `outputSchema`, and optional prose `sections`.
 Input schemas require an object root. Output schemas describe one returned value,
 including objects, arrays, scalars or unions; fixtures validate the actual value.
+For an opaque Reader or Writer, annotate that schema leaf with
+`["x-houston-type"] = "reader"` or `"writer"`. Do not add a JSON `type` or other
+validation keywords to the same leaf; descriptive metadata is allowed. For
+example, `properties = {body = {["x-houston-type"] = "reader"}}` describes a
+Reader field. Ordinary JSON schema rules still validate surrounding objects,
+arrays and scalar values. Validation checks the real runtime value without
+reading or closing it; a table containing a handle ID does not satisfy the
+contract. Use real streams in behavioral fixtures, including passing one
+connection's returned Reader into another connection's input.
+Input examples encode Reader leaves as strings of example bytes and Writer
+leaves as strings of output paths. Help and `fixture.example(...)` render those
+positions as `stream.concat({"example bytes"})` and
+`await(fs.open("example-output.bin", "w"))` respectively, including nested
+objects, arrays and local schema references. These strings are documentation
+inputs only; an actual call must supply the runtime stream value.
 Keep multiple-return APIs and describe them in prose. A pure zero-argument
 producer may return the same metadata. Include arguments, return shapes,
 pagination, and meaningful provider caveats. Houston

@@ -261,7 +261,7 @@ return {
  {
   "args": {
    "body": {
-    "domain": "xxxxxxxx",
+    "domain": "example.com",
     "name": "xxxxxxxx"
    }
   },
@@ -275,7 +275,7 @@ return {
    "createdAt": "2026-01-01T00:00:00Z",
    "createdBy": "123e4567-e89b-42d3-a456-426614174000",
    "deletedAt": "2026-01-01T00:00:00Z",
-   "domain": "xxxxxxxx",
+   "domain": "example.com",
    "id": "123e4567-e89b-42d3-a456-426614174000",
    "name": "xxxxxxxx",
    "recorderEnabled": true,
@@ -338,7 +338,7 @@ return {
    "createdAt": "2026-01-01T00:00:00Z",
    "createdBy": "123e4567-e89b-42d3-a456-426614174000",
    "deletedAt": "2026-01-01T00:00:00Z",
-   "domain": "xxxxxxxx",
+   "domain": "example.com",
    "id": "123e4567-e89b-42d3-a456-426614174000",
    "name": "xxxxxxxx",
    "recorderEnabled": true,
@@ -366,7 +366,7 @@ return {
    "createdAt": "2026-01-01T00:00:00Z",
    "createdBy": "123e4567-e89b-42d3-a456-426614174000",
    "deletedAt": "2026-01-01T00:00:00Z",
-   "domain": "xxxxxxxx",
+   "domain": "example.com",
    "id": "123e4567-e89b-42d3-a456-426614174000",
    "name": "xxxxxxxx",
    "recorderEnabled": true,

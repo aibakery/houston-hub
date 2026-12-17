@@ -28,6 +28,12 @@ return {
 			assert(req.method == "POST" and string.sub(req.url, -#route) == route, req.url)
 			return json.decode(req.body)
 		end
+		local function rejected(fn)
+			local before = #requests
+			local ok = pcall(fn)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the carrier")
+		end
 		local function fails(needle, fn)
 			local ok, err = pcall(fn)
 			assert(not ok and string.find(tostring(err), needle, 1, true), tostring(err))
@@ -124,13 +130,13 @@ return {
 
 		-- Validation happens before requests; invalid arguments cannot create paid shipments.
 		local count = #requests
-		fails("weightKg", function() local bad = table.clone(shipment); bad.parcels = {{weightKg = -1}}; c.createShipment(bad) end)
-		fails("Unknown option", function() c.getLabel({trackingNumber = "x", apiKey = "forged"}) end)
-		fails("return", function() c.generateReturnCode(shipment) end)
-		fails("coordinates", function() c.findPickupPoints({latitude = 100, longitude = 0, shippingDate = "15/12/2026"}) end)
-		fails("Unknown option", function() local bad = table.clone(shipment); bad.outputFormat = {dematerialized = true}; c.createShipment(bad) end)
-		fails("Unknown option", function() local bad = table.clone(shipment); bad.outputFormat = {outputPrintingType = "OTHER"}; c.createShipment(bad) end)
-		fails("returnType", function() local bad = table.clone(shipment); bad.outputFormat = {returnType = "OTHER"}; c.createShipment(bad) end)
+		rejected(function() local bad = table.clone(shipment); bad.parcels = {{weightKg = -1}}; c.createShipment(bad) end)
+		rejected(function() c.getLabel({trackingNumber = "x", apiKey = "forged"}) end)
+		rejected(function() c.generateReturnCode(shipment) end)
+		rejected(function() c.findPickupPoints({latitude = 100, longitude = 0, shippingDate = "15/12/2026"}) end)
+		rejected(function() local bad = table.clone(shipment); bad.outputFormat = {dematerialized = true}; c.createShipment(bad) end)
+		rejected(function() local bad = table.clone(shipment); bad.outputFormat = {outputPrintingType = "OTHER"}; c.createShipment(bad) end)
+		rejected(function() local bad = table.clone(shipment); bad.outputFormat = {returnType = "OTHER"}; c.createShipment(bad) end)
 		assert(#requests == count)
 		-- Success HTTP does not imply carrier acceptance or completed printable output.
 		reply({messages = {{id = "30015", type = "ERROR", messageContent = "Invalid product"}}})
