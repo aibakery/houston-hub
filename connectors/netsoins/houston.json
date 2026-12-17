@@ -46,7 +46,6 @@
       "type": "manual"
     }
   },
-  "private_networks": true,
   "proxy": [
     {
       "action": {
