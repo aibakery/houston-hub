@@ -30,7 +30,7 @@ return {
 		local names = {}
 		for exported in qb do if exported ~= "help" then table.insert(names, exported) end end
 		table.sort(names)
-		assert(table.concat(names, ",") == "create,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query,update,uploadAttachment", "wrong write surface: " .. table.concat(names, ","))
+		assert(table.concat(names, ",") == "create,downloadAttachment,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query,update,uploadAttachment", "wrong write surface: " .. table.concat(names, ","))
 
 		-- manifest.luau pins the same list to the write routes.
 		local WRITABLE = {"Account", "Attachable", "Bill", "BillPayment", "Budget", "Class", "CompanyCurrency", "CreditCardPayment", "CreditMemo", "Customer", "Department", "Deposit", "Employee", "Estimate", "InventoryAdjustment", "Invoice", "Item", "JournalEntry", "Payment", "PaymentMethod", "Purchase", "PurchaseOrder", "RefundReceipt", "SalesReceipt", "Term", "TimeActivity", "Transfer", "Vendor", "VendorCredit"}

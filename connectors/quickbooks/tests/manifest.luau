@@ -1,7 +1,7 @@
 return {
 	contract = function(m)
 		local WRITABLE = {"Account", "Attachable", "Bill", "BillPayment", "Budget", "Class", "CompanyCurrency", "CreditCardPayment", "CreditMemo", "Customer", "Department", "Deposit", "Employee", "Estimate", "InventoryAdjustment", "Invoice", "Item", "JournalEntry", "Payment", "PaymentMethod", "Purchase", "PurchaseOrder", "RefundReceipt", "SalesReceipt", "Term", "TimeActivity", "Transfer", "Vendor", "VendorCredit"}
-		local READS = {"get", "getChanges", "getCompanyInfo", "getPdf", "getPreferences", "getReport", "query"}
+		local READS = {"downloadAttachment", "get", "getChanges", "getCompanyInfo", "getPdf", "getPreferences", "getReport", "query"}
 		local realm, other = "9341453000000001", "9341453000000002"
 		local hosts = {intuit = "quickbooks.api.intuit.com", own_app = "quickbooks.api.intuit.com", sandbox = "sandbox-quickbooks.api.intuit.com"}
 		for method, host in hosts do
@@ -39,6 +39,16 @@ return {
 					"GET " .. api .. "/invoice/130/pdf?minorversion=75",
 					"GET " .. api .. "/reports/ProfitAndLoss?start_date=2026-01-01&minorversion=75",
 					"GET " .. api .. "/cdc?entities=Invoice&changedSince=2026-12-01&minorversion=75",
+				})
+				-- Attachment files come from Intuit's document service through signed links, without the token.
+				local documents = "https://financialdocument.platform.intuit.com/v2/no-user-cred/documents/c5225ea3-77c7-4b39-8c26-8bcdc73c578c"
+				m.routes(r, "", true, {"GET " .. documents .. "/sources/1?realmId=" .. realm .. "&user-auth-info=signed"})
+				m.routes(r, "", false, {
+					"POST " .. documents .. "/sources/1",
+					"GET " .. documents,
+					"GET " .. documents .. "/sources/1/content",
+					"GET https://financialdocument.platform.intuit.com/v2/documents/1/sources/1",
+					"GET https://financialdocument.platform.intuit.com.evil.test/v2/no-user-cred/documents/1/sources/1",
 				})
 				-- Write and Full share the POST routes of the writable entities and upload. The proxy can't
 				-- filter operation=delete or include=void, so delete and void exist only as Full exports.
