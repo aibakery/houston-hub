@@ -1,0 +1,294 @@
+{
+  "schema_version": 2,
+  "name": "QuickBooks",
+  "warning": "Intuit counts every read against a monthly quota. **QuickBooks reads** sets how many this connection may make.",
+  "files": [
+    "connector.luau"
+  ],
+  "icon": "icon.svg",
+  "config": {
+    "own_app": {
+      "type": "boolean",
+      "label": "Use your own Intuit app",
+      "default": false,
+      "order": 1
+    },
+    "client_id": {
+      "type": "string",
+      "label": "Intuit app client ID",
+      "if": "{{ is config.own_app true }}",
+      "required": true,
+      "order": 2
+    },
+    "client_secret": {
+      "type": "secret",
+      "label": "Intuit app client secret",
+      "if": "{{ is config.own_app true }}",
+      "required": true,
+      "order": 3
+    }
+  },
+  "auth": {
+    "intuit": {
+      "type": "oauth2",
+      "label": "Connect to QuickBooks",
+      "if": "{{ is config.own_app false }}",
+      "brand": "quickbooks",
+      "authorize_url": "https://appcenter.intuit.com/connect/oauth2",
+      "token_url": "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+      "client_id": "{{publisher.client_id}}",
+      "client_secret": "{{publisher.client_secret}}",
+      "client_auth": "basic",
+      "pkce": "none",
+      "require_refresh": true,
+      "scopes": [
+        {
+          "values": [
+            "com.intuit.quickbooks.accounting"
+          ]
+        }
+      ],
+      "callback_query": {
+        "facts": {
+          "realm_id": "realmId"
+        }
+      },
+      "account": {
+        "url": "https://quickbooks.api.intuit.com/v3/company/{{auth.intuit.realm_id}}/companyinfo/{{auth.intuit.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.intuit.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        },
+        "label": "/CompanyInfo/CompanyName"
+      }
+    },
+    "own_app": {
+      "type": "oauth2",
+      "label": "Connect with your Intuit app",
+      "order": 1,
+      "if": "{{ is config.own_app true }}",
+      "brand": "quickbooks",
+      "authorize_url": "https://appcenter.intuit.com/connect/oauth2",
+      "token_url": "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+      "client_id": "{{config.client_id}}",
+      "client_secret": "{{config.client_secret}}",
+      "client_auth": "basic",
+      "pkce": "none",
+      "require_refresh": true,
+      "scopes": [
+        {
+          "values": [
+            "com.intuit.quickbooks.accounting"
+          ]
+        }
+      ],
+      "callback_query": {
+        "facts": {
+          "realm_id": "realmId"
+        }
+      },
+      "account": {
+        "url": "https://quickbooks.api.intuit.com/v3/company/{{auth.own_app.realm_id}}/companyinfo/{{auth.own_app.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.own_app.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        },
+        "label": "/CompanyInfo/CompanyName"
+      }
+    },
+    "sandbox": {
+      "type": "oauth2",
+      "label": "Connect a sandbox company",
+      "order": 2,
+      "if": "{{ is config.own_app true }}",
+      "brand": "quickbooks",
+      "authorize_url": "https://appcenter.intuit.com/connect/oauth2",
+      "token_url": "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+      "client_id": "{{config.client_id}}",
+      "client_secret": "{{config.client_secret}}",
+      "client_auth": "basic",
+      "pkce": "none",
+      "require_refresh": true,
+      "scopes": [
+        {
+          "values": [
+            "com.intuit.quickbooks.accounting"
+          ]
+        }
+      ],
+      "callback_query": {
+        "facts": {
+          "realm_id": "realmId"
+        }
+      },
+      "account": {
+        "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/{{auth.sandbox.realm_id}}/companyinfo/{{auth.sandbox.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.sandbox.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        },
+        "label": "/CompanyInfo/CompanyName"
+      }
+    }
+  },
+  "publisher": {
+    "client_id": {
+      "type": "string",
+      "label": "Intuit app client ID",
+      "order": 1
+    },
+    "client_secret": {
+      "type": "secret",
+      "label": "Intuit app client secret",
+      "order": 2
+    }
+  },
+  "rate_limits": {
+    "reads": {
+      "label": "QuickBooks reads",
+      "description": "Each query page, report and download counts.",
+      "period_seconds": 2592000,
+      "connection": {
+        "min": 0,
+        "max": 1000000,
+        "default": 20000
+      }
+    }
+  },
+  "connection_label": [
+    {
+      "if": "{{ isDefined auth.intuit }}",
+      "request": {
+        "url": "https://quickbooks.api.intuit.com/v3/company/{{auth.intuit.realm_id}}/companyinfo/{{auth.intuit.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.intuit.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        }
+      },
+      "select": "/CompanyInfo/CompanyName"
+    },
+    {
+      "if": "{{ isDefined auth.own_app }}",
+      "request": {
+        "url": "https://quickbooks.api.intuit.com/v3/company/{{auth.own_app.realm_id}}/companyinfo/{{auth.own_app.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.own_app.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        }
+      },
+      "select": "/CompanyInfo/CompanyName"
+    },
+    {
+      "if": "{{ isDefined auth.sandbox }}",
+      "request": {
+        "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/{{auth.sandbox.realm_id}}/companyinfo/{{auth.sandbox.realm_id}}?minorversion=75",
+        "headers": {
+          "Authorization": {
+            "value": "Bearer {{auth.sandbox.access_token}}"
+          },
+          "Accept": {
+            "value": "application/json"
+          }
+        }
+      },
+      "select": "/CompanyInfo/CompanyName"
+    }
+  ],
+  "proxy": [
+    {
+      "if": "{{ isDefined auth.intuit }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v3/company/{{auth.intuit.realm_id}}/{entity}",
+          "/v3/company/{{auth.intuit.realm_id}}/{entity}/{id}",
+          "/v3/company/{{auth.intuit.realm_id}}/{entity}/{id}/pdf",
+          "/v3/company/{{auth.intuit.realm_id}}/reports/{report}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.intuit.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ isDefined auth.own_app }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v3/company/{{auth.own_app.realm_id}}/{entity}",
+          "/v3/company/{{auth.own_app.realm_id}}/{entity}/{id}",
+          "/v3/company/{{auth.own_app.realm_id}}/{entity}/{id}/pdf",
+          "/v3/company/{{auth.own_app.realm_id}}/reports/{report}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.own_app.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ isDefined auth.sandbox }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "sandbox-quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v3/company/{{auth.sandbox.realm_id}}/{entity}",
+          "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}",
+          "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}/pdf",
+          "/v3/company/{{auth.sandbox.realm_id}}/reports/{report}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.sandbox.access_token}}"
+          }
+        }
+      }
+    }
+  ]
+}
