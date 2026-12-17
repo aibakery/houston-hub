@@ -697,12 +697,14 @@ when their token endpoint requires them (see the
 transport framing headers. Credentials still stay outside Luau.
 
 An OAuth method whose provider has an official mark sets `brand` to `google`,
-`microsoft`, `dropbox`, `slack`, `notion`, `github`, `linear`, `figma` or `discord`. Houston then renders its authorize
+`microsoft`, `dropbox`, `slack`, `notion`, `github`, `linear`, `figma`, `discord` or
+`quickbooks`. Houston then renders its authorize
 button as "Continue with <Provider>" with the provider's official mark and colors, as
 Google's OAuth verification requires (see the
 [Google Sheets manifest](connectors/gsheets/houston.json)). Slack's brand terms
 allow its logo only in Slack's own artwork, so `slack` shows Slack's official
-"Add to Slack" button image instead. Without `brand`, the button stays Houston's
+"Add to Slack" button image instead, and `quickbooks` shows Intuit's unmodified
+"Connect to QuickBooks" button, as Intuit requires. Without `brand`, the button stays Houston's
 primary "Authorize connection".
 
 When users pick what to share on the provider's consent screen, an OAuth method
