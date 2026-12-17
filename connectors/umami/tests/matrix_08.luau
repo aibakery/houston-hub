@@ -308,7 +308,7 @@ return {
    "createdAt": "2026-01-01T00:00:00Z",
    "createdBy": "xxxxxxxx",
    "deletedAt": "2026-01-01T00:00:00Z",
-   "domain": "xxxxxxxx",
+   "domain": "example.com",
    "id": "xxxxxxxx",
    "name": "xxxxxxxx",
    "recorderEnabled": true,

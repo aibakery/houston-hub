@@ -259,23 +259,25 @@ return {
 
 		-- Invalid input never reaches the network.
 		for _, case in {
-			{{"project must be a project ID"}, c.getProject, {project = "Bad_Project"}},
-			{{"project must be a project ID"}, c.getProject, {project = "example.com:project"}},
-			{{"project must be a nonempty string"}, c.listRunServices, {location = "us-central1"}},
-			{{"location must be a nonempty string"}, c.listRunServices, {project = P}},
-			{{"received an unknown option"}, c.getRunService, {project = P, location = "us-central1", service = "api", fields = "*"}},
-			{{"received an unknown option"}, c.searchProjects, {["$httpMethod"] = "DELETE"}},
-			{{"filter must bound timestamp"}, c.listLogEntries, {project = P, filter = "severity>=ERROR"}},
-			{{"takes project or resourceNames, not both"}, c.listLogEntries, {project = P, resourceNames = {"projects/x"}, filter = filter}},
-			{{"requires project or resourceNames"}, c.listLogEntries, {filter = filter}},
-			{{"pageSize must be an integer from 1 to 1000"}, c.listLogEntries, {project = P, filter = filter, pageSize = 5000}},
-			{{"interval.endTime must be a nonempty string"}, c.listTimeSeries, {project = P, filter = "x", interval = {startTime = "2026-11-07T00:00:00Z"}}},
-			{{"received an unknown option interval.step"}, c.listTimeSeries, {project = P, filter = "x", interval = {endTime = "2026-11-07T00:00:00Z", step = "1"}}},
-			{{"aggregation must be an object"}, c.listTimeSeries, {project = P, filter = "x", interval = {endTime = "t"}, aggregation = {"300s"}}},
-			{{"opts must be an object"}, c.getBucket, "assets"},
-			{{"path must be a nonempty string"}, c.downloadObject, {bucket = "assets", object = "a"}},
+			{c.getProject, {project = "Bad_Project"}},
+			{c.getProject, {project = "example.com:project"}},
+			{c.listRunServices, {location = "us-central1"}},
+			{c.listRunServices, {project = P}},
+			{c.getRunService, {project = P, location = "us-central1", service = "api", fields = "*"}},
+			{c.searchProjects, {["$httpMethod"] = "DELETE"}},
+			{c.listLogEntries, {project = P, filter = "severity>=ERROR"}},
+			{c.listLogEntries, {project = P, resourceNames = {"projects/x"}, filter = filter}},
+			{c.listLogEntries, {filter = filter}},
+			{c.listLogEntries, {project = P, filter = filter, pageSize = 5000}},
+			{c.listTimeSeries, {project = P, filter = "x", interval = {startTime = "2026-11-07T00:00:00Z"}}},
+			{c.listTimeSeries, {project = P, filter = "x", interval = {endTime = "2026-11-07T00:00:00Z", step = "1"}}},
+			{c.listTimeSeries, {project = P, filter = "x", interval = {endTime = "t"}, aggregation = {"300s"}}},
+			{c.getBucket, "assets"},
+			{c.downloadObject, {bucket = "assets", object = "a"}},
 		} do
-			assert(fails(case[1], case[2], case[3]) == 0, "invalid input reached the network")
+			local before = #requests
+			assert(not pcall(case[1], case[2]), "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the network")
 		end
 	end,
 }

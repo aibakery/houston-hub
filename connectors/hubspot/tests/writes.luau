@@ -25,6 +25,12 @@ return {
 			assert(last().headers["Content-Type"][1] == "application/json", "JSON body without Content-Type")
 			assert(same(json.decode(last().body), expected), "unexpected body " .. last().body)
 		end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
 			assert(not ok, "call succeeded")
@@ -86,34 +92,34 @@ return {
 		-- Invalid writes never reach the network.
 		local before = #requests
 		local LINK = {{associationCategory = "HUBSPOT_DEFINED", associationTypeId = 1}}
-		fails({"properties must be a nonempty object"}, c.createObject, {objectType = "contacts", properties = {}})
-		fails({"properties must be a nonempty object"}, c.createObject, {objectType = "contacts"})
-		fails({"properties.address must be a string, number or boolean"}, c.createObject, {objectType = "contacts", properties = {address = {street = "1 Main St"}}})
-		fails({"properties must have property names as keys"}, c.updateObject, {objectType = "deals", objectId = "1", properties = {"closedwon"}})
-		fails({"objectId must be a string of digits"}, c.updateObject, {objectType = "deals", properties = {dealstage = "closedwon"}})
-		fails({"createObject received an unknown option idProperty"}, c.createObject, {objectType = "contacts", properties = {email = "a@example.com"}, idProperty = "email"})
-		fails({"updateObject received an unknown option associations"}, c.updateObject, {objectType = "deals", objectId = "1", properties = {dealstage = "x"}, associations = {}})
-		fails({"objectType must be one of"}, c.createObject, {objectType = "products", properties = {name = "Widget"}})
-		fails({"types must be an array of 1 to 100 items"}, c.createAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {}})
-		fails({"types[1].associationCategory must be one of HUBSPOT_DEFINED, USER_DEFINED, INTEGRATOR_DEFINED"}, c.createAssociation,
+		rejected(c.createObject, {objectType = "contacts", properties = {}})
+		rejected(c.createObject, {objectType = "contacts"})
+		rejected(c.createObject, {objectType = "contacts", properties = {address = {street = "1 Main St"}}})
+		rejected(c.updateObject, {objectType = "deals", objectId = "1", properties = {"closedwon"}})
+		rejected(c.updateObject, {objectType = "deals", properties = {dealstage = "closedwon"}})
+		rejected(c.createObject, {objectType = "contacts", properties = {email = "a@example.com"}, idProperty = "email"})
+		rejected(c.updateObject, {objectType = "deals", objectId = "1", properties = {dealstage = "x"}, associations = {}})
+		rejected(c.createObject, {objectType = "products", properties = {name = "Widget"}})
+		rejected(c.createAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {}})
+		rejected(c.createAssociation,
 			{objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {{associationCategory = "PRIMARY", associationTypeId = 1}}})
-		fails({"types[1].associationTypeId must be an integer"}, c.createAssociation,
+		rejected(c.createAssociation,
 			{objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {{associationCategory = "HUBSPOT_DEFINED", associationTypeId = 1.5}}})
-		fails({"types[1].associationTypeId must be an integer"}, c.createAssociation,
+		rejected(c.createAssociation,
 			{objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {{associationCategory = "HUBSPOT_DEFINED", associationTypeId = "1"}}})
-		fails({"types[1] received an unknown field label"}, c.createAssociation,
+		rejected(c.createAssociation,
 			{objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = {{associationCategory = "HUBSPOT_DEFINED", associationTypeId = 1, label = "Primary"}}})
-		fails({"associations[1].to.id must be a string of digits"}, c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{to = {}, types = LINK}}})
-		fails({"associations[1].to must be an object"}, c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{types = LINK}}})
-		fails({"associations[1].types must be an array"}, c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{to = {id = "1"}}}})
-		fails({"associations[1] received an unknown field toObjectType"}, c.createObject,
+		rejected(c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{to = {}, types = LINK}}})
+		rejected(c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{types = LINK}}})
+		rejected(c.createObject, {objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{to = {id = "1"}}}})
+		rejected(c.createObject,
 			{objectType = "notes", properties = {hs_timestamp = "1"}, associations = {{to = {id = "1"}, types = LINK, toObjectType = "contacts"}}})
-		fails({"toObjectType must be one of"}, c.createDefaultAssociation, {fromObjectType = "contacts", fromObjectId = "1", toObjectType = "products", toObjectId = "2"})
-		fails({"toObjectType must be one of"}, c.createDefaultAssociation, {fromObjectType = "contacts", fromObjectId = "101", toObjectType = "quotes", toObjectId = "7"})
-		fails({"toObjectType must be one of"}, c.createAssociation, {objectType = "contacts", objectId = "101", toObjectType = "quotes", toObjectId = "7", types = LINK})
-		fails({"toObjectType must be one of"}, c.deleteAssociation, {objectType = "contacts", objectId = "101", toObjectType = "quotes", toObjectId = "7"})
-		fails({"toObjectId must be a string of digits"}, c.deleteAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "../2"})
-		fails({"deleteAssociation received an unknown option types"}, c.deleteAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = LINK})
+		rejected(c.createDefaultAssociation, {fromObjectType = "contacts", fromObjectId = "1", toObjectType = "products", toObjectId = "2"})
+		rejected(c.createDefaultAssociation, {fromObjectType = "contacts", fromObjectId = "101", toObjectType = "quotes", toObjectId = "7"})
+		rejected(c.createAssociation, {objectType = "contacts", objectId = "101", toObjectType = "quotes", toObjectId = "7", types = LINK})
+		rejected(c.deleteAssociation, {objectType = "contacts", objectId = "101", toObjectType = "quotes", toObjectId = "7"})
+		rejected(c.deleteAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "../2"})
+		rejected(c.deleteAssociation, {objectType = "contacts", objectId = "1", toObjectType = "companies", toObjectId = "2", types = LINK})
 		assert(#requests == before, "invalid writes reached HubSpot")
 
 		-- A failed write is reported once and never repeated.

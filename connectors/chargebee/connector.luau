@@ -223,7 +223,7 @@ local function returns(...: string): Options
 	return {type = "object", properties = properties, required = {...}}
 end
 local function byId(name: string, example: string, extra: Options?): Options
-	local properties: Options = {id = {type = "string", minLength = 1, description = name .. " ID."}}
+	local properties: Options = {id = {type = {"string", "integer"}, minLength = 1, description = name .. " ID."}}
 	local sample: Options = {id = example}
 	if extra then
 		properties.params = extra

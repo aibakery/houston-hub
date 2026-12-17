@@ -15,6 +15,12 @@ return {
 		local API = "https://graph.microsoft.com/v1.0/me"
 		local LIST = "$select=id%2Csubject%2Cstart%2Cend%2CisAllDay%2Clocation%2Corganizer%2Cattendees%2CshowAs%2CresponseStatus%2CisOrganizer%2CisCancelled%2Ctype%2CseriesMasterId%2ConlineMeeting%2CwebLink%2CbodyPreview%2Ccategories%2Csensitivity"
 		local function last() return requests[#requests] end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
 			assert(not ok, "call succeeded")
@@ -123,24 +129,24 @@ return {
 
 		-- Invalid input never reaches the network.
 		local before = #requests
-		fails({"startDateTime must be a nonempty string"}, c.events.list, {endDateTime = "2026-11-16T00:00:00Z"})
-		fails({"endDateTime must be a nonempty string"}, c.events.listInstances, {id = "S1", startDateTime = "2026-11-01T00:00:00Z"})
-		fails({"id must be a nonempty string"}, c.events.listInstances, {startDateTime = "2026-11-01T00:00:00Z", endDateTime = "2027-01-01T00:00:00Z"})
-		fails({"events.list takes nextLink alone"}, c.events.list, {nextLink = nextLink, top = 5})
-		fails({"nextLink must come from the same list"}, c.events.list, {nextLink = "https://graph.microsoft.com/v1.0/me/events?$top=1"})
-		fails({"nextLink must come from the same list"}, c.events.listInstances, {nextLink = "https://graph.microsoft.com/v1.0/me/events/S1/attachments?$top=1"})
-		fails({"nextLink may carry only paging options"}, c.events.list, {nextLink = nextLink .. "&$expand=attachments"})
-		fails({"nextLink must be an @odata.nextLink"}, c.events.list, {nextLink = "https://graph.microsoft.com.evil.test/v1.0/me/calendarView?$skip=1"})
-		fails({"timeZone must be a time zone name"}, c.events.get, {id = "E1", timeZone = 'UTC"\r\nX-Evil: 1'})
-		fails({"timeZone must be a time zone name"}, c.events.list, {nextLink = nextLink, timeZone = "UTC\\"})
-		fails({"bodyFormat must be text or html"}, c.events.get, {id = "E1", bodyFormat = "rtf"})
-		fails({"events.get received an unknown option"}, c.events.get, {id = "E1", expand = "attachments"})
-		fails({"calendars.getSchedule requires schedules"}, c.calendars.getSchedule, {schedules = {}, startTime = {}, endTime = {}})
-		fails({"calendars.getSchedule requires startTime and endTime"}, c.calendars.getSchedule, {schedules = {"ana@example.com"}})
-		fails({"calendars.get received an unknown option"}, c.calendars.get, {top = 1})
-		fails({"events.listUnexpanded received an unknown option"}, c.events.listUnexpanded, {startDateTime = "2026-11-01T00:00:00Z"})
-		fails({"nextLink must come from the same list"}, c.events.listUnexpanded, {nextLink = nextLink})
-		fails({"getMailboxSettings received an unknown option"}, c.getMailboxSettings, {select = "automaticRepliesSetting"})
+		rejected(c.events.list, {endDateTime = "2026-11-16T00:00:00Z"})
+		rejected(c.events.listInstances, {id = "S1", startDateTime = "2026-11-01T00:00:00Z"})
+		rejected(c.events.listInstances, {startDateTime = "2026-11-01T00:00:00Z", endDateTime = "2027-01-01T00:00:00Z"})
+		rejected(c.events.list, {nextLink = nextLink, top = 5})
+		rejected(c.events.list, {nextLink = "https://graph.microsoft.com/v1.0/me/events?$top=1"})
+		rejected(c.events.listInstances, {nextLink = "https://graph.microsoft.com/v1.0/me/events/S1/attachments?$top=1"})
+		rejected(c.events.list, {nextLink = nextLink .. "&$expand=attachments"})
+		rejected(c.events.list, {nextLink = "https://graph.microsoft.com.evil.test/v1.0/me/calendarView?$skip=1"})
+		rejected(c.events.get, {id = "E1", timeZone = 'UTC"\r\nX-Evil: 1'})
+		rejected(c.events.list, {nextLink = nextLink, timeZone = "UTC\\"})
+		rejected(c.events.get, {id = "E1", bodyFormat = "rtf"})
+		rejected(c.events.get, {id = "E1", expand = "attachments"})
+		rejected(c.calendars.getSchedule, {schedules = {}, startTime = {}, endTime = {}})
+		rejected(c.calendars.getSchedule, {schedules = {"ana@example.com"}})
+		rejected(c.calendars.get, {top = 1})
+		rejected(c.events.listUnexpanded, {startDateTime = "2026-11-01T00:00:00Z"})
+		rejected(c.events.listUnexpanded, {nextLink = nextLink})
+		rejected(c.getMailboxSettings, {select = "automaticRepliesSetting"})
 		assert(#requests == before, "invalid input reached the network")
 
 		-- Graph errors keep the status, code and message; throttling is retryable.

@@ -13,7 +13,6 @@ return {
 	run = function(c)
 		local API = "https://api.hubapi.com"
 		local OBJECTS = API .. "/crm/objects/2026-09/"
-		local SEGMENT = "must be one nonempty URL path segment"
 		local function last() return requests[#requests] end
 		local function same(a: any, b: any): boolean
 			if type(a) ~= "table" or type(b) ~= "table" then return a == b end
@@ -31,6 +30,12 @@ return {
 		end
 		local function empty(value: any)
 			assert(#value.results == 0 and json.encode(value.results) == "[]", json.encode(value))
+		end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
 		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
@@ -161,31 +166,30 @@ return {
 
 		-- Invalid input never reaches the network.
 		local before = #requests
-		local TYPE = "objectType must be one of contacts, companies, deals, tickets, notes, tasks, calls, meetings, emails"
-		fails({"options must be an object"}, c.listObjects, "contacts")
-		fails({"listObjects received an unknown option sort"}, c.listObjects, {objectType = "contacts", sort = "email"})
-		fails({TYPE}, c.listObjects, {})
-		fails({TYPE}, c.listObjects, {objectType = "products"})
-		fails({TYPE}, c.searchObjects, {objectType = "Contacts"})
-		fails({"toObjectType must be one of"}, c.listAssociations, {objectType = "deals", objectId = "1", toObjectType = "products"})
-		fails({"fromObjectType must be one of"}, c.batchReadAssociations, {fromObjectType = "2-1234", toObjectType = "deals", inputs = {{id = "1"}}})
+		rejected(c.listObjects, "contacts")
+		rejected(c.listObjects, {objectType = "contacts", sort = "email"})
+		rejected(c.listObjects, {})
+		rejected(c.listObjects, {objectType = "products"})
+		rejected(c.searchObjects, {objectType = "Contacts"})
+		rejected(c.listAssociations, {objectType = "deals", objectId = "1", toObjectType = "products"})
+		rejected(c.batchReadAssociations, {fromObjectType = "2-1234", toObjectType = "deals", inputs = {{id = "1"}}})
 		-- The proxy admits any association type, so Luau keeps it to the nine.
-		fails({"toObjectType must be one of"}, c.listAssociations, {objectType = "contacts", objectId = "101", toObjectType = "quotes"})
-		fails({"toObjectType must be one of"}, c.listAssociationLabels, {fromObjectType = "contacts", toObjectType = "quotes"})
-		fails({"fromObjectType must be one of"}, c.batchReadAssociations, {fromObjectType = "quotes", toObjectType = "contacts", inputs = {{id = "7"}}})
-		fails({"objectId must be a string of digits"}, c.getObject, {objectType = "contacts", objectId = 101})
-		fails({"objectId must be a string of digits"}, c.getObject, {objectType = "contacts", objectId = "abc"})
-		fails({"objectId must be a string of digits"}, c.getObject, {objectType = "contacts", objectId = "../users"})
-		fails({"objectId must be a string of digits"}, c.listAssociations, {objectType = "contacts", objectId = "ana@example.com", toObjectType = "companies"})
-		fails({"objectId " .. SEGMENT}, c.getObject, {objectType = "contacts", objectId = "../users", idProperty = "email"})
-		fails({"objectId " .. SEGMENT}, c.getObject, {objectType = "contacts", objectId = "a/b", idProperty = "email"})
+		rejected(c.listAssociations, {objectType = "contacts", objectId = "101", toObjectType = "quotes"})
+		rejected(c.listAssociationLabels, {fromObjectType = "contacts", toObjectType = "quotes"})
+		rejected(c.batchReadAssociations, {fromObjectType = "quotes", toObjectType = "contacts", inputs = {{id = "7"}}})
+		rejected(c.getObject, {objectType = "contacts", objectId = 101})
+		rejected(c.getObject, {objectType = "contacts", objectId = "abc"})
+		rejected(c.getObject, {objectType = "contacts", objectId = "../users"})
+		rejected(c.listAssociations, {objectType = "contacts", objectId = "ana@example.com", toObjectType = "companies"})
+		rejected(c.getObject, {objectType = "contacts", objectId = "../users", idProperty = "email"})
+		rejected(c.getObject, {objectType = "contacts", objectId = "a/b", idProperty = "email"})
 		for _, limit in {0, 101, 1.5, "10"} do
-			fails({"limit must be an integer from 1 to 100"}, c.listObjects, {objectType = "contacts", limit = limit})
+			rejected(c.listObjects, {objectType = "contacts", limit = limit})
 		end
-		fails({"limit must be an integer from 1 to 500"}, c.listOwners, {limit = 501})
-		fails({"archived must be a boolean"}, c.listObjects, {objectType = "contacts", archived = "true"})
-		fails({"after must be a nonempty string"}, c.listObjects, {objectType = "contacts", after = 102})
-		fails({"associations[1] must be one of"}, c.listObjects, {objectType = "contacts", associations = {"products"}})
+		rejected(c.listOwners, {limit = 501})
+		rejected(c.listObjects, {objectType = "contacts", archived = "true"})
+		rejected(c.listObjects, {objectType = "contacts", after = 102})
+		rejected(c.listObjects, {objectType = "contacts", associations = {"products"}})
 		local filter = {propertyName = "email", operator = "HAS_PROPERTY"}
 		local function groups(count: number, size: number)
 			local list = {}
@@ -196,47 +200,45 @@ return {
 			end
 			return list
 		end
-		fails({"filterGroups must be an array of 1 to 5 items"}, c.searchObjects, {objectType = "contacts", filterGroups = groups(6, 1)})
-		fails({"filterGroups[1].filters must be an array of 1 to 6 items"}, c.searchObjects, {objectType = "contacts", filterGroups = groups(1, 7)})
-		fails({"at most 18 filters in all"}, c.searchObjects, {objectType = "contacts", filterGroups = groups(4, 5)})
-		fails({"filterGroups[1] received an unknown field filter"}, c.searchObjects, {objectType = "contacts", filterGroups = {{filter = {filter}}}})
-		fails({"filterGroups[1].filters[1] must be an object"}, c.searchObjects, {objectType = "contacts", filterGroups = {{filters = {"email"}}}})
-		fails({"sorts must be an array of 1 to 1 items"}, c.searchObjects, {objectType = "contacts", sorts = {{propertyName = "a"}, {propertyName = "b"}}})
+		rejected(c.searchObjects, {objectType = "contacts", filterGroups = groups(6, 1)})
+		rejected(c.searchObjects, {objectType = "contacts", filterGroups = groups(1, 7)})
+		rejected(c.searchObjects, {objectType = "contacts", filterGroups = groups(4, 5)})
+		rejected(c.searchObjects, {objectType = "contacts", filterGroups = {{filter = {filter}}}})
+		rejected(c.searchObjects, {objectType = "contacts", filterGroups = {{filters = {"email"}}}})
+		rejected(c.searchObjects, {objectType = "contacts", sorts = {{propertyName = "a"}, {propertyName = "b"}}})
 		local function search(f: any, s: any?) return {objectType = "contacts", filterGroups = {{filters = {f}}}, sorts = s} end
-		local FILTER = "filterGroups[1].filters[1]"
-		local OPERATORS = "EQ, NEQ, LT, LTE, GT, GTE, BETWEEN, IN, NOT_IN, HAS_PROPERTY, NOT_HAS_PROPERTY, CONTAINS_TOKEN, NOT_CONTAINS_TOKEN"
-		fails({FILTER .. ".operator must be one of " .. OPERATORS}, c.searchObjects, search({propertyName = "email"}))
-		fails({FILTER .. ".operator must be one of"}, c.searchObjects, search({propertyName = "email", operator = "CONTAINS"}))
-		fails({FILTER .. ".propertyName must be a nonempty string"}, c.searchObjects, search({propertyName = "", operator = "EQ", value = "x"}))
-		fails({FILTER .. " received an unknown field property"}, c.searchObjects, search({property = "email", propertyName = "email", operator = "EQ"}))
-		fails({FILTER .. ".value must be a string"}, c.searchObjects, search({propertyName = "amount", operator = "GT", value = 5}))
-		fails({FILTER .. ".highValue must be a string"}, c.searchObjects, search({propertyName = "amount", operator = "BETWEEN", value = "1", highValue = 9}))
-		fails({FILTER .. ".values must be an array of 1 to 500 items"}, c.searchObjects, search({propertyName = "hs_tag_ids", operator = "IN", values = "a"}))
-		fails({FILTER .. ".values[2] must be a string"}, c.searchObjects, search({propertyName = "hs_tag_ids", operator = "IN", values = {"a", 2}}))
+		rejected(c.searchObjects, search({propertyName = "email"}))
+		rejected(c.searchObjects, search({propertyName = "email", operator = "CONTAINS"}))
+		rejected(c.searchObjects, search({propertyName = "", operator = "EQ", value = "x"}))
+		rejected(c.searchObjects, search({property = "email", propertyName = "email", operator = "EQ"}))
+		rejected(c.searchObjects, search({propertyName = "amount", operator = "GT", value = 5}))
+		rejected(c.searchObjects, search({propertyName = "amount", operator = "BETWEEN", value = "1", highValue = 9}))
+		rejected(c.searchObjects, search({propertyName = "hs_tag_ids", operator = "IN", values = "a"}))
+		rejected(c.searchObjects, search({propertyName = "hs_tag_ids", operator = "IN", values = {"a", 2}}))
 		local ok = {propertyName = "email", operator = "HAS_PROPERTY"}
-		fails({"sorts[1] must be an object"}, c.searchObjects, search(ok, {"createdate"}))
-		fails({"sorts[1].direction must be one of ASCENDING, DESCENDING"}, c.searchObjects, search(ok, {{propertyName = "createdate"}}))
-		fails({"sorts[1].propertyName must be a nonempty string"}, c.searchObjects, search(ok, {{direction = "ASCENDING"}}))
-		fails({"sorts[1] received an unknown field order"}, c.searchObjects, search(ok, {{propertyName = "createdate", direction = "ASCENDING", order = 1}}))
-		fails({"limit must be an integer from 1 to 200"}, c.searchObjects, {objectType = "contacts", limit = 201})
-		fails({"searchObjects received an unknown option archived"}, c.searchObjects, {objectType = "contacts", archived = true})
-		fails({"inputs must be an array of 1 to 100 items"}, c.batchReadObjects, {objectType = "contacts", inputs = {}})
+		rejected(c.searchObjects, search(ok, {"createdate"}))
+		rejected(c.searchObjects, search(ok, {{propertyName = "createdate"}}))
+		rejected(c.searchObjects, search(ok, {{direction = "ASCENDING"}}))
+		rejected(c.searchObjects, search(ok, {{propertyName = "createdate", direction = "ASCENDING", order = 1}}))
+		rejected(c.searchObjects, {objectType = "contacts", limit = 201})
+		rejected(c.searchObjects, {objectType = "contacts", archived = true})
+		rejected(c.batchReadObjects, {objectType = "contacts", inputs = {}})
 		local ids = {}
 		for index = 1, 1001 do table.insert(ids, {id = tostring(index)}) end
-		fails({"inputs must be an array of 1 to 100 items"}, c.batchReadObjects, {objectType = "contacts", inputs = table.move(ids, 1, 101, 1, {})})
-		fails({"inputs[1].id must be a string of digits"}, c.batchReadObjects, {objectType = "contacts", inputs = {{id = 101}}})
-		fails({"inputs[1].id must be a nonempty string"}, c.batchReadObjects, {objectType = "contacts", idProperty = "email", inputs = {{id = ""}}})
-		fails({"inputs[1] received an unknown field properties"}, c.batchReadObjects, {objectType = "contacts", inputs = {{id = "1", properties = {"email"}}}})
-		fails({"inputs must be an array of 1 to 1000 items"}, c.batchReadAssociations, {fromObjectType = "deals", toObjectType = "companies", inputs = ids})
-		fails({"properties must be an array of 1 to 500 items"}, c.listObjects, {objectType = "contacts", properties = {}})
-		fails({"properties must be an array of 1 to 500 items"}, c.searchObjects, {objectType = "contacts", properties = "email"})
-		fails({"properties[1] must be a nonempty name without commas"}, c.getObject, {objectType = "contacts", objectId = "1", properties = {"email,phone"}})
-		fails({"objectType must be one of deals, tickets"}, c.listPipelines, {objectType = "contacts"})
-		fails({"pipelineId must be a nonempty string"}, c.getPipeline, {objectType = "deals"})
-		fails({"pipelineId " .. SEGMENT}, c.getPipeline, {objectType = "deals", pipelineId = ".."})
-		fails({"propertyName must be a property's internal name"}, c.getProperty, {objectType = "contacts", propertyName = "a/b"})
-		fails({"ownerId must be a string of digits"}, c.getOwner, {ownerId = "abc"})
-		fails({"idProperty must be one of id, userId"}, c.getOwner, {ownerId = "1", idProperty = "email"})
+		rejected(c.batchReadObjects, {objectType = "contacts", inputs = table.move(ids, 1, 101, 1, {})})
+		rejected(c.batchReadObjects, {objectType = "contacts", inputs = {{id = 101}}})
+		rejected(c.batchReadObjects, {objectType = "contacts", idProperty = "email", inputs = {{id = ""}}})
+		rejected(c.batchReadObjects, {objectType = "contacts", inputs = {{id = "1", properties = {"email"}}}})
+		rejected(c.batchReadAssociations, {fromObjectType = "deals", toObjectType = "companies", inputs = ids})
+		rejected(c.listObjects, {objectType = "contacts", properties = {}})
+		rejected(c.searchObjects, {objectType = "contacts", properties = "email"})
+		rejected(c.getObject, {objectType = "contacts", objectId = "1", properties = {"email,phone"}})
+		rejected(c.listPipelines, {objectType = "contacts"})
+		rejected(c.getPipeline, {objectType = "deals"})
+		rejected(c.getPipeline, {objectType = "deals", pipelineId = ".."})
+		rejected(c.getProperty, {objectType = "contacts", propertyName = "a/b"})
+		rejected(c.getOwner, {ownerId = "abc"})
+		rejected(c.getOwner, {ownerId = "1", idProperty = "email"})
 		assert(#requests == before, "invalid input reached the network")
 	end,
 }

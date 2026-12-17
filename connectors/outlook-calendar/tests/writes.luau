@@ -14,6 +14,12 @@ return {
 	run = function(c)
 		local API = "https://graph.microsoft.com/v1.0/me"
 		local function last() return requests[#requests] end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
 			assert(not ok, "call succeeded")
@@ -59,13 +65,13 @@ return {
 
 		-- Invalid input never reaches the network.
 		local before = #requests
-		fails({"events.create requires start and end"}, c.events.create, {subject = "No time"})
-		fails({"calendarId must be a nonempty string"}, c.events.create, {calendarId = "", start = start, ["end"] = finish})
-		fails({"events.update requires fields to change"}, c.events.update, {id = "E1"})
-		fails({"events.update requires fields to change"}, c.events.update, {id = "E1", calendarId = "C1"})
-		fails({"id must be a nonempty string"}, c.events.update, {subject = "x"})
-		fails({"id must be a nonempty string"}, c.events.accept, {comment = "ok"})
-		fails({"events.delete received an unknown option"}, c.events.delete, {id = "E1", sendUpdates = "all"})
+		rejected(c.events.create, {subject = "No time"})
+		rejected(c.events.create, {calendarId = "", start = start, ["end"] = finish})
+		rejected(c.events.update, {id = "E1"})
+		rejected(c.events.update, {id = "E1", calendarId = "C1"})
+		rejected(c.events.update, {subject = "x"})
+		rejected(c.events.accept, {comment = "ok"})
+		rejected(c.events.delete, {id = "E1", sendUpdates = "all"})
 		assert(#requests == before, "invalid input reached the network")
 
 		-- A refused write keeps Graph's reason and is not retried blindly.

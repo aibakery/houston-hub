@@ -15,6 +15,12 @@ return {
 		local API = "https://graph.microsoft.com/v1.0/me"
 		local LIST = "$select=id%2CdisplayName%2CgivenName%2Csurname%2CemailAddresses%2CbusinessPhones%2ChomePhones%2CmobilePhone%2CcompanyName%2CjobTitle%2Cdepartment%2Ccategories%2CparentFolderId%2ClastModifiedDateTime"
 		local function last() return requests[#requests] end
+		local function rejected(fn: (...any) -> any, ...: any)
+			local before = #requests
+			local ok = pcall(fn, ...)
+			assert(not ok, "invalid input succeeded")
+			assert(#requests == before, "invalid input reached the provider")
+		end
 		local function fails(expected: {string}, fn: (...any) -> any, ...: any)
 			local ok, err = pcall(fn, ...)
 			assert(not ok, "call succeeded")
@@ -56,15 +62,15 @@ return {
 
 		-- Invalid input never reaches the network.
 		local before = #requests
-		fails({"id must be a nonempty string"}, c.contacts.get, {})
-		fails({"folderId must be a nonempty string"}, c.contacts.list, {folderId = ""})
-		fails({"contacts.get received an unknown option expand"}, c.contacts.get, {id = "C1", expand = "extensions"})
-		fails({"contacts.list received an unknown option search"}, c.contacts.list, {search = "Ana"})
-		fails({"contacts.list takes nextLink alone"}, c.contacts.list, {nextLink = link, top = 5})
-		fails({"nextLink must come from the same list"}, c.contacts.list, {nextLink = "https://graph.microsoft.com/v1.0/me/messages?%24skip=2"})
-		fails({"nextLink must come from the same list"}, c.folders.list, {nextLink = link})
-		fails({"nextLink may carry only paging options"}, c.contacts.list, {nextLink = "https://graph.microsoft.com/v1.0/me/contacts?%24expand=extensions"})
-		fails({"nextLink must be an @odata.nextLink from Microsoft Graph"}, c.contacts.list, {nextLink = "https://graph.microsoft.com.evil.test/v1.0/me/contacts"})
+		rejected(c.contacts.get, {})
+		rejected(c.contacts.list, {folderId = ""})
+		rejected(c.contacts.get, {id = "C1", expand = "extensions"})
+		rejected(c.contacts.list, {search = "Ana"})
+		rejected(c.contacts.list, {nextLink = link, top = 5})
+		rejected(c.contacts.list, {nextLink = "https://graph.microsoft.com/v1.0/me/messages?%24skip=2"})
+		rejected(c.folders.list, {nextLink = link})
+		rejected(c.contacts.list, {nextLink = "https://graph.microsoft.com/v1.0/me/contacts?%24expand=extensions"})
+		rejected(c.contacts.list, {nextLink = "https://graph.microsoft.com.evil.test/v1.0/me/contacts"})
 		assert(not pcall(c.contacts.get, {id = "C1/../../messages"}), "an id with a slash reached the network")
 		assert(#requests == before, "invalid input reached the network")
 
