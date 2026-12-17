@@ -46,7 +46,8 @@
   ],
   "config": {
     "server": {
-      "description": "Your CalDAV server's domain, without https:// or a path. Add :port if it doesn't use 443.",
+      "description": "Your CalDAV server's domain. Add :port if it doesn't use 443.",
+      "format": "host",
       "label": "Server",
       "max_length": 253,
       "order": 1,
@@ -91,6 +92,7 @@
       "type": "manual"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "if": "{{ allows access.events \"write\" }}",

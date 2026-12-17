@@ -29,7 +29,8 @@
   ],
   "config": {
     "site_host": {
-      "description": "The domain your WordPress site is served from, without https:// or a path.",
+      "description": "The domain your WordPress site is served from.",
+      "format": "host",
       "label": "Site domain",
       "max_length": 253,
       "order": 2,
@@ -60,6 +61,7 @@
       "type": "manual"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "action": {

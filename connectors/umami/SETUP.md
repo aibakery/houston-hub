@@ -15,10 +15,12 @@ only when needed.
 
 ## Self-hosted installations
 
-Choose **Self-hosted**, and replace **API host** with the installation's public
-HTTPS hostname, optionally including its port. Do not include `https://` or a
-path. The API must be reachable at `/api`; private-network addresses and custom
-base-path installations are not supported by this connector's routes.
+Choose **Self-hosted**, and replace **API host** with the installation's HTTPS
+hostname, optionally including its port. The API must be reachable at `/api`;
+installations under a custom base path are not supported. To reach an
+installation that is not on the internet, a workspace admin adds a Tailscale
+private network under **Connections → Private networks**; then you choose it
+before **API host**.
 
 Use an API key from Umami 3.4.1, or paste an existing bearer token obtained through
 Umami's login flow. Complete any two-factor sign-in in Umami first. Houston never

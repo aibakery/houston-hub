@@ -29,6 +29,7 @@
   ],
   "config": {
     "host": {
+      "format": "host",
       "label": "Host",
       "order": 2,
       "required": true,
@@ -123,6 +124,7 @@
       "type": "markdown"
     }
   },
+  "private_networks": true,
   "proxy": [
     {
       "match": {
