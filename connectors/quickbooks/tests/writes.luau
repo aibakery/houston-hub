@@ -32,6 +32,19 @@ return {
 		table.sort(names)
 		assert(table.concat(names, ",") == "create,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query,update,uploadAttachment", "wrong write surface: " .. table.concat(names, ","))
 
+		-- manifest.luau pins the same list to the write routes.
+		local WRITABLE = {"Account", "Attachable", "Bill", "BillPayment", "Budget", "Class", "CompanyCurrency", "CreditCardPayment", "CreditMemo", "Customer", "Department", "Deposit", "Employee", "Estimate", "InventoryAdjustment", "Invoice", "Item", "JournalEntry", "Payment", "PaymentMethod", "Purchase", "PurchaseOrder", "RefundReceipt", "SalesReceipt", "Term", "TimeActivity", "Transfer", "Vendor", "VendorCredit"}
+		payload = "{}"
+		for _, entity in WRITABLE do
+			qb.create({entity = entity, body = {}})
+			assert(requests[#requests].url == "https://quickbooks.api.intuit.com/v3/company/9341453000000001/" .. string.lower(entity) .. "?minorversion=75")
+		end
+		for _, entity in {"ChangeOrder", "CustomerType", "JournalCode", "RecurringTransaction", "ReimburseCharge", "TaxAgency", "TaxClassification", "TaxCode", "TaxPayment", "TaxRate"} do
+			assert(not pcall(qb.create, {entity = entity, body = {}}) and not pcall(qb.update, {entity = entity, body = {Id = "1", SyncToken = "0"}}), entity .. " must stay read-only")
+		end
+		assert(#requests == #WRITABLE, "a read-only entity reached QuickBooks")
+		requests, bodies = {}, {}
+
 		payload = '{"Invoice":{"Id":"130","SyncToken":"0","DocNumber":"1037"},"time":"2026-12-17T08:00:00-08:00"}'
 		local invoice = {CustomerRef = {value = "58"}, Line = {{DetailType = "SalesItemLineDetail", Amount = 1500, SalesItemLineDetail = {ItemRef = {value = "1"}}}}}
 		assert(qb.create({entity = "Invoice", body = invoice, requestId = "invoice-acme-1"}).Invoice.Id == "130")

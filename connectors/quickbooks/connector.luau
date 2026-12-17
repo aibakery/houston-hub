@@ -198,9 +198,8 @@ local function fault(body: any): any
 	return if type(found) == "table" then found else nil
 end
 
--- Intuit's Detail echoes record contents for most codes; these codes describe only the caller's
--- own statement, property names or a business rule.
-local DETAIL_CODES = {["2010"] = true, ["2020"] = true, ["4000"] = true, ["4001"] = true, ["6000"] = true}
+-- Intuit's Detail can quote record contents; query syntax errors only echo the caller's statement.
+local DETAIL_CODES = {["4000"] = true, ["4001"] = true}
 
 -- A write without a requestId may have been applied when QuickBooks fails with a 5xx, so only a
 -- write the caller can replay with the same requestId is retryable.

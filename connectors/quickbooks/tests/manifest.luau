@@ -1,5 +1,6 @@
 return {
 	contract = function(m)
+		local WRITABLE = {"Account", "Attachable", "Bill", "BillPayment", "Budget", "Class", "CompanyCurrency", "CreditCardPayment", "CreditMemo", "Customer", "Department", "Deposit", "Employee", "Estimate", "InventoryAdjustment", "Invoice", "Item", "JournalEntry", "Payment", "PaymentMethod", "Purchase", "PurchaseOrder", "RefundReceipt", "SalesReceipt", "Term", "TimeActivity", "Transfer", "Vendor", "VendorCredit"}
 		local READS = {"get", "getChanges", "getCompanyInfo", "getPdf", "getPreferences", "getReport", "query"}
 		local realm, other = "9341453000000001", "9341453000000002"
 		local hosts = {intuit = "quickbooks.api.intuit.com", own_app = "quickbooks.api.intuit.com", sandbox = "sandbox-quickbooks.api.intuit.com"}
@@ -39,7 +40,8 @@ return {
 					"GET " .. api .. "/reports/ProfitAndLoss?start_date=2026-01-01&minorversion=75",
 					"GET " .. api .. "/cdc?entities=Invoice&changedSince=2026-12-01&minorversion=75",
 				})
-				-- Write and Full share one POST route; Full's delete and void exist only as Full exports.
+				-- Write and Full share the POST routes of the writable entities and upload. The proxy can't
+				-- filter operation=delete or include=void, so delete and void exist only as Full exports.
 				m.routes(r, "Bearer qb-" .. method, level ~= "read", {
 					"POST " .. api .. "/invoice?requestid=k1&minorversion=75",
 					"POST " .. api .. "/customer?minorversion=75",
@@ -51,6 +53,13 @@ return {
 					"POST " .. api .. "/invoice/130/send?sendTo=a@example.com",
 					"POST " .. api .. "/invoice/130/send",
 					"POST " .. api .. "/taxservice/taxcode",
+					"POST " .. api .. "/batch",
+					"POST " .. api .. "/query",
+					"POST " .. api .. "/preferences",
+					"POST " .. api .. "/companyinfo",
+					"POST " .. api .. "/taxcode",
+					"POST " .. api .. "/recurringtransaction",
+					"POST " .. api .. "/cdc",
 					"GET " .. api .. "/invoice/130/send",
 					"PUT " .. api .. "/invoice",
 					"DELETE " .. api .. "/invoice/130",
@@ -72,9 +81,6 @@ return {
 					"GET https://accounts.platform.intuit.com/v1/openid_connect/userinfo",
 					"GET https://appcenter.intuit.com/connect/oauth2",
 				})
-				if level == "read" then
-					m.routes(r, "", false, {"POST " .. api .. "/invoice", "POST " .. api .. "/query", "POST " .. api .. "/batch"})
-				end
 				m.rejectOverrides(r, {"GET " .. api .. "/invoice/130"})
 				local actual, problem = m.exports(config, method, nil, {realm_id = realm}, {data = level})
 				assert(actual and not problem and actual.type == "result", tostring(problem or (actual and actual.error)))
@@ -86,6 +92,15 @@ return {
 					for _, name in {"delete", "void"} do table.insert(want, name) end
 				end
 				m.sortedEqual(want, actual.exports)
+				if level ~= "read" then
+					-- Every entity create accepts has a proxy route.
+					local routes = {"POST " .. api .. "/upload"}
+					-- writes.luau pins the same list to create's accepted entities.
+					for _, entity in WRITABLE do
+						table.insert(routes, "POST " .. api .. "/" .. string.lower(entity))
+					end
+					m.routes(r, "Bearer qb-" .. method, true, routes)
+				end
 			end
 		end
 		-- The Houston app shows only when the connection doesn't bring its own; own apps offer production or sandbox.
