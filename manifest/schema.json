@@ -249,7 +249,8 @@
             "github",
             "linear",
             "figma",
-            "discord"
+            "discord",
+            "quickbooks"
           ],
           "type": "string"
         },

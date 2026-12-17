@@ -18,7 +18,7 @@ import (
 const MaxInteger = 9007199254740991
 
 // Brands are the providers whose official branding an OAuth connect button can show.
-var Brands = []string{"google", "microsoft", "dropbox", "slack", "notion", "github", "linear", "figma", "discord"}
+var Brands = []string{"google", "microsoft", "dropbox", "slack", "notion", "github", "linear", "figma", "discord", "quickbooks"}
 
 // formats are the string field formats. ValidateValue checks json and pem
 // values; host values are checked only when a person saves them (CheckHost).
