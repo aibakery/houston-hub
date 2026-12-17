@@ -27,7 +27,7 @@ return {
 		local names = {}
 		for exported in qb do if exported ~= "help" then table.insert(names, exported) end end
 		table.sort(names)
-		assert(table.concat(names, ",") == "create,delete,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query,update,uploadAttachment,void", table.concat(names, ","))
+		assert(table.concat(names, ",") == "create,delete,downloadAttachment,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query,update,uploadAttachment,void", table.concat(names, ","))
 
 		payloads = {'{"Invoice":{"status":"Deleted","domain":"QBO","Id":"130"}}'}
 		assert(qb.delete({entity = "Invoice", id = "130", syncToken = "2", requestId = "del-130"}).Invoice.status == "Deleted")

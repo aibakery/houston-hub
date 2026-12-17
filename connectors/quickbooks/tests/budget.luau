@@ -9,8 +9,11 @@ return {
 		fs = fixture.files()
 		http = {request = function(req)
 			table.insert(requests, req)
-			local body = if string.find(req.url, "/pdf?", 1, true) then "%PDF-1.4" else '{"QueryResponse":{}}'
-			local headers = if string.find(req.url, "/pdf?", 1, true) then {["content-type"] = {"application/pdf"}} else {}
+			local file = string.find(req.url, "/pdf?", 1, true) or string.find(req.url, "https://financialdocument.platform.intuit.com/", 1, true) == 1
+			local body = if file then "%PDF-1.4"
+				elseif string.find(req.url, "/attachable/", 1, true) then '{"Attachable":{"Id":"9","TempDownloadUri":"https://financialdocument.platform.intuit.com/v2/no-user-cred/documents/d/sources/1?user-auth-info=s"}}'
+				else '{"QueryResponse":{}}'
+			local headers = if file then {["content-type"] = {"application/pdf"}} else {}
 			return fixture.operation({statusCode = 200, headers = headers, body = fixture.reader(body)})
 		end}
 	end,
@@ -28,11 +31,14 @@ return {
 		qb.getPreferences()
 		qb.get({entity = "Bill", id = "4"})
 		assert(houston.rateLimit.get("reads").connection.used == 7 and #requests == 7, "each request must count one read")
-		houston.rateLimit.consume("reads", initial.connection.limit - 8)
+		qb.downloadAttachment({id = "9"})
+		assert(houston.rateLimit.get("reads").connection.used == 8 and #requests == 9, "an attachment download counts its Attachable read")
+		houston.rateLimit.consume("reads", initial.connection.limit - 9)
 		qb.query({query = "SELECT * FROM Bill"})
 		local ok, err = pcall(qb.query, {query = "SELECT * FROM Bill"})
 		assert(not ok and err.code == "rate_limited" and string.find(tostring(err), "reads", 1, true), tostring(err))
 		assert(not pcall(qb.getPdf, {entity = "Estimate", id = "4", path = "again.pdf"}))
-		assert(#requests == 8, "an exhausted budget must not reach QuickBooks")
+		assert(not pcall(qb.downloadAttachment, {id = "9", path = "again.bin"}))
+		assert(#requests == 10, "an exhausted budget must not reach QuickBooks")
 	end,
 }

@@ -3,6 +3,7 @@ type Options = {[string]: any}
 
 local MINOR_VERSION = "75"
 local HOST = if auth.method == "sandbox" then "https://sandbox-quickbooks.api.intuit.com" else "https://quickbooks.api.intuit.com"
+local DOCUMENTS = "https://financialdocument.platform.intuit.com/v2/no-user-cred/documents/"
 local MAX_QUERY = 4000
 
 -- Entities read by ID, with their URL segment. Intuit's API reference, checked on 2026-12-17.
@@ -84,16 +85,18 @@ Report names in the URL differ from QuickBooks' titles: CustomerSales is Sales b
 Product/Service, AgedReceivables and AgedPayables are the A/R and A/P aging summaries.
 TaxSummary requires agency_id (a TaxAgency ID). French companies use TrialBalanceFR, GeneralLedgerFR and
 JournalReportFR. Keep date ranges to about six months for detail reports.]],
-		tax = [[US companies using automated sales tax keep tax on each transaction's TxnTaxDetail, with TaxCode
-'TAX' or 'NON' on lines. Other regions use TaxCode and TaxRate records: query them (SELECT * FROM TaxCode)
-and read TaxRateRef from each code's SalesTaxRateList or PurchaseTaxRateList. getPreferences tells which applies.]],
+		tax = [[US companies using automated sales tax keep tax on each transaction's TxnTaxDetail, with TaxCodeRef
+'TAX' or 'NON' on lines. Those two are line markers, not TaxCode records; TxnTaxCodeRef names a TaxCode by
+its numeric Id. Other regions use TaxCode and TaxRate records: query them (SELECT * FROM TaxCode) and read
+TaxRateRef from each code's SalesTaxRateList or PurchaseTaxRateList. getPreferences tells which applies.]],
 		multicurrency = [[When getPreferences shows CurrencyPrefs.MultiCurrencyEnabled, transactions carry CurrencyRef and
 ExchangeRate, and amounts are in the transaction currency; Home* fields hold the home-currency amounts.
 CompanyCurrency lists the currencies in use; query ExchangeRate for rates.]],
 		budget = [[Every request counts one against the connection's QuickBooks reads budget, set by the connection's
 admin, and against Intuit's monthly read quota for the whole Houston app. A query page, a report, a change
-feed and a PDF each count once. When the budget is exhausted, calls fail with rate_limited until the window
-resets. Prefer filtered queries with MAXRESULTS up to 1000, reports and getChanges over many single reads.]],
+feed, a PDF and an attachment download each count once. When the budget is exhausted, calls fail with
+rate_limited until the window resets. Prefer filtered queries with MAXRESULTS up to 1000, reports and
+getChanges over many single reads.]],
 		errors = [[Failures report QuickBooks' HTTP status, fault type, error code and Intuit's transaction ID
 (request_id), never record contents. Common codes: 610 object not found, 2030 invalid ID, 4000 and 4001
 query syntax, 3200 sign-in expired (reconnect), 3100 or 403 missing permission, 6190 company subscription
@@ -160,7 +163,7 @@ Deactivate with Active = false.]],
 		Attachable = [[Attachable (a file or note linked to records). uploadAttachment uploads a file; create makes a note:
 {Note = "Paid by card", AttachableRef = {{EntityRef = {type = "Invoice", value = "95"}}}}. Find a record's
 attachments with SELECT * FROM Attachable WHERE AttachableRef.EntityRef.Type = 'Invoice' AND
-AttachableRef.EntityRef.value = '95'. Delete at Full reads the record first.]],
+AttachableRef.EntityRef.value = '95'. downloadAttachment saves a file. Delete at Full reads the record first.]],
 		Class = [[Class (list). Create requires Name; ParentRef for a subclass. Deactivate with Active = false.]],
 		Department = [[Department (a location; list). Create requires Name; ParentRef for a sublocation. Deactivate with
 Active = false.]],
@@ -274,10 +277,10 @@ local function name(value: any, field: string, allowed: {[string]: any}): string
 	return value
 end
 
--- IDs are digits, except TaxCode's letter codes (TAX, NON) and TaxClassification's
+-- IDs are digits, except TaxCode's, which may contain letters, and TaxClassification's
 -- hyphenated codes (EUC-01010101-V1-00100000).
 local ID_FORMATS: {[string]: {pattern: string, hint: string}} = {
-	TaxCode = {pattern = "^%w+$", hint = " (digits, or a code such as TAX)"},
+	TaxCode = {pattern = "^%w+$", hint = " of letters or digits"},
 	TaxClassification = {pattern = "^[%w%-]+$", hint = " such as EUC-01010101-V1-00100000"},
 }
 local function id(value: any, entity: string): string
@@ -297,6 +300,31 @@ local function set(list: {string}): {[string]: boolean}
 	local out = {}
 	for _, item in list do out[item] = true end
 	return out
+end
+
+local function sessionPath(value: any, default: string): string
+	local path = if value == nil then default else value
+	if type(path) ~= "string" or path == "" then houston.invalidArgument("path must be a session file path") end
+	return path
+end
+
+-- Streams a 200 response that accept approves into a session file; a failure leaves no partial file.
+local function save(operation: string, path: string, request: {[string]: any}, accept: (HttpResponse) -> boolean): any
+	local output = fs.open(path, "w")
+	local ok, result = pcall(function()
+		await(output)
+		local response = await(http.request(request))
+		if response.statusCode ~= 200 or not accept(response) then failResponse(operation, response) end
+		output:write(response.body)
+		await(output:close())
+		return {path = path, size = await(fs.stat(path)).size, url = await(fs.signedGetUrl(path))}
+	end)
+	if not ok then
+		output:cancel()
+		pcall(function() await(output:close()) end)
+		error(result, 0)
+	end
+	return result
 end
 local PDF_SET = set(PDF)
 local REPORT_SET = set(REPORTS)
@@ -354,7 +382,7 @@ help.functions.get = {
 		properties = {entity = entitySchema, id = idSchema},
 		required = {"entity", "id"},
 		additionalProperties = false,
-		examples = {{entity = "Invoice", id = "130"}, {entity = "TaxCode", id = "TAX"}} :: {any},
+		examples = {{entity = "Invoice", id = "130"}, {entity = "TaxCode", id = "2"}} :: {any},
 	},
 	annotations = {readOnlyHint = true, openWorldHint = true},
 }
@@ -465,31 +493,46 @@ function exports.getPdf(input: Options): any
 	local args = options(input)
 	local entity = name(args.entity, "entity", PDF_SET)
 	local recordId = id(args.id, entity)
-	local path = args.path or (string.lower(entity) .. "-" .. recordId .. ".pdf")
-	if type(path) ~= "string" or path == "" then houston.invalidArgument("path must be a session file path") end
+	local path = sessionPath(args.path, string.lower(entity) .. "-" .. recordId .. ".pdf")
 	local target = HOST .. "/v3/company/" .. realm() .. "/" .. READABLE[entity] .. "/" .. recordId .. "/pdf?minorversion=" .. MINOR_VERSION
 	houston.rateLimit.consume("reads")
-	local output = fs.open(path, "w")
-	local ok, result = pcall(function()
-		await(output)
-		local response = await(http.request({
-			method = "GET", url = target,
-			headers = {Accept = {"application/pdf"}},
-		}))
-		local contentType = string.lower(header(response, "content-type") or "")
-		if response.statusCode ~= 200 or not string.find(contentType, "application/pdf", 1, true) then
-			failResponse("getPdf", response)
-		end
-		output:write(response.body)
-		await(output:close())
-		return {path = path, size = await(fs.stat(path)).size, url = await(fs.signedGetUrl(path))}
+	return save("getPdf", path, {method = "GET", url = target, headers = {Accept = {"application/pdf"}}}, function(response)
+		return string.find(string.lower(header(response, "content-type") or ""), "application/pdf", 1, true) ~= nil
 	end)
-	if not ok then
-		output:cancel()
-		pcall(function() await(output:close()) end)
-		error(result, 0)
+end
+
+help.functions.downloadAttachment = {
+	description = [[Save an Attachable's file to a session file. Returns {path, size, url, FileName, ContentType};
+  url is a short-lived download link. Counts one read. An Attachable that is only a note has no file and fails.]],
+	inputSchema = {
+		type = "object",
+		properties = {
+			id = idSchema,
+			path = {type = "string", minLength = 1, description = "Session file path; defaults to attachable-<id> with the file's extension."},
+		},
+		required = {"id"},
+		additionalProperties = false,
+		examples = {{id = "5000000000000123456", path = "receipts/acme-1042.pdf"}},
+	},
+	annotations = {readOnlyHint = true, openWorldHint = true},
+}
+function exports.downloadAttachment(input: Options): any
+	local args = options(input)
+	local recordId = id(args.id, "Attachable")
+	if args.path ~= nil then sessionPath(args.path, "") end -- refuse a bad path before spending a read
+	local record = decode("downloadAttachment", read("/attachable/" .. recordId)).Attachable or {}
+	local link = record.TempDownloadUri
+	if type(link) ~= "string" then houston.invalidArgument("Attachable " .. recordId .. " has no file: it is a note") end
+	if string.sub(link, 1, #DOCUMENTS) ~= DOCUMENTS then
+		houston.fail({operation = "downloadAttachment", layer = "upstream", upstream_status = 200, retryable = false,
+			message = "QuickBooks returned a download link outside " .. DOCUMENTS})
 	end
-	return result
+	local extension = if type(record.FileName) == "string" then string.match(record.FileName, "%.%w+$") else nil
+	local path = sessionPath(args.path, "attachable-" .. recordId .. (extension or ""))
+	local saved = save("downloadAttachment", path, {method = "GET", url = link}, function() return true end)
+	saved.FileName = record.FileName
+	saved.ContentType = record.ContentType
+	return saved
 end
 
 local requestIdSchema = {

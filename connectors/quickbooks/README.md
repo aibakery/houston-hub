@@ -6,7 +6,7 @@ description: Read your QuickBooks Online books and reports, and keep records up 
 
 Let your AI read a QuickBooks Online company: customers, vendors, invoices, bills,
 expenses, accounts and every other record, financial reports such as profit and
-loss or aged receivables, recent changes, and invoice or estimate PDFs.
+loss or aged receivables, recent changes, invoice or estimate PDFs, and attached files.
 
 - **Read**: look up records and run reports.
 - **Write**: also create and update records, recategorize expenses, deactivate
@@ -20,6 +20,6 @@ primary admin, company admin or accountant firm owner can connect a company.
 
 Intuit counts every read against a monthly quota. **QuickBooks reads** limits how
 many each connection makes: 20,000 every 30 days by default. A query page, a
-report, a change list and a PDF each count once.
+report, a change list, a PDF and an attachment download each count once.
 
 [Connect QuickBooks](SETUP.md).

@@ -312,6 +312,28 @@
       }
     },
     {
+      "match": {
+        "protocol": "http",
+        "host": [
+          "financialdocument.platform.intuit.com"
+        ],
+        "method": [
+          "GET"
+        ],
+        "path": [
+          "/v2/no-user-cred/documents/{document}/sources/{source}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "remove": [
+            "Authorization",
+            "Cookie"
+          ]
+        }
+      }
+    },
+    {
       "if": "{{ and (isDefined auth.intuit) (allows access.data \"write\") }}",
       "match": {
         "protocol": "http",

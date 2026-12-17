@@ -9,9 +9,13 @@ return {
 		status = 200
 		payload = "{}"
 		responseHeaders = {}
+		document = {status = 200, body = ""}
 		fs = fixture.files()
 		http = {request = function(req)
 			table.insert(requests, req)
+			if string.find(req.url, "https://financialdocument.platform.intuit.com/", 1, true) == 1 then
+				return fixture.operation({statusCode = document.status, headers = {["content-type"] = {"application/pdf"}}, body = fixture.reader(document.body)})
+			end
 			return fixture.operation({statusCode = status, headers = responseHeaders, body = fixture.reader(payload)})
 		end}
 	end,
@@ -28,7 +32,7 @@ return {
 		local names = {}
 		for exported in qb do if exported ~= "help" then table.insert(names, exported) end end
 		table.sort(names)
-		assert(table.concat(names, ",") == "get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query", "wrong read surface: " .. table.concat(names, ","))
+		assert(table.concat(names, ",") == "downloadAttachment,get,getChanges,getCompanyInfo,getPdf,getPreferences,getReport,query", "wrong read surface: " .. table.concat(names, ","))
 		assert(#requests == 0, "initialization reached QuickBooks")
 
 		payload = '{"CompanyInfo":{"Id":"9341453000000001","CompanyName":"Acme Books","Country":"US"},"time":"2026-12-17T08:00:00-08:00"}'
@@ -92,6 +96,43 @@ return {
 		assert(last().url == API .. "/purchaseorder/12/pdf?minorversion=75")
 		responseHeaders = {}
 
+		local LINK = "https://financialdocument.platform.intuit.com/v2/no-user-cred/documents/c5225ea3-77c7-4b39-8c26-8bcdc73c578c/sources/1?realmId=9341453000000001&user-auth-info=signed%2Bticket"
+		payload = json.encode({Attachable = {Id = "1000000011", FileName = "Acme receipt.PDF", ContentType = "application/pdf", TempDownloadUri = LINK}})
+		document.body = "%PDF-1.4 receipt" .. string.char(0, 255)
+		local before = #requests
+		local saved = qb.downloadAttachment({id = "1000000011"})
+		assert(saved.path == "attachable-1000000011.PDF" and saved.size == 18 and type(saved.url) == "string", json.encode(saved))
+		assert(saved.FileName == "Acme receipt.PDF" and saved.ContentType == "application/pdf", json.encode(saved))
+		assert(#requests == before + 2 and requests[before + 1].url == API .. "/attachable/1000000011?minorversion=75", requests[before + 1].url)
+		assert(last().method == "GET" and last().url == LINK and (last().headers == nil or last().headers.Authorization == nil), "the download must use QuickBooks' signed link unchanged")
+		local attachment = fs.open("attachable-1000000011.PDF", "r")
+		assert(await(attachment:readAll()) == "%PDF-1.4 receipt" .. string.char(0, 255), "attachment bytes changed")
+		await(attachment:close())
+		payload = json.encode({Attachable = {Id = "1000000012", TempDownloadUri = LINK}})
+		assert(qb.downloadAttachment({id = "1000000012", path = "receipts/acme.pdf"}).path == "receipts/acme.pdf")
+		assert(qb.downloadAttachment({id = "1000000012"}).path == "attachable-1000000012", "a file without a name keeps no extension")
+
+		local function refusedDownload(record, expected)
+			payload = json.encode({Attachable = record})
+			local count = #requests
+			local ok, err = pcall(qb.downloadAttachment, {id = record.Id, path = "refused.bin"})
+			assert(not ok and string.find(tostring(err), expected, 1, true), tostring(err))
+			assert(#requests == count + 1, "only the Attachable read may reach QuickBooks")
+			assert(not pcall(function() await(fs.stat("refused.bin")) end), "a refused download created a file")
+		end
+		refusedDownload({Id = "1000000013", Note = "Paid by card"}, "has no file")
+		refusedDownload({Id = "1000000014", TempDownloadUri = "https://evil.test/v2/no-user-cred/documents/x/sources/1"}, "download link outside")
+		refusedDownload({Id = "1000000015", TempDownloadUri = "https://financialdocument.platform.intuit.com.evil.test/v2/no-user-cred/documents/x/sources/1"}, "download link outside")
+		payload = json.encode({Attachable = {Id = "1000000016", TempDownloadUri = LINK}})
+		document.status, document.body = 403, '{"error":"expired"}'
+		local previous = fs.open("kept.pdf", "w")
+		previous:write("previous file")
+		await(previous:close())
+		assert(not pcall(qb.downloadAttachment, {id = "1000000016", path = "kept.pdf"}), "a failed download was reported as success")
+		local kept = fs.open("kept.pdf", "r")
+		assert(await(kept:readAll()) == "previous file", "a failed download replaced the file")
+		await(kept:close())
+
 		rejected(function() qb.get({entity = "Batch", id = "1"}) end, "entity must be one of")
 		rejected(function() qb.get({entity = "invoice", id = "1"}) end, "entity must be one of")
 		rejected(function() qb.get({entity = "Invoice", id = "../preferences"}) end, "id must be a QuickBooks Invoice ID")
@@ -112,5 +153,7 @@ return {
 		rejected(function() qb.getChanges({entities = {"Invoice"}, changedSince = "yesterday"}) end, "changedSince must be")
 		rejected(function() qb.getPdf({entity = "Bill", id = "1"}) end, "entity must be one of")
 		rejected(function() qb.getPdf({entity = "Invoice", id = "1", path = ""}) end, "path must be")
+		rejected(function() qb.downloadAttachment({id = "../1"}) end, "id must be a QuickBooks Attachable ID")
+		rejected(function() qb.downloadAttachment({id = "1", path = ""}) end, "path must be")
 	end,
 }
