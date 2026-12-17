@@ -20,7 +20,7 @@ local READABLE: {[string]: string} = {
 }
 local PDF = {"CreditMemo", "Estimate", "Invoice", "Payment", "PurchaseOrder", "RefundReceipt", "SalesReceipt"}
 -- Change data capture covers every readable entity except these.
-local NO_CHANGES = {JournalCode = true, TaxAgency = true, TaxClassification = true, TaxCode = true, TaxRate = true, TimeActivity = true}
+local NO_CHANGES = {JournalCode = true, TaxAgency = true, TaxCode = true, TaxRate = true, TimeActivity = true}
 local REPORTS = {
 	"AccountList", "AgedPayableDetail", "AgedPayables", "AgedReceivableDetail", "AgedReceivables", "BalanceSheet", "CashFlow",
 	"ClassSales", "CustomerBalance", "CustomerBalanceDetail", "CustomerIncome", "CustomerSales", "DepartmentSales",
