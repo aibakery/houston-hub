@@ -6,6 +6,27 @@
     "connector.luau"
   ],
   "icon": "icon.svg",
+  "access": [
+    {
+      "name": "data",
+      "label": "Access",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        },
+        {
+          "value": "full",
+          "label": "Full"
+        }
+      ],
+      "default": "read"
+    }
+  ],
   "config": {
     "own_app": {
       "type": "boolean",
@@ -280,6 +301,72 @@
           "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}",
           "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}/pdf",
           "/v3/company/{{auth.sandbox.realm_id}}/reports/{report}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.sandbox.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.intuit) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.intuit.realm_id}}/{entity}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.intuit.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.own_app) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.own_app.realm_id}}/{entity}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.own_app.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.sandbox) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "sandbox-quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.sandbox.realm_id}}/{entity}"
         ]
       },
       "action": {

@@ -1,5 +1,5 @@
 ---
-description: Read your QuickBooks Online books, reports and documents.
+description: Read your QuickBooks Online books and reports, and keep records up to date.
 ---
 
 # QuickBooks
@@ -7,6 +7,13 @@ description: Read your QuickBooks Online books, reports and documents.
 Let your AI read a QuickBooks Online company: customers, vendors, invoices, bills,
 expenses, accounts and every other record, financial reports such as profit and
 loss or aged receivables, recent changes, and invoice or estimate PDFs.
+
+- **Read**: look up records and run reports.
+- **Write**: also create and update records, recategorize expenses, deactivate
+  customers or vendors, and attach files.
+- **Full**: also delete and void transactions.
+
+Your AI never emails invoices or other forms from QuickBooks.
 
 Each connection serves one company, chosen when you sign in. Only a QuickBooks
 primary admin, company admin or accountant firm owner can connect a company.
