@@ -6,6 +6,27 @@
     "connector.luau"
   ],
   "icon": "icon.svg",
+  "access": [
+    {
+      "name": "data",
+      "label": "Access",
+      "levels": [
+        {
+          "value": "read",
+          "label": "Read"
+        },
+        {
+          "value": "write",
+          "label": "Write"
+        },
+        {
+          "value": "full",
+          "label": "Full"
+        }
+      ],
+      "default": "read"
+    }
+  ],
   "config": {
     "own_app": {
       "type": "boolean",
@@ -280,6 +301,159 @@
           "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}",
           "/v3/company/{{auth.sandbox.realm_id}}/{entity}/{id}/pdf",
           "/v3/company/{{auth.sandbox.realm_id}}/reports/{report}"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.sandbox.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.intuit) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.intuit.realm_id}}/account",
+          "/v3/company/{{auth.intuit.realm_id}}/attachable",
+          "/v3/company/{{auth.intuit.realm_id}}/bill",
+          "/v3/company/{{auth.intuit.realm_id}}/billpayment",
+          "/v3/company/{{auth.intuit.realm_id}}/budget",
+          "/v3/company/{{auth.intuit.realm_id}}/class",
+          "/v3/company/{{auth.intuit.realm_id}}/companycurrency",
+          "/v3/company/{{auth.intuit.realm_id}}/creditcardpayment",
+          "/v3/company/{{auth.intuit.realm_id}}/creditmemo",
+          "/v3/company/{{auth.intuit.realm_id}}/customer",
+          "/v3/company/{{auth.intuit.realm_id}}/department",
+          "/v3/company/{{auth.intuit.realm_id}}/deposit",
+          "/v3/company/{{auth.intuit.realm_id}}/employee",
+          "/v3/company/{{auth.intuit.realm_id}}/estimate",
+          "/v3/company/{{auth.intuit.realm_id}}/inventoryadjustment",
+          "/v3/company/{{auth.intuit.realm_id}}/invoice",
+          "/v3/company/{{auth.intuit.realm_id}}/item",
+          "/v3/company/{{auth.intuit.realm_id}}/journalentry",
+          "/v3/company/{{auth.intuit.realm_id}}/payment",
+          "/v3/company/{{auth.intuit.realm_id}}/paymentmethod",
+          "/v3/company/{{auth.intuit.realm_id}}/purchase",
+          "/v3/company/{{auth.intuit.realm_id}}/purchaseorder",
+          "/v3/company/{{auth.intuit.realm_id}}/refundreceipt",
+          "/v3/company/{{auth.intuit.realm_id}}/salesreceipt",
+          "/v3/company/{{auth.intuit.realm_id}}/term",
+          "/v3/company/{{auth.intuit.realm_id}}/timeactivity",
+          "/v3/company/{{auth.intuit.realm_id}}/transfer",
+          "/v3/company/{{auth.intuit.realm_id}}/vendor",
+          "/v3/company/{{auth.intuit.realm_id}}/vendorcredit",
+          "/v3/company/{{auth.intuit.realm_id}}/upload"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.intuit.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.own_app) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.own_app.realm_id}}/account",
+          "/v3/company/{{auth.own_app.realm_id}}/attachable",
+          "/v3/company/{{auth.own_app.realm_id}}/bill",
+          "/v3/company/{{auth.own_app.realm_id}}/billpayment",
+          "/v3/company/{{auth.own_app.realm_id}}/budget",
+          "/v3/company/{{auth.own_app.realm_id}}/class",
+          "/v3/company/{{auth.own_app.realm_id}}/companycurrency",
+          "/v3/company/{{auth.own_app.realm_id}}/creditcardpayment",
+          "/v3/company/{{auth.own_app.realm_id}}/creditmemo",
+          "/v3/company/{{auth.own_app.realm_id}}/customer",
+          "/v3/company/{{auth.own_app.realm_id}}/department",
+          "/v3/company/{{auth.own_app.realm_id}}/deposit",
+          "/v3/company/{{auth.own_app.realm_id}}/employee",
+          "/v3/company/{{auth.own_app.realm_id}}/estimate",
+          "/v3/company/{{auth.own_app.realm_id}}/inventoryadjustment",
+          "/v3/company/{{auth.own_app.realm_id}}/invoice",
+          "/v3/company/{{auth.own_app.realm_id}}/item",
+          "/v3/company/{{auth.own_app.realm_id}}/journalentry",
+          "/v3/company/{{auth.own_app.realm_id}}/payment",
+          "/v3/company/{{auth.own_app.realm_id}}/paymentmethod",
+          "/v3/company/{{auth.own_app.realm_id}}/purchase",
+          "/v3/company/{{auth.own_app.realm_id}}/purchaseorder",
+          "/v3/company/{{auth.own_app.realm_id}}/refundreceipt",
+          "/v3/company/{{auth.own_app.realm_id}}/salesreceipt",
+          "/v3/company/{{auth.own_app.realm_id}}/term",
+          "/v3/company/{{auth.own_app.realm_id}}/timeactivity",
+          "/v3/company/{{auth.own_app.realm_id}}/transfer",
+          "/v3/company/{{auth.own_app.realm_id}}/vendor",
+          "/v3/company/{{auth.own_app.realm_id}}/vendorcredit",
+          "/v3/company/{{auth.own_app.realm_id}}/upload"
+        ]
+      },
+      "action": {
+        "headers": {
+          "set": {
+            "Authorization": "Bearer {{auth.own_app.access_token}}"
+          }
+        }
+      }
+    },
+    {
+      "if": "{{ and (isDefined auth.sandbox) (allows access.data \"write\") }}",
+      "match": {
+        "protocol": "http",
+        "host": [
+          "sandbox-quickbooks.api.intuit.com"
+        ],
+        "method": [
+          "POST"
+        ],
+        "path": [
+          "/v3/company/{{auth.sandbox.realm_id}}/account",
+          "/v3/company/{{auth.sandbox.realm_id}}/attachable",
+          "/v3/company/{{auth.sandbox.realm_id}}/bill",
+          "/v3/company/{{auth.sandbox.realm_id}}/billpayment",
+          "/v3/company/{{auth.sandbox.realm_id}}/budget",
+          "/v3/company/{{auth.sandbox.realm_id}}/class",
+          "/v3/company/{{auth.sandbox.realm_id}}/companycurrency",
+          "/v3/company/{{auth.sandbox.realm_id}}/creditcardpayment",
+          "/v3/company/{{auth.sandbox.realm_id}}/creditmemo",
+          "/v3/company/{{auth.sandbox.realm_id}}/customer",
+          "/v3/company/{{auth.sandbox.realm_id}}/department",
+          "/v3/company/{{auth.sandbox.realm_id}}/deposit",
+          "/v3/company/{{auth.sandbox.realm_id}}/employee",
+          "/v3/company/{{auth.sandbox.realm_id}}/estimate",
+          "/v3/company/{{auth.sandbox.realm_id}}/inventoryadjustment",
+          "/v3/company/{{auth.sandbox.realm_id}}/invoice",
+          "/v3/company/{{auth.sandbox.realm_id}}/item",
+          "/v3/company/{{auth.sandbox.realm_id}}/journalentry",
+          "/v3/company/{{auth.sandbox.realm_id}}/payment",
+          "/v3/company/{{auth.sandbox.realm_id}}/paymentmethod",
+          "/v3/company/{{auth.sandbox.realm_id}}/purchase",
+          "/v3/company/{{auth.sandbox.realm_id}}/purchaseorder",
+          "/v3/company/{{auth.sandbox.realm_id}}/refundreceipt",
+          "/v3/company/{{auth.sandbox.realm_id}}/salesreceipt",
+          "/v3/company/{{auth.sandbox.realm_id}}/term",
+          "/v3/company/{{auth.sandbox.realm_id}}/timeactivity",
+          "/v3/company/{{auth.sandbox.realm_id}}/transfer",
+          "/v3/company/{{auth.sandbox.realm_id}}/vendor",
+          "/v3/company/{{auth.sandbox.realm_id}}/vendorcredit",
+          "/v3/company/{{auth.sandbox.realm_id}}/upload"
         ]
       },
       "action": {

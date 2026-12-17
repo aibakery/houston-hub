@@ -33,6 +33,8 @@ return {
 			{"QuickBooks HTTP 400 ValidationFault: 2030 Invalid ID", '"upstream_status":400', '"retryable":false', "1-6762c5f4-1a2b3c4d"})
 		local hidden = upstream(400, '{"Fault":{"Error":[{"Message":"Duplicate Name Exists Error","Detail":"The name supplied already exists. : Acme Corp","code":"6240"}],"type":"ValidationFault"}}', {}, {"6240 Duplicate Name Exists Error"})
 		assert(not string.find(hidden, "Acme Corp", 1, true), "error messages must not carry record contents")
+		hidden = upstream(400, '{"Fault":{"Error":[{"Message":"A business validation error has occurred while processing your request","Detail":"Business Validation Error: Acme Corp owes 1200.00","code":"6000"}],"type":"ValidationFault"}}', {}, {"6000 A business validation error"})
+		assert(not string.find(hidden, "Acme Corp", 1, true) and not string.find(hidden, "1200", 1, true), "business validation details must not carry record contents")
 		upstream(400, '{"Fault":{"Error":[{"Message":"Error parsing query","Detail":"QueryParserError: Encountered \\" <INTEGER> \\"1 \\"\\" at line 1, column 15.","code":"4000"}],"type":"ValidationFault"}}', {},
 			{"4000 Error parsing query: QueryParserError: Encountered"}, function() qb.query({query = "SELECT * FROM 1"}) end)
 		upstream(401, '{"warnings":null,"fault":{"error":[{"message":"message=AuthenticationFailed; errorCode=003200; statusCode=401","detail":"Token expired: abc","code":"3200","element":null}],"type":"AUTHENTICATION"},"time":1797363096263}', {},

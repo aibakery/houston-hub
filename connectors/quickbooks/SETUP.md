@@ -3,8 +3,11 @@
 You need to be the primary admin or a company admin of the company in QuickBooks
 Online, or the owner of the accountant firm that manages it.
 
-1. Select **Connect to QuickBooks** and sign in with your Intuit account.
-2. If you have several companies, pick the one to connect, then select **Connect**.
+1. Choose **Read**, **Write** or **Full** for **Access**.
+2. Select **Connect to QuickBooks** and sign in with your Intuit account.
+3. If you have several companies, pick the one to connect, then select **Connect**.
+
+Changing **Access** later asks you to sign in again.
 
 Each connection reaches one company: add another connection for each additional
 company. When you set up a connection again, pick the same company; another one
