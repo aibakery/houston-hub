@@ -53,6 +53,11 @@
       "required": true,
       "type": "string"
     },
+    "host_help": {
+      "content": "Use the hostname from your database provider’s connection details.",
+      "order": 3,
+      "type": "markdown"
+    },
     "database": {
       "label": "Database",
       "order": 4,

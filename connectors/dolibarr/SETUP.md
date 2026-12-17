@@ -18,6 +18,16 @@ Requires Dolibarr 16 or later over HTTPS and an administrator to enable the API.
 
 [Official REST API guide](https://wiki.dolibarr.org/index.php/Module_Web_Services_API_REST_(developer)).
 
+## Private network
+
+To reach a server that is not on the internet, a workspace admin adds a Tailscale
+private network under **Connections → Private networks**, then you choose it
+before **Dolibarr domain** when you add or edit this connection. Private networks are
+included with the Pro, Max, Ultra and Enterprise plans. Use the server's MagicDNS
+name or Tailscale address, and let the network's tag reach its HTTPS port in your
+tailnet's access rules. For a server with an internal certificate, paste its
+authority under **CA certificate**.
+
 ## Advanced
 
 ### Changes
