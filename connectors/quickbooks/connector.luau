@@ -447,7 +447,7 @@ help.functions.getChanges = {
 	inputSchema = {
 		type = "object",
 		properties = {
-			entities = {type = "array", items = {type = "string", enum = CHANGE_NAMES}, minItems = 1, uniqueItems = true},
+			entities = {type = "array", items = {type = "string", enum = CHANGE_NAMES}, minItems = 1},
 			changedSince = {type = "string", pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}", description = "'2026-12-01' or '2026-12-01T09:00:00-08:00'."},
 		},
 		required = {"entities", "changedSince"},
