@@ -62,6 +62,10 @@ return {
 		payload = '{"Class":{"Id":"5000000000000005250"}}'
 		assert(qb.get({entity = "Class", id = "5000000000000005250"}).Class.Id == "5000000000000005250", "IDs beyond 2^53 must stay strings")
 
+		payload = '{"TaxClassification":{"Id":"EUC-01010101-V1-00100000","Code":"EUC-01010101"}}'
+		assert(qb.get({entity = "TaxClassification", id = "EUC-01010101-V1-00100000"}).TaxClassification.Code == "EUC-01010101")
+		assert(last().url == API .. "/taxclassification/EUC-01010101-V1-00100000?minorversion=75", last().url)
+
 		payload = '{"Header":{"ReportName":"ProfitAndLoss","Option":[{"Name":"NoReportData","Value":"false"}]},"Columns":{"Column":[]},"Rows":{"Row":[{"type":"Section","Rows":{"Row":[]}}]}}'
 		local report = qb.getReport({report = "ProfitAndLoss", params = {start_date = "2026-07-01", end_date = "2026-09-30", summarize_column_by = "Month", accounting_method = "Cash", class = "5,6"}})
 		assert(report.Header.ReportName == "ProfitAndLoss" and report.Rows.Row[1].type == "Section")
@@ -94,6 +98,8 @@ return {
 		rejected(function() qb.get({entity = "Invoice", id = 130}) end, "id must be a QuickBooks Invoice ID")
 		rejected(function() qb.get({entity = "Invoice", id = "TAX"}) end, "id must be a QuickBooks Invoice ID")
 		rejected(function() qb.get({entity = "TaxCode", id = "TA/X"}) end, "id must be a QuickBooks TaxCode ID")
+		rejected(function() qb.get({entity = "TaxCode", id = "T-1"}) end, "id must be a QuickBooks TaxCode ID")
+		rejected(function() qb.get({entity = "TaxClassification", id = "EUC/../1"}) end, "id must be a QuickBooks TaxClassification ID")
 		rejected(function() qb.query({query = "DELETE FROM Invoice"}) end, "query must be one SELECT statement")
 		rejected(function() qb.query({query = "SELECT * FROM Invoice WHERE Memo = '" .. string.rep("x", 4000) .. "'"}) end, "at most 4000")
 		rejected(function() qb.query({}) end, "query must be one SELECT statement")

@@ -171,13 +171,15 @@ local function read(path: string, query: string?): HttpResponse
 	return await(http.request({method = "GET", url = target, headers = {Accept = {"application/json"}}}))
 end
 
+local function failResponse(operation: string, response: HttpResponse): never
+	local prefix = await(response.body:readPrefix(4096))
+	response.body:close()
+	local ok, body = pcall(json.decode, prefix)
+	return fail(operation, response, if ok then body else nil)
+end
+
 local function decode(operation: string, response: HttpResponse): any
-	if response.statusCode ~= 200 then
-		local prefix = await(response.body:readPrefix(4096))
-		response.body:close()
-		local ok, body = pcall(json.decode, prefix)
-		return fail(operation, response, if ok then body else nil)
-	end
+	if response.statusCode ~= 200 then return failResponse(operation, response) end
 	local body = json.decode(await(response.body:readAll()))
 	if fault(body) then return fail(operation, response, body) end
 	return body
@@ -190,11 +192,16 @@ local function name(value: any, field: string, allowed: {[string]: any}): string
 	return value
 end
 
+-- IDs are digits, except TaxCode's letter codes (TAX, NON) and TaxClassification's
+-- hyphenated codes (EUC-01010101-V1-00100000).
+local ID_FORMATS: {[string]: {pattern: string, hint: string}} = {
+	TaxCode = {pattern = "^%w+$", hint = " (digits, or a code such as TAX)"},
+	TaxClassification = {pattern = "^[%w%-]+$", hint = " such as EUC-01010101-V1-00100000"},
+}
 local function id(value: any, entity: string): string
-	local pattern = if entity == "TaxCode" then "^[%w]+$" else "^%d+$"
-	if type(value) ~= "string" or #value > 32 or not string.match(value, pattern) then
-		houston.invalidArgument("id must be a QuickBooks " .. entity .. " ID string" ..
-			(if entity == "TaxCode" then " (digits, or a code such as TAX)" else " of digits"))
+	local format = ID_FORMATS[entity] or {pattern = "^%d+$", hint = " of digits"}
+	if type(value) ~= "string" or #value > 40 or not string.match(value, format.pattern) then
+		houston.invalidArgument("id must be a QuickBooks " .. entity .. " ID string" .. format.hint)
 	end
 	return value
 end
@@ -214,7 +221,7 @@ local REPORT_SET = set(REPORTS)
 local CHANGE_SET = set(CHANGE_NAMES)
 
 local entitySchema = {type = "string", enum = ENTITY_NAMES, description = "Entity name in PascalCase."}
-local idSchema = {type = "string", pattern = "^[0-9A-Za-z]{1,32}$", description = "The record's Id, as a string."}
+local idSchema = {type = "string", pattern = "^[0-9A-Za-z-]{1,40}$", description = "The record's Id, as a string."}
 
 help.functions.getCompanyInfo = {
 	description = "Read the connected company's CompanyInfo: name, addresses, country, fiscal year start and contact details.",
@@ -387,7 +394,10 @@ function exports.getPdf(input: Options): any
 			method = "GET", url = target,
 			headers = {Accept = {"application/pdf"}},
 		}))
-		if response.statusCode ~= 200 then decode("getPdf", response) end
+		local contentType = string.lower(header(response, "content-type") or "")
+		if response.statusCode ~= 200 or not string.find(contentType, "application/pdf", 1, true) then
+			failResponse("getPdf", response)
+		end
 		output:write(response.body)
 		await(output:close())
 		return {path = path, size = await(fs.stat(path)).size, url = await(fs.signedGetUrl(path))}

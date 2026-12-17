@@ -48,6 +48,15 @@ return {
 			{"QuickBooks HTTP 200 ValidationFault: 10100 Result Set Big"}, function() qb.query({query = "SELECT * FROM Purchase"}) end)
 		upstream(404, '{"Fault":{"Error":[{"Message":"Object Not Found","code":"610"}],"type":"ValidationFault"}}', {}, {"610 Object Not Found"},
 			function() qb.getPdf({entity = "Invoice", id = "999"}) end)
+		local previous = fs.open("invoice-130.pdf", "w")
+		previous:write("previous PDF")
+		await(previous:close())
+		upstream(200, '{"Fault":{"Error":[{"Message":"Object Not Found","code":"610"}],"type":"ValidationFault"}}', {["content-type"] = {"application/json"}},
+			{"QuickBooks HTTP 200 ValidationFault: 610 Object Not Found"}, function() qb.getPdf({entity = "Invoice", id = "130"}) end)
+		upstream(200, "<html>maintenance</html>", {["content-type"] = {"text/html"}}, {"QuickBooks HTTP 200"}, function() qb.getPdf({entity = "Invoice", id = "130"}) end)
+		local kept = fs.open("invoice-130.pdf", "r")
+		assert(await(kept:readAll()) == "previous PDF", "a response that isn't a PDF replaced the file")
+		kept:close()
 		local long = upstream(400, json.encode({Fault = {Error = {{Message = string.rep("m", 1000), code = "2000"}, {Message = "two", code = "2010"}, {Message = "three", code = "2020"}, {Message = "four", code = "2050"}}, type = "ValidationFault"}}), {}, {"2000 mmm", "2020 three"})
 		assert(not string.find(long, string.rep("m", 121), 1, true) and not string.find(long, "four", 1, true), "error message not bounded")
 	end,

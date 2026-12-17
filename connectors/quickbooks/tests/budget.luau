@@ -10,7 +10,8 @@ return {
 		http = {request = function(req)
 			table.insert(requests, req)
 			local body = if string.find(req.url, "/pdf?", 1, true) then "%PDF-1.4" else '{"QueryResponse":{}}'
-			return fixture.operation({statusCode = 200, headers = {}, body = fixture.reader(body)})
+			local headers = if string.find(req.url, "/pdf?", 1, true) then {["content-type"] = {"application/pdf"}} else {}
+			return fixture.operation({statusCode = 200, headers = headers, body = fixture.reader(body)})
 		end}
 	end,
 	run = function(qb)
