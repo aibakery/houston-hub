@@ -1,18 +1,16 @@
 ---
-description: Review Linear issues, projects and cycles, and file or update issues and comments.
+description: Find and manage Linear issues with your AI.
 ---
-
 # Linear
 
-Connect Linear so your agents can review your workspace: find and search issues
-by team, status, assignee, label, priority or date, read their descriptions,
-sub-issues and comments, and follow teams, projects, cycles, statuses and labels.
+Find issues and follow projects and cycles with your AI.
+Connect with a personal API key, then choose **Read** or **Write** access.
+Write access allows changes and deletions within your key's permissions.
 
-With write access, agents can also file issues, change their status,
-assignee, labels, priority and other details, and comment or reply on issues.
-Linear notifies the people subscribed to those issues.
+## Advanced
 
-Linear's own permissions still apply: agents see only the teams your account or
-API key can access. Your credentials stay on Houston's server.
+Your key's permissions and team selection limit what your AI can access.
+Issue changes and comments can notify subscribers.
 
-[Connect Linear](SETUP.md).
+If you cannot create a key, ask an admin to enable **Member API keys** under
+**Administration → API**. See Linear's [API key guide](https://linear.app/docs/api-and-webhooks#api-keys).

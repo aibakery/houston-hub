@@ -1,6 +1,6 @@
 return {
-	scenario = {publisher = {}, access = {data = "write"}, config = {client_id = "fixture-client", client_secret = "fixture-secret"},
-		auth_method = "oauth", auth_config = {}},
+	scenario = {publisher = {}, access = {data = "write"}, config = {},
+		auth_method = "token", auth_config = {token = "fixture-key"}},
 	configure = function()
 		requests = {}
 		payload = "{}"
