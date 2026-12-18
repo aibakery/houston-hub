@@ -1,7 +1,10 @@
 package manifest
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -214,5 +217,52 @@ func TestHostAcceptsPortOnlyForHTTPHosts(t *testing.T) {
 	db.Proxy = append(db.Proxy, Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{"{{config.host}}"}}})
 	if db.HostAcceptsPort("config.host") {
 		t.Error("a host a database rule also connects to must take its port from that rule")
+	}
+}
+
+func TestPrivateNetworksAcceptStorageServers(t *testing.T) {
+	data, err := os.ReadFile("../connectors/storage/houston.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	raw["private_networks"] = true
+	raw["config"].(map[string]any)["host"].(map[string]any)["format"] = FormatHost
+	if data, err = json.Marshal(raw); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Parse(data)
+	if err != nil {
+		t.Fatalf("Storage with a host-format host refused the flag: %v", err)
+	}
+	if m.HostAcceptsPort("config.host") {
+		t.Error("a storage host must take its port from the port setting")
+	}
+}
+
+func TestDestinationsNameEachActionHostAndPort(t *testing.T) {
+	host, port := "{{config.host}}", "{{config.port}}"
+	want := []Destination{{host, port}}
+	for name, action := range map[string]ProxyAction{
+		"database": {Connection: &DatabaseConnection{Host: host, Port: port}},
+		"sftp":     {SFTP: &SFTPConnection{Host: host, Port: port}},
+		"ftp":      {FTP: &FTPConnection{Host: host, Port: port}},
+		"smb":      {SMB: &SMBConnection{Host: host, Port: port}},
+		"nfs":      {NFS: &NFSConnection{Host: host, Port: port}},
+	} {
+		if got := (Proxy{Action: action}).Destinations(); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	imap := Proxy{Action: ProxyAction{Connection: &DatabaseConnection{Host: host, Port: port}, SMTP: &SMTPSubmission{Connection: DatabaseConnection{Host: "{{config.smtp_host}}", Port: 465}}}}
+	if got := imap.Destinations(); len(got) != 2 || got[1] != (Destination{"{{config.smtp_host}}", 465}) {
+		t.Errorf("IMAP with SMTP submission: %v", got)
+	}
+	web := Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{host}}}
+	if got := web.Destinations(); !slices.Equal(got, []Destination{{Host: host}}) {
+		t.Errorf("HTTP match host: %v", got)
 	}
 }

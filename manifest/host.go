@@ -164,7 +164,7 @@ var errFormat = errors.New("format must be json or pem on a multiline string, or
 
 // privateNetworkProtocols are the rule protocols Houston can carry through a
 // private network.
-var privateNetworkProtocols = []string{"postgres", "mysql", "clickhouse", "redis", "http"}
+var privateNetworkProtocols = []string{"postgres", "mysql", "clickhouse", "redis", "sftp", "ftp", "smb", "nfs", "http"}
 
 // validatePrivateNetworks accepts the private_networks flag only for a
 // connector whose rules reach a required, unconditional host-format config
@@ -182,14 +182,10 @@ func (m *Manifest) validatePrivateNetworks() error {
 		if !slices.Contains(privateNetworkProtocols, rule.Match.Protocol) {
 			return fmt.Errorf("private_networks: proxy[%d] uses protocol %s; private networks support %s", i, rule.Match.Protocol, strings.Join(privateNetworkProtocols, ", "))
 		}
-		hosts := rule.Match.Host
-		if rule.Action.Connection != nil {
-			hosts = append(slices.Clone(hosts), rule.Action.Connection.Host)
-		}
-		used = used || slices.ContainsFunc(hosts, m.requiredHostReference)
+		used = used || slices.ContainsFunc(rule.Destinations(), func(d Destination) bool { return m.requiredHostReference(d.Host) })
 	}
 	if !used {
-		return fmt.Errorf("private_networks requires a proxy rule whose match.host or action.connection.host is exactly {{config.<field>}} for a required host-format field without if")
+		return fmt.Errorf("private_networks requires a proxy rule whose host (match.host, or the host of its database or storage action) is exactly {{config.<field>}} for a required host-format field without if")
 	}
 	for name, method := range m.Auth {
 		if method.RequiresAuthorization() {
@@ -206,4 +202,37 @@ func (m *Manifest) requiredHostReference(s string) bool {
 	name, config := strings.CutPrefix(ref, "config.")
 	f := m.Config[name]
 	return ok && config && f.Format == FormatHost && f.Required && f.If == ""
+}
+
+// Destination is a host template a rule connects to, with the port template
+// that goes with it. Port is nil for an HTTP match host, which names its own.
+type Destination struct {
+	Host string
+	Port any
+}
+
+// Destinations lists where a rule connects: each match.host, then the host and
+// port of its native action (and of an IMAP rule's SMTP submission).
+func (p Proxy) Destinations() []Destination {
+	out := make([]Destination, 0, len(p.Match.Host)+1)
+	for _, host := range p.Match.Host {
+		out = append(out, Destination{Host: host})
+	}
+	a := p.Action
+	switch {
+	case a.Connection != nil:
+		out = append(out, Destination{a.Connection.Host, a.Connection.Port})
+		if a.SMTP != nil {
+			out = append(out, Destination{a.SMTP.Connection.Host, a.SMTP.Connection.Port})
+		}
+	case a.SFTP != nil:
+		out = append(out, Destination{a.SFTP.Host, a.SFTP.Port})
+	case a.FTP != nil:
+		out = append(out, Destination{a.FTP.Host, a.FTP.Port})
+	case a.SMB != nil:
+		out = append(out, Destination{a.SMB.Host, a.SMB.Port})
+	case a.NFS != nil:
+		out = append(out, Destination{a.NFS.Host, a.NFS.Port})
+	}
+	return out
 }
