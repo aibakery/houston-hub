@@ -73,24 +73,25 @@ func (p ConnectionPolicy) Allows(personal bool) bool {
 }
 
 type Field struct {
-	If          string   `json:"if,omitempty"`
-	Type        string   `json:"type"`
-	Label       string   `json:"label,omitempty"`
-	Content     string   `json:"content,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Placeholder string   `json:"placeholder,omitempty"`
-	Required    bool     `json:"required,omitempty"`
-	Default     any      `json:"default,omitempty"`
-	Options     []Option `json:"options,omitempty"`
-	Minimum     *float64 `json:"minimum,omitempty"`
-	Maximum     *float64 `json:"maximum,omitempty"`
-	MinLength   *int64   `json:"min_length,omitempty"`
-	MaxLength   *int64   `json:"max_length,omitempty"`
-	Order       int64    `json:"order,omitempty"`
-	Advanced    bool     `json:"advanced,omitempty"`
-	Display     string   `json:"display,omitempty"`
-	Multiline   bool     `json:"multiline,omitempty"`
-	Format      string   `json:"format,omitempty"`
+	If               string                `json:"if,omitempty"`
+	Type             string                `json:"type"`
+	Label            string                `json:"label,omitempty"`
+	Content          string                `json:"content,omitempty"`
+	Description      string                `json:"description,omitempty"`
+	Placeholder      string                `json:"placeholder,omitempty"`
+	PlaceholderRules []ConnectionLabelRule `json:"placeholder_rules,omitempty"`
+	Required         bool                  `json:"required,omitempty"`
+	Default          any                   `json:"default,omitempty"`
+	Options          []Option              `json:"options,omitempty"`
+	Minimum          *float64              `json:"minimum,omitempty"`
+	Maximum          *float64              `json:"maximum,omitempty"`
+	MinLength        *int64                `json:"min_length,omitempty"`
+	MaxLength        *int64                `json:"max_length,omitempty"`
+	Order            int64                 `json:"order,omitempty"`
+	Advanced         bool                  `json:"advanced,omitempty"`
+	Display          string                `json:"display,omitempty"`
+	Multiline        bool                  `json:"multiline,omitempty"`
+	Format           string                `json:"format,omitempty"`
 	// Generate keeps private material server-side; forms expose its public identity.
 	Generate string `json:"generate,omitempty"`
 	// ReauthorizeOnChange, when false, lets a change to this config field save
@@ -108,6 +109,7 @@ func (f Field) Reauthorizes() bool {
 type Option struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
+	If    string `json:"if,omitempty"`
 }
 
 // AccessRow is one resource of a connector's access matrix. Levels run from

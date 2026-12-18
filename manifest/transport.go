@@ -514,16 +514,7 @@ func (m *Manifest) validateNativePort(port any, used map[string]bool) error {
 // publisherRecipient keeps publisher secrets, including OAuth tokens obtained with
 // the publisher's client, away from destinations a connection controls.
 func (m *Manifest) publisherRecipient(credentials, destinations []string) error {
-	bound := false
-	for _, s := range credentials {
-		refs, _ := TemplateReferences(s)
-		for _, r := range refs {
-			f, _ := m.reference(r)
-			method, oauth := m.oauthMethod(r)
-			bound = bound || f.Type == "secret" && (strings.HasPrefix(r, "publisher.") || oauth && method.PublisherClient())
-		}
-	}
-	if !bound {
+	if !m.publisherCredentials(credentials) {
 		return nil
 	}
 	for _, s := range destinations {
@@ -535,6 +526,19 @@ func (m *Manifest) publisherRecipient(credentials, destinations []string) error 
 		}
 	}
 	return nil
+}
+
+func (m *Manifest) publisherCredentials(credentials []string) bool {
+	bound := false
+	for _, s := range credentials {
+		refs, _ := TemplateReferences(s)
+		for _, r := range refs {
+			f, _ := m.reference(r)
+			method, oauth := m.oauthMethod(r)
+			bound = bound || f.Type == "secret" && (strings.HasPrefix(r, "publisher.") || oauth && method.PublisherClient())
+		}
+	}
+	return bound
 }
 
 // HTTPRecipe is the single selected action, including its rewritten URL.

@@ -1,0 +1,28 @@
+{
+  "protocol": "smb",
+  "public_config": {
+    "certificate": null,
+    "key_passphrase": null,
+    "password": null,
+    "private_key": null,
+    "protocol": "smb"
+  },
+  "scenario": {
+    "auth_config": {
+      "password": "synthetic-smb-password"
+    },
+    "auth_method": "password",
+    "config": {
+      "host": "storage.example.com",
+      "protocol": "smb",
+      "share": "files",
+      "username": "fixture-user"
+    }
+  },
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": false
+    }
+  }
+}

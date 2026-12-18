@@ -1,0 +1,27 @@
+{
+  "protocol": "sftp",
+  "public_config": {
+    "certificate": null,
+    "key_passphrase": null,
+    "password": null,
+    "private_key": null,
+    "protocol": "sftp"
+  },
+  "scenario": {
+    "auth_config": {
+      "private_key": "synthetic-generated-private-key"
+    },
+    "auth_method": "generated_key",
+    "config": {
+      "host": "storage.example.com",
+      "protocol": "sftp",
+      "username": "fixture-user"
+    }
+  },
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": false
+    }
+  }
+}

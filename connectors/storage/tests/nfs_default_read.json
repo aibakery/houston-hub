@@ -1,0 +1,27 @@
+{
+  "protocol": "nfs",
+  "public_config": {
+    "certificate": null,
+    "key_passphrase": null,
+    "password": null,
+    "private_key": null,
+    "protocol": "nfs"
+  },
+  "scenario": {
+    "auth_config": {
+      "certificate": "synthetic-client-certificate",
+      "private_key": "synthetic-client-key"
+    },
+    "auth_method": "certificate",
+    "config": {
+      "host": "storage.example.com",
+      "protocol": "nfs"
+    }
+  },
+  "volumes": {
+    ".": {
+      "native": "storage",
+      "writable": false
+    }
+  }
+}

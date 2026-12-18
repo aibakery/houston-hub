@@ -178,3 +178,12 @@ func TestSetupLinkCarriesChosenLevels(t *testing.T) {
 		t.Fatalf("link=%s", link)
 	}
 }
+
+func TestAccessRejectsConditionalLevels(t *testing.T) {
+	m := accessManifest(t, `[{"values":["user"]}]`, `[{"match":{"protocol":"http","host":["example.com"]},"action":{}}]`)
+	m.Config = map[string]Field{"writer": {Type: "boolean", Label: "Writer", Default: false}}
+	m.Access[0].Levels[2].If = `{{ is config.writer true }}`
+	if err := m.Validate(); err == nil {
+		t.Fatal("conditional write level accepted without enforcement")
+	}
+}

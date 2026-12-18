@@ -115,7 +115,7 @@ func orderFields(fields map[string]Field) ([]string, error) {
 			if done[k] {
 				continue
 			}
-			refs, e := PredicateReferences(f.If)
+			refs, e := fieldReferences(f)
 			if e != nil {
 				return nil, e
 			}
@@ -206,11 +206,52 @@ func resolveField(source, name string, field Field, input map[string]any, c *Con
 	if !active {
 		return nil, nil
 	}
+	declaredOptions := field.Options
+	if field.Options != nil {
+		field.Options = []Option{}
+		for _, option := range declaredOptions {
+			active, err := EvaluatePredicate(option.If, *c)
+			if err != nil {
+				c.Errors[ref] = err
+				return nil, err
+			}
+			if active {
+				option.If = ""
+				field.Options = append(field.Options, option)
+			}
+		}
+		if len(field.Options) == 0 {
+			err := fmt.Errorf("%s has no available options", ref)
+			c.Errors[ref] = err
+			return nil, err
+		}
+	}
 	view := &FormField{Source: source, Name: name, Field: field}
+	if len(field.PlaceholderRules) > 0 {
+		rules := Manifest{ConnectionLabel: field.PlaceholderRules}
+		if rule, err := rules.SelectConnectionLabel(*c); err == nil && rule != nil {
+			if hint, err := RenderString(*rule.Value, *c); err == nil {
+				view.Field.Placeholder = hint
+			}
+		}
+		view.Field.PlaceholderRules = nil
+	}
 	if field.Type == "markdown" {
 		return view, nil
 	}
 	value, present := input[name]
+	if present && len(declaredOptions) != len(field.Options) {
+		declared, active := false, false
+		for _, option := range declaredOptions {
+			declared = declared || value == option.Value
+		}
+		for _, option := range field.Options {
+			active = active || value == option.Value
+		}
+		if declared && !active {
+			value, present = field.Default, field.Default != nil
+		}
+	}
 	if !present && field.Default != nil {
 		value, present = field.Default, true
 	}
@@ -602,7 +643,7 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 			return after
 		}
 		accessDependent[ref] = false
-		refs, _ := PredicateReferences(m.Config[strings.TrimPrefix(ref, "config.")].If)
+		refs, _ := fieldReferences(m.Config[strings.TrimPrefix(ref, "config.")])
 		for _, dependency := range refs {
 			if afterAccess(dependency) {
 				accessDependent[ref] = true
@@ -618,7 +659,7 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 		}
 		priority[ref] = true
 		f := m.Config[strings.TrimPrefix(ref, "config.")]
-		refs, _ := PredicateReferences(f.If)
+		refs, _ := fieldReferences(f)
 		for _, r := range refs {
 			mark(r)
 		}
@@ -635,7 +676,7 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 			}
 		}
 		for _, f := range a.Config {
-			refs, _ := PredicateReferences(f.If)
+			refs, _ := fieldReferences(f)
 			for _, r := range refs {
 				mark(r)
 			}
@@ -665,7 +706,11 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 		pick := -1
 		for i, f := range all {
 			ready := true
-			refs, _ := PredicateReferences(f.Field.If)
+			declaration, err := m.reference(f.Source + "." + f.Name)
+			if err != nil {
+				declaration = f.Field
+			}
+			refs, _ := fieldReferences(declaration)
 			for _, ref := range refs {
 				if strings.HasPrefix(ref, "config.") && !done[ref] {
 					for _, pending := range all {
@@ -684,7 +729,11 @@ func (m *Manifest) connectionOrder(root, auth []FormField) []FormField {
 			break
 		}
 		f := all[pick]
-		refs, _ := PredicateReferences(f.Field.If)
+		declaration, err := m.reference(f.Source + "." + f.Name)
+		if err != nil {
+			declaration = f.Field
+		}
+		refs, _ := fieldReferences(declaration)
 		for _, ref := range refs {
 			if afterAccess(ref) {
 				f.AfterAccess = true
