@@ -276,7 +276,7 @@ exports.help = function(): string
 	else
 		table.insert(lines, "This read-only connection sends queries with GET, which Linear refuses for mutations.")
 	end
-	table.insert(lines, "Errors report the HTTP status with Linear's error codes and messages; RATELIMITED (HTTP 429) is retryable and reports Retry-After and the reset times of the hourly windows. Linear limits API keys to 2,500 requests and 3,000,000 complexity points an hour per user (OAuth apps 5,000 and 2,000,000). A single query may cost at most 10,000 points, counting each list at its first value, so lower first when results nest lists. Your Linear permissions, team access and the API key's or app's permissions still apply.")
+	table.insert(lines, "Errors report the HTTP status with Linear's error codes and messages; RATELIMITED (HTTP 429) is retryable and reports Retry-After and the reset times of the hourly windows. API keys share per-user request and complexity budgets; see https://linear.app/developers/rate-limiting for current limits. A single query may cost at most 10,000 points, counting each list at its first value, so lower first when results nest lists. Your Linear permissions, team access and the API key's permissions still apply.")
 	return table.concat(lines, "\n")
 end
 

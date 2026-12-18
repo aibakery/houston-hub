@@ -24,14 +24,14 @@ return {
   assert(not ok,"failed receipt download reported success")
   local file=fs.open("receipt.pdf","r")
   assert(await(file:readAll())=="previous receipt","failed download replaced destination")
-  file:close()
+  await(file:close())
   assert(#requests==2,"unexpected download request count: "..#requests.." "..tostring(err))
   responses={{body=expense},{body="%PDF-downloaded"..string.char(0,255)}}
   local result=c.expenses.downloadReceipt(args)
   assert(result.path=="receipt.pdf" and result.size==17 and type(result.url)=="string")
   file=fs.open(result.path,"r")
   assert(await(file:readAll())=="%PDF-downloaded"..string.char(0,255),"downloaded bytes changed")
-  file:close()
+  await(file:close())
   assert(requests[3].url=="https://api.brex.com/v1/expenses/expense-id?expand%5B%5D=receipts.download_uris")
   assert(requests[4].method=="GET" and requests[4].url==signed and (not requests[4].headers or requests[4].headers.Authorization==nil))
   local before=#requests
