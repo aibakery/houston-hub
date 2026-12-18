@@ -1,7 +1,9 @@
 package manifest
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -214,5 +216,28 @@ func TestHostAcceptsPortOnlyForHTTPHosts(t *testing.T) {
 	db.Proxy = append(db.Proxy, Proxy{Match: ProxyMatch{Protocol: "http", Host: []string{"{{config.host}}"}}})
 	if db.HostAcceptsPort("config.host") {
 		t.Error("a host a database rule also connects to must take its port from that rule")
+	}
+}
+
+func TestPrivateNetworksAcceptStorageServers(t *testing.T) {
+	data, err := os.ReadFile("../connectors/storage/houston.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	raw["private_networks"] = true
+	raw["config"].(map[string]any)["host"].(map[string]any)["format"] = FormatHost
+	if data, err = json.Marshal(raw); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Parse(data)
+	if err != nil {
+		t.Fatalf("Storage with a host-format host refused the flag: %v", err)
+	}
+	if m.HostAcceptsPort("config.host") {
+		t.Error("a storage host must take its port from the port setting")
 	}
 }

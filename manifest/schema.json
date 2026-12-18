@@ -1223,7 +1223,7 @@
           "type": "string"
         },
         "private_networks": {
-          "description": "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or action.connection.host; only postgres, mysql, clickhouse, redis and http rules; and no OAuth or Composio method.",
+          "description": "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or the host of its database or storage action; only postgres, mysql, clickhouse, redis, sftp, ftp, smb, nfs and http rules; and no OAuth or Composio method.",
           "type": "boolean"
         },
         "proxy": {
