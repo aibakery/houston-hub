@@ -132,9 +132,11 @@ reach their server through one of the workspace's private networks. Houston
 accepts it only when:
 
 - a required config field without `if` has `"format": "host"` (see [Settings and authentication](#settings-and-authentication));
-- a rule uses that field as its whole value: `"{{config.host}}"` in `match.host`
-  or as `action.connection.host`;
-- every rule's protocol is `postgres`, `mysql`, `clickhouse`, `redis` or `http`;
+- a rule uses that field as its whole value: `"{{config.host}}"` in `match.host`,
+  or as the `host` of `action.connection`, `action.sftp`, `action.ftp`,
+  `action.smb` or `action.nfs`;
+- every rule's protocol is `postgres`, `mysql`, `clickhouse`, `redis`, `sftp`,
+  `ftp`, `smb`, `nfs` or `http`;
 - no auth method is `oauth2` or `composio`, whose sign-in ends in a browser callback.
 
 
