@@ -108,8 +108,10 @@ func Schema() ([]byte, error) {
 	props("AccessRow")["name"].(map[string]any)["pattern"] = nameRE.String()
 	props("AccessRow")["levels"].(map[string]any)["minItems"] = 2
 	props("AccessRow")["levels"].(map[string]any)["maxItems"] = MaxAccessLevels
+	props("AccessRow")["levels"].(map[string]any)["items"] = map[string]any{"allOf": []any{map[string]any{"$ref": "#/$defs/Option"}, map[string]any{"properties": map[string]any{"if": false}}}}
 	props("AccessRow")["levels"].(map[string]any)["description"] = "Levels from least to most access; none, when present, comes first."
 	props("AccessRow")["if"].(map[string]any)["description"] = "Optional predicate. When false, the row is hidden and resolves to none, regardless of submitted or saved access. Requires a none level."
+	props("Option")["if"].(map[string]any)["description"] = "Field options only. Public predicate controlling eligibility. A previously selected declared option that becomes inactive falls back to the field's eligible default; unknown values are rejected."
 	props("AuthMethod")["setup_url"].(map[string]any)["description"] = "Manual methods only: a literal HTTPS link where people create the credential."
 	props("AuthMethod")["setup_params"].(map[string]any)["description"] = "Manual methods only: query parameter to access row; the link carries each row's level except none."
 	props("Manifest")["warning"].(map[string]any)["description"] = "Markdown notice shown prominently wherever people set up or review this connector, such as a pending provider approval that affects their experience."
@@ -250,10 +252,10 @@ func Schema() ([]byte, error) {
 	props("FTPConnection")["mode"].(map[string]any)["description"] = "starttls (default, explicit FTPS) or tls (implicit FTPS), or a nonsecret setting template. Both require verified TLS on control and data channels."
 	props("FTPConnection")["ca"].(map[string]any)["description"] = "Optional PEM trust roots or a pem-formatted setting template; the configured hostname is always verified."
 	props("SMTPSubmission")["mode"].(map[string]any)["description"] = "tls for implicit TLS (default port 465), or starttls for mandatory STARTTLS (default port 587); a public setting template is allowed."
-	for _, name := range []string{"host", "root", "user", "host_key"} {
+	for _, name := range []string{"host", "root", "user"} {
 		props("SFTPConnection")[name].(map[string]any)["minLength"] = 1
 	}
-	props("SFTPConnection")["host_key"].(map[string]any)["description"] = "Required server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template."
+	props("SFTPConnection")["host_key"].(map[string]any)["description"] = "Optional server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template. Omission uses connection-bound trust on first use. Publisher-owned credentials require an explicit pin."
 	def("SFTPConnection")["anyOf"] = []any{map[string]any{"required": []string{"password"}}, map[string]any{"required": []string{"private_key"}}}
 	def("SFTPConnection")["dependentRequired"] = map[string]any{"key_passphrase": []string{"private_key"}}
 
@@ -282,11 +284,12 @@ func Schema() ([]byte, error) {
 	def("ConnectionLabelRequest")["allOf"] = []any{map[string]any{"if": map[string]any{"required": []string{"body"}}, "then": map[string]any{"required": []string{"method"}, "properties": map[string]any{"method": map[string]any{"const": "POST"}}}}}
 	def("ResponseCheck")["allOf"] = []any{map[string]any{"if": condition("op", "equals"), "then": map[string]any{"required": []string{"value"}}, "else": forbid("value")}}
 	def("Field")["allOf"] = []any{
-		map[string]any{"if": map[string]any{"required": []string{"generate"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "secret"}, "default": false, "options": false, "placeholder": false, "min_length": false, "max_length": false, "multiline": false}}},
-		map[string]any{"if": condition("type", "markdown"), "then": map[string]any{"required": []string{"content"}, "properties": map[string]any{"content": map[string]any{"type": "string", "minLength": 1}, "label": false, "description": false, "placeholder": false, "required": false, "default": false, "options": false, "minimum": false, "maximum": false, "min_length": false, "max_length": false, "display": false, "multiline": false, "format": false, "reauthorize_on_change": false}}, "else": map[string]any{"required": []string{"label"}, "properties": map[string]any{"content": false}}},
+		map[string]any{"if": map[string]any{"required": []string{"generate"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "secret"}, "default": false, "options": false, "placeholder": false, "placeholder_rules": false, "min_length": false, "max_length": false, "multiline": false}}},
+		map[string]any{"if": condition("type", "markdown"), "then": map[string]any{"required": []string{"content"}, "properties": map[string]any{"content": map[string]any{"type": "string", "minLength": 1}, "label": false, "description": false, "placeholder": false, "placeholder_rules": false, "required": false, "default": false, "options": false, "minimum": false, "maximum": false, "min_length": false, "max_length": false, "display": false, "multiline": false, "format": false, "reauthorize_on_change": false}}, "else": map[string]any{"required": []string{"label"}, "properties": map[string]any{"content": false}}},
 		map[string]any{"if": condition("display", "segmented"), "then": map[string]any{"required": []string{"required", "options"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "required": map[string]any{"const": true}, "options": map[string]any{"minItems": 2, "maxItems": 4}}}},
 		map[string]any{"if": condition("type", "secret"), "then": forbid("default", "display", "options")},
-		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}}}, "then": forbid("minimum", "maximum"), "else": forbid("placeholder", "min_length", "max_length", "options", "display")},
+		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}}}, "then": forbid("minimum", "maximum"), "else": forbid("min_length", "max_length", "options", "display")},
+		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"boolean", "markdown"}}}}, "then": forbid("placeholder", "placeholder_rules")},
 		map[string]any{"if": map[string]any{"required": []string{"options"}}, "then": map[string]any{"properties": map[string]any{"display": map[string]any{"const": "segmented"}}}},
 		map[string]any{"if": map[string]any{"required": []string{"multiline"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}, "options": false, "display": map[string]any{"const": "plain"}}}},
 		map[string]any{"if": map[string]any{"required": []string{"format"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "string"}}}},
@@ -294,6 +297,7 @@ func Schema() ([]byte, error) {
 	}
 	props("Field")["reauthorize_on_change"].(map[string]any)["description"] = "Config fields only. false lets a change to this field save on an OAuth or Composio connection without asking the account holder to authorize again; every other change re-authorizes. Only valid when no scope group, proxy rule, auth method or other field references the field."
 	props("Field")["format"].(map[string]any)["description"] = "json requires valid JSON and pem one or more PEM certificates, both on multiline strings; the string value is preserved and connectors validate its meaning. host marks a single-line string holding a host name or IP address with an optional :port, never a scheme, path or user info; Houston checks it when a person saves it. A host that a native rule connects to takes no port."
+	props("Field")["placeholder_rules"] = map[string]any{"type": "array", "description": "Ordered conditional placeholder hints; first matching value wins, otherwise placeholder is used. Hints never supply saved values.", "items": map[string]any{"allOf": []any{map[string]any{"$ref": "#/$defs/ConnectionLabelRule"}, map[string]any{"required": []string{"value"}, "properties": map[string]any{"request": false, "select": false}}}}}
 	props("TLS")["mode"] = map[string]any{"type": "string", "anyOf": []any{map[string]any{"enum": TLSModes}, map[string]any{"pattern": `^\{\{.+\}\}$`}}, "description": "A TLS mode, or one reference to a config or publisher field whose options are TLS modes."}
 	props("TLS")["ca"].(map[string]any)["description"] = "PEM certificates that replace the trusted authorities, or one reference to a pem-formatted config or publisher field."
 	return json.MarshalIndent(map[string]any{"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://ok-houston.com/schemas/connector-manifest-v2.json", "title": "Houston connector manifest v2", "$ref": "#/$defs/Manifest", "$defs": defs}, "", "  ")

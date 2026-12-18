@@ -89,6 +89,7 @@
   },
   "config": {
     "access_mode": {
+      "default": "read",
       "display": "segmented",
       "label": "Files",
       "options": [
@@ -97,6 +98,7 @@
           "value": "read"
         },
         {
+          "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"smb\") (is config.protocol \"nfs\") }}",
           "label": "Write",
           "value": "write"
         },
@@ -105,7 +107,7 @@
           "value": "custom"
         }
       ],
-      "order": 1,
+      "order": 30,
       "required": true,
       "type": "string"
     },
@@ -126,24 +128,32 @@
       "type": "markdown"
     },
     "custom_help": {
-      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
-      "if": "{{ is config.access_mode \"custom\" }}",
-      "order": 3,
+      "content": "Set paths beneath your root to `read-only` or `read-write`. Folder rules include descendants; the most specific rule wins. Other paths are blocked.",
+      "if": "{{ and (is config.access_mode \"custom\") (or (is config.protocol \"sftp\") (is config.protocol \"smb\") (is config.protocol \"nfs\")) }}",
+      "order": 31,
+      "type": "markdown"
+    },
+    "ftp_custom_help": {
+      "content": "Set paths beneath your root to `read-only`. Folder rules include descendants; other paths are blocked. FTPS cannot write files.",
+      "if": "{{ and (is config.protocol \"ftp\") (is config.access_mode \"custom\") }}",
+      "order": 31,
       "type": "markdown"
     },
     "domain": {
+      "advanced": true,
       "if": "{{ is config.protocol \"smb\" }}",
       "label": "Domain",
       "order": 18,
       "type": "string"
     },
     "ftp_help": {
-      "content": "Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol. Requires MLST/MLSD metadata and passive TLS transfers.",
+      "content": "Files are read-only. Requires MLST/MLSD and passive TLS transfers.",
       "if": "{{ is config.protocol \"ftp\" }}",
-      "order": 14,
+      "order": 30,
       "type": "markdown"
     },
     "ftp_mode": {
+      "advanced": true,
       "default": "starttls",
       "display": "segmented",
       "if": "{{ is config.protocol \"ftp\" }}",
@@ -169,24 +179,26 @@
       "type": "string"
     },
     "host_help": {
-      "content": "Public internet hostname or IP address. Private networks are not supported.",
+      "content": "Public hostname or IP address.",
       "order": 6,
       "type": "markdown"
     },
     "host_key": {
+      "advanced": true,
       "if": "{{ is config.protocol \"sftp\" }}",
       "label": "SSH host key",
       "order": 11,
-      "required": true,
       "type": "string"
     },
     "host_key_help": {
-      "content": "Get the SHA256 fingerprint or SSH public-key line from your server administrator through a trusted channel.",
+      "advanced": true,
+      "content": "Optional server fingerprint or SSH public key. If omitted, Houston trusts the first server key and rejects later changes. This is different from your account’s SSH key.",
       "if": "{{ is config.protocol \"sftp\" }}",
       "order": 12,
       "type": "markdown"
     },
     "nfs_gid": {
+      "advanced": true,
       "default": 65534,
       "if": "{{ is config.protocol \"nfs\" }}",
       "label": "NFS group ID",
@@ -197,12 +209,20 @@
       "type": "integer"
     },
     "nfs_help": {
+      "advanced": true,
       "content": "Requires NFSv4 with mutual RPC-with-TLS. Your server must restrict the client certificate to this export and these user/group IDs.",
       "if": "{{ is config.protocol \"nfs\" }}",
       "order": 22,
       "type": "markdown"
     },
+    "nfs_root_help": {
+      "content": "Export path on the server.",
+      "if": "{{ is config.protocol \"nfs\" }}",
+      "order": 9,
+      "type": "markdown"
+    },
     "nfs_uid": {
+      "advanced": true,
       "default": 65534,
       "if": "{{ is config.protocol \"nfs\" }}",
       "label": "NFS user ID",
@@ -213,13 +233,13 @@
       "type": "integer"
     },
     "path_access": {
-      "default": "{\n  \"/Finance\": \"read-only\",\n  \"/Incoming\": \"read-write\"\n}",
+      "default": "{\n  \"/Reports\": \"read-only\"\n}",
       "format": "json",
       "if": "{{ is config.access_mode \"custom\" }}",
       "label": "File and folder access",
       "max_length": 65536,
       "multiline": true,
-      "order": 2,
+      "order": 32,
       "required": true,
       "type": "string"
     },
@@ -229,6 +249,28 @@
       "maximum": 65535,
       "minimum": 1,
       "order": 7,
+      "placeholder_rules": [
+        {
+          "if": "{{ is config.protocol \"sftp\" }}",
+          "value": "22"
+        },
+        {
+          "if": "{{ and (is config.protocol \"ftp\") (is config.ftp_mode \"tls\") }}",
+          "value": "990"
+        },
+        {
+          "if": "{{ is config.protocol \"ftp\" }}",
+          "value": "21"
+        },
+        {
+          "if": "{{ is config.protocol \"smb\" }}",
+          "value": "445"
+        },
+        {
+          "if": "{{ is config.protocol \"nfs\" }}",
+          "value": "2049"
+        }
+      ],
       "type": "integer"
     },
     "protocol": {
@@ -253,25 +295,26 @@
           "value": "nfs"
         }
       ],
-      "order": 4,
+      "order": 0,
       "required": true,
       "type": "string"
     },
     "read_help": {
-      "content": "Your AI can browse, read and download files beneath the configured root. Changes are unavailable.",
-      "if": "{{ is config.access_mode \"read\" }}",
-      "order": 2,
+      "content": "Browse, read and download files beneath your root.",
+      "if": "{{ and (is config.access_mode \"read\") (or (is config.protocol \"sftp\") (is config.protocol \"smb\") (is config.protocol \"nfs\")) }}",
+      "order": 31,
       "type": "markdown"
     },
     "root": {
+      "default": "/",
       "label": "Root directory",
       "order": 8,
-      "placeholder": "/files",
       "required": true,
       "type": "string"
     },
     "root_help": {
-      "content": "Use an existing absolute path; for SMB, '/' is the share root. Restrict this account to that directory or share on the server too.",
+      "content": "Absolute path on the server.",
+      "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") }}",
       "order": 9,
       "type": "markdown"
     },
@@ -288,6 +331,12 @@
       "order": 19,
       "type": "markdown"
     },
+    "smb_root_help": {
+      "content": "Path within the share. Use / for the share root.",
+      "if": "{{ is config.protocol \"smb\" }}",
+      "order": 9,
+      "type": "markdown"
+    },
     "username": {
       "if": "{{ or (is config.protocol \"sftp\") (is config.protocol \"ftp\") (is config.protocol \"smb\") }}",
       "label": "Username",
@@ -298,7 +347,7 @@
     "write_help": {
       "content": "Your AI can read and change files beneath the configured root, including uploading, moving and deleting.",
       "if": "{{ is config.access_mode \"write\" }}",
-      "order": 2,
+      "order": 31,
       "type": "markdown"
     }
   },
@@ -307,10 +356,10 @@
       "value": "{{config.host}} / {{config.root}}"
     }
   ],
-  "description": "Give your AI access to files on SFTP, NFS and SMB servers, with read-only FTPS support.",
+  "description": "Give your AI access to files on SFTP, FTPS, SMB and NFS servers.",
   "help": "Browse this connection with Houston's fs API. Mount it with await(fs.mount(connection)), then use the returned .path with fs.list, fs.stat, fs.open, JSON and ZIP helpers. Reads preserve binary bytes. Writes require write access and native atomic replacement, publish only on explicit file:close(), and cannot seek. SFTP writes require the server's posix-rename@openssh.com extension. Houston keeps FTPS read-only because it cannot guarantee atomic file replacement with this protocol, even though FTPS supports uploads and renames. FTPS reading is sequential. Read seeks on SFTP, SMB and NFS reopen the current remote file; they do not provide a snapshot. Unmount with await(fs.unmount(mount.path)). Copy a mounted file into workspace storage before sharing it. Limits: 256 MiB/file and 10,000 entries or 4 MiB/listing. If a write returns commit_unknown, inspect the destination before retrying. Credentials remain in Houston.",
   "icon": "icon.png",
-  "name": "Storage (SFTP/NFS/SMB)",
+  "name": "Storage",
   "proxy": [
     {
       "action": {

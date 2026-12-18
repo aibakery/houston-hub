@@ -741,9 +741,22 @@ The same metadata works for publisher, connection, and manual-auth settings.
 When a JSON editor should start with an example people can change, put that JSON
 string in `default`. It appears as an editable value and passes syntax validation
 when the field becomes active. `placeholder` is only a hint for an empty input;
-it is never a value and cannot satisfy a required field. A default is a real
+it is never a value and cannot satisfy a required field. Text and numeric inputs
+also accept `placeholder_rules`, an ordered array of `{ "if": "predicate", "value": "hint" }`
+rules. The first matching rule supplies the hint; otherwise `placeholder` is used.
+Rules use the same predicates and public value templates as other presentation
+metadata, cannot read credentials or perform requests, and never persist a default.
+For example, a port hint can follow the selected protocol while an explicitly
+entered port remains unchanged. A default is a real
 setting that can be saved unchanged: choose a valid, useful starting document
 with narrow permissions, and explain any access it grants beside the editor.
+Individual string `options` also accept `if` predicates. Only eligible choices
+appear or validate. When a previously selected declared option becomes inactive,
+resolution uses the field's eligible `default`, if supplied; unknown values still
+fail validation. Keep a safe default available for every configuration. Conditions
+cannot read credentials, and changing options never alters unrelated fields.
+Access row levels cannot use option conditions; condition the whole row instead.
+
 Conditional required fields are required only while active, for example:
 
 ```json
@@ -1089,10 +1102,14 @@ to retry. Current releases use the `houston-native-v3` runtime contract.
 
 SFTP, FTPS, SMB and NFS expose native filesystem bindings. The manifest declares
 `match.protocol = "sftp"` and
-`action.sftp` with `host`, optional `port` (22), `root`, `user`, `host_key` and
+`action.sftp` with `host`, optional `port` (22), `root`, `user`, optional `host_key` and
 exactly one resolved `password` or `private_key`; `key_passphrase` is optional
 with a private key. Credential fields reference secrets. `host_key` is a SHA256
-SSH fingerprint or public-key line. Only public internet destinations are
+SSH fingerprint or public-key line. When omitted, Houston pins the first server
+key to the connection and rejects changes. An explicit pin verifies the first
+connection too; publisher-owned credentials always require one. The server key
+is separate from the account key installed in `authorized_keys`.
+Only public internet destinations are
 supported; configure a server account confined to the intended directory.
 
 For SSH identities, declare a manual-auth secret field with

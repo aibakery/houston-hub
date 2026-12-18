@@ -1,11 +1,11 @@
 ---
-description: Give your AI access to files on SFTP, NFS and SMB servers, with read-only FTPS support.
+description: Give your AI access to files on SFTP, FTPS, SMB and NFS servers.
 ---
 
-# Storage (SFTP/NFS/SMB)
+# Storage
 
 Browse, read and organize files on your server.
-Choose access below, then enter your server details and credentials.
+Choose your protocol, enter the server details and credentials, then set file access.
 Write access can replace and delete files.
 
 Choose **Read** for browsing and downloads, **Write** to allow changes, or
@@ -48,8 +48,11 @@ its displayed public key in the server account’s authorized_keys file; Houston
 keeps the private key private. Ed25519 is the default. Other supported algorithms,
 an existing SSH private key and password authentication are also available.
 
-SSH agents and interactive authentication are not supported. Update the saved
-host key when the server rotates it.
+The optional advanced SSH host key verifies the server, independently of your
+authentication method. Without one, Houston trusts and pins the first server key
+and rejects later changes. Set a fingerprint or public-key line obtained through
+a trusted channel to verify the first connection too. Update the pin when the
+server rotates its key. SSH agents and interactive authentication are unsupported.
 
 ### Limits
 

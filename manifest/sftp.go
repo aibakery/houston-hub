@@ -16,7 +16,7 @@ type SFTPConnection struct {
 	Password      string `json:"password,omitempty"`
 	PrivateKey    string `json:"private_key,omitempty"`
 	KeyPassphrase string `json:"key_passphrase,omitempty"`
-	HostKey       string `json:"host_key"`
+	HostKey       string `json:"host_key,omitempty"`
 }
 
 type ResolvedSFTP struct {
@@ -25,8 +25,8 @@ type ResolvedSFTP struct {
 }
 
 func (m *Manifest) validateSFTP(c SFTPConnection, used map[string]bool) error {
-	if c.Host == "" || c.Root == "" || c.User == "" || strings.TrimSpace(c.HostKey) == "" {
-		return fmt.Errorf("SFTP host, root, user and host_key are required")
+	if c.Host == "" || c.Root == "" || c.User == "" {
+		return fmt.Errorf("SFTP host, root and user are required")
 	}
 	if c.Password == "" && c.PrivateKey == "" {
 		return fmt.Errorf("SFTP requires a password or private_key reference")
@@ -57,10 +57,14 @@ func (m *Manifest) validateSFTP(c SFTPConnection, used map[string]bool) error {
 		return err
 	}
 	destinations := []string{c.Host, c.HostKey}
+	credentials := []string{c.User, c.Password, c.PrivateKey, c.KeyPassphrase}
+	if strings.TrimSpace(c.HostKey) == "" && m.publisherCredentials(credentials) {
+		return fmt.Errorf("publisher-owned SFTP credentials require an explicit host_key")
+	}
 	if port, ok := c.Port.(string); ok {
 		destinations = append(destinations, port)
 	}
-	return m.publisherRecipient([]string{c.User, c.Password, c.PrivateKey, c.KeyPassphrase}, destinations)
+	return m.publisherRecipient(credentials, destinations)
 }
 
 // ResolveSFTP renders one server-private target. Missing optional credential
@@ -78,7 +82,7 @@ func (p Proxy) ResolveSFTP(c Context) (ResolvedSFTP, error) {
 		optional bool
 	}{
 		{v.Host, &out.Host, false}, {v.Root, &out.Root, false},
-		{v.User, &out.User, false}, {v.HostKey, &out.HostKey, false},
+		{v.User, &out.User, false}, {v.HostKey, &out.HostKey, true},
 		{v.Password, &out.Password, true}, {v.PrivateKey, &out.PrivateKey, true},
 		{v.KeyPassphrase, &out.KeyPassphrase, true},
 	} {
@@ -91,11 +95,22 @@ func (p Proxy) ResolveSFTP(c Context) (ResolvedSFTP, error) {
 		}
 		*field.output = value
 	}
-	if !ValidHost(out.Host) || !validStorageRoot(out.Root) || !validStorageUser(out.User) || strings.TrimSpace(out.HostKey) == "" {
-		return out, fmt.Errorf("invalid SFTP host, root, user or host_key")
+	if !ValidHost(out.Host) || !validStorageRoot(out.Root) || !validStorageUser(out.User) {
+		return out, fmt.Errorf("invalid SFTP host, root or user")
 	}
+	out.HostKey = strings.TrimSpace(out.HostKey)
 	if (out.Password == "") == (out.PrivateKey == "") || out.KeyPassphrase != "" && out.PrivateKey == "" {
 		return out, fmt.Errorf("SFTP requires exactly one password or private_key; key_passphrase requires private_key")
+	}
+	if out.HostKey == "" {
+		for _, credential := range []string{v.Password, v.PrivateKey, v.KeyPassphrase} {
+			refs, _ := TemplateReferences(credential)
+			for _, ref := range refs {
+				if strings.HasPrefix(ref, "publisher.") {
+					return out, fmt.Errorf("publisher-owned SFTP credentials require an explicit host_key")
+				}
+			}
+		}
 	}
 	var err error
 	out.Port, err = resolvePort(v.Port, c, 22)

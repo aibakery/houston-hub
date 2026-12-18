@@ -19,7 +19,16 @@
         "levels": {
           "description": "Levels from least to most access; none, when present, comes first.",
           "items": {
-            "$ref": "#/$defs/Option"
+            "allOf": [
+              {
+                "$ref": "#/$defs/Option"
+              },
+              {
+                "properties": {
+                  "if": false
+                }
+              }
+            ]
           },
           "maxItems": 5,
           "minItems": 2,
@@ -665,6 +674,7 @@
               "multiline": false,
               "options": false,
               "placeholder": false,
+              "placeholder_rules": false,
               "type": {
                 "const": "secret"
               }
@@ -708,6 +718,7 @@
               "multiline": false,
               "options": false,
               "placeholder": false,
+              "placeholder_rules": false,
               "reauthorize_on_change": false,
               "required": false
             },
@@ -771,8 +782,7 @@
               "display": false,
               "max_length": false,
               "min_length": false,
-              "options": false,
-              "placeholder": false
+              "options": false
             }
           },
           "if": {
@@ -789,6 +799,24 @@
             "properties": {
               "maximum": false,
               "minimum": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "boolean",
+                  "markdown"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "placeholder": false,
+              "placeholder_rules": false
             }
           }
         },
@@ -964,6 +992,26 @@
         },
         "placeholder": {
           "type": "string"
+        },
+        "placeholder_rules": {
+          "description": "Ordered conditional placeholder hints; first matching value wins, otherwise placeholder is used. Hints never supply saved values.",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/ConnectionLabelRule"
+              },
+              {
+                "properties": {
+                  "request": false,
+                  "select": false
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            ]
+          },
+          "type": "array"
         },
         "reauthorize_on_change": {
           "description": "Config fields only. false lets a change to this field save on an OAuth or Composio connection without asking the account holder to authorize again; every other change re-authorizes. Only valid when no scope group, proxy rule, auth method or other field references the field.",
@@ -1416,6 +1464,10 @@
     "Option": {
       "additionalProperties": false,
       "properties": {
+        "if": {
+          "description": "Field options only. Public predicate controlling eligibility. A previously selected declared option that becomes inactive falls back to the field's eligible default; unknown values are rejected.",
+          "type": "string"
+        },
         "label": {
           "minLength": 1,
           "type": "string"
@@ -2129,8 +2181,7 @@
           "type": "string"
         },
         "host_key": {
-          "description": "Required server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template.",
-          "minLength": 1,
+          "description": "Optional server identity: a SHA256 SSH fingerprint or one SSH authorized-key public key, or a nonsecret setting template. Omission uses connection-bound trust on first use. Publisher-owned credentials require an explicit pin.",
           "type": "string"
         },
         "key_passphrase": {
@@ -2161,8 +2212,7 @@
       "required": [
         "host",
         "root",
-        "user",
-        "host_key"
+        "user"
       ],
       "type": "object"
     },

@@ -93,7 +93,7 @@ func ValidateValue(f Field, v any) error {
 	return nil
 }
 func validateField(f Field) error {
-	if f.Generate != "" && (f.Generate != "ssh_key" || f.Type != "secret" || f.Default != nil || f.Options != nil || f.MinLength != nil || f.MaxLength != nil || f.Multiline || f.Placeholder != "") {
+	if f.Generate != "" && (f.Generate != "ssh_key" || f.Type != "secret" || f.Default != nil || f.Options != nil || f.MinLength != nil || f.MaxLength != nil || f.Multiline || f.Placeholder != "" || f.PlaceholderRules != nil) {
 		return fmt.Errorf("generate requires ssh_key on an unformatted secret without a default or constraints")
 	}
 	if f.Order < -MaxInteger || f.Order > MaxInteger {
@@ -103,7 +103,7 @@ func validateField(f Field) error {
 		if strings.TrimSpace(f.Content) == "" {
 			return fmt.Errorf("markdown content required")
 		}
-		if f.Label != "" || f.Description != "" || f.Placeholder != "" || f.Required || f.Default != nil || f.Options != nil || f.Minimum != nil || f.Maximum != nil || f.MinLength != nil || f.MaxLength != nil || f.Display != "" || f.Multiline || f.Format != "" || f.ReauthorizeOnChange != nil {
+		if f.Label != "" || f.Description != "" || f.Placeholder != "" || f.PlaceholderRules != nil || f.Required || f.Default != nil || f.Options != nil || f.Minimum != nil || f.Maximum != nil || f.MinLength != nil || f.MaxLength != nil || f.Display != "" || f.Multiline || f.Format != "" || f.ReauthorizeOnChange != nil {
 			return fmt.Errorf("markdown accepts only content, if, order and advanced")
 		}
 		return nil
@@ -119,8 +119,8 @@ func validateField(f Field) error {
 	default:
 		return fmt.Errorf("unknown field type")
 	}
-	if f.Placeholder != "" && f.Type != "string" && f.Type != "secret" {
-		return fmt.Errorf("placeholder requires string or secret")
+	if (f.Placeholder != "" || f.PlaceholderRules != nil) && f.Type != "string" && f.Type != "secret" && f.Type != "integer" && f.Type != "number" {
+		return fmt.Errorf("placeholder requires text or numeric input")
 	}
 	if f.Display == "segmented" {
 		if f.Type != "string" || !f.Required || len(f.Options) < 2 || len(f.Options) > 4 {
@@ -276,6 +276,14 @@ func (m *Manifest) Validate() error {
 			if e := m.validatePredicate(f.If, source, used); e != nil {
 				return fmt.Errorf("%s.%s.if: %w", source, n, e)
 			}
+			for _, option := range f.Options {
+				if err := m.validatePredicate(option.If, source, used); err != nil {
+					return fmt.Errorf("%s.%s.options: %w", source, n, err)
+				}
+			}
+			if e := m.validatePlaceholderRules(f, source, used); e != nil {
+				return fmt.Errorf("%s.%s.placeholder_rules: %w", source, n, e)
+			}
 		}
 	}
 	for k, a := range m.Auth {
@@ -315,6 +323,14 @@ func (m *Manifest) Validate() error {
 					return fmt.Errorf("auth.%s.%s: %w", k, n, errReauthorizeOutsideConfig)
 				}
 				if e := m.validatePredicate(f.If, "manual", used); e != nil {
+					return e
+				}
+				for _, option := range f.Options {
+					if err := m.validatePredicate(option.If, "manual", used); err != nil {
+						return err
+					}
+				}
+				if e := m.validatePlaceholderRules(f, "manual", used); e != nil {
 					return e
 				}
 			}
@@ -406,6 +422,9 @@ func (m *Manifest) validateAccess() error {
 		}
 		levels := map[string]bool{}
 		for i, level := range row.Levels {
+			if level.If != "" {
+				return fmt.Errorf("access levels cannot have conditions; use the row's if predicate")
+			}
 			if !levelRE.MatchString(level.Value) || level.Label == "" || levels[level.Value] {
 				return fmt.Errorf("access.%s: invalid or duplicate level %q", row.Name, level.Value)
 			}
@@ -1167,7 +1186,10 @@ func checkPresence(data []byte) error {
 					return errFormat
 				}
 			}
-			for _, k := range []string{"placeholder", "min_length", "max_length"} {
+			for _, k := range []string{"placeholder", "placeholder_rules", "min_length", "max_length"} {
+				if (k == "placeholder" || k == "placeholder_rules") && (t == "integer" || t == "number") {
+					continue
+				}
 				if _, ok := f[k]; ok && t != "string" && t != "secret" {
 					return fmt.Errorf("%s forbidden for %s", k, t)
 				}

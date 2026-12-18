@@ -88,7 +88,7 @@ func TestSFTPRejectsInvalidResolvedSettings(t *testing.T) {
 	}{
 		{"host", "https://files.example.com"}, {"host", ""},
 		{"root", "relative"}, {"root", "/root/../outside"}, {"root", "/root/"}, {"root", "/root\\child"}, {"root", "/root\x00"},
-		{"user", ""}, {"user", "reader\nother"}, {"host_key", "  "},
+		{"user", ""}, {"user", "reader\nother"},
 		{"port", 0}, {"port", 65536}, {"port", "22"},
 		{"password", ""}, {"private_key", "another-credential"}, {"key_passphrase", "no-key"},
 	} {
@@ -98,14 +98,14 @@ func TestSFTPRejectsInvalidResolvedSettings(t *testing.T) {
 			t.Errorf("accepted invalid %s", setting.name)
 		}
 	}
-	for _, required := range []string{"host", "root", "user", "host_key", "password"} {
+	for _, required := range []string{"host", "root", "user", "password"} {
 		c := valid()
 		delete(c.Config, required)
 		if _, err := p.ResolveSFTP(c); err == nil {
 			t.Errorf("resolved missing %s", required)
 		}
 	}
-	for _, setting := range []string{"port", "password", "private_key", "key_passphrase"} {
+	for _, setting := range []string{"port", "host_key", "password", "private_key", "key_passphrase"} {
 		c := valid()
 		blocked := errors.New("invalid active prerequisite")
 		c.Errors = map[string]error{"config." + setting: blocked}
@@ -132,7 +132,6 @@ func TestSFTPManifestTransportAndSecretBoundaries(t *testing.T) {
 			m.Proxy[0].Action.Connection = &DatabaseConnection{Host: "files.example.com", User: "reader", Password: "{{config.password}}"}
 		},
 		"SMTP target":          func(m *Manifest) { m.Proxy[0].Action.SMTP = &SMTPSubmission{Mode: "tls"} },
-		"missing pin":          func(m *Manifest) { m.Proxy[0].Action.SFTP.HostKey = "" },
 		"missing root":         func(m *Manifest) { m.Proxy[0].Action.SFTP.Root = "" },
 		"relative root":        func(m *Manifest) { m.Proxy[0].Action.SFTP.Root = "reports" },
 		"invalid literal host": func(m *Manifest) { m.Proxy[0].Action.SFTP.Host = "files.example.com:22" },
@@ -162,6 +161,36 @@ func TestSFTPManifestTransportAndSecretBoundaries(t *testing.T) {
 	}
 }
 
+func TestSFTPOptionalPinUsesConnectionTrust(t *testing.T) {
+	m := sftpManifest(t)
+	field := m.Config["host_key"]
+	field.Required = false
+	m.Config["host_key"] = field
+	for _, useKey := range []bool{false, true} {
+		for _, pin := range []any{nil, "", " \t\n ", " SHA256:" + strings.Repeat("A", 43) + " "} {
+			config := map[string]any{"host": "files.example.com", "use_key": useKey, "password": "secret", "private_key": "fixture-key"}
+			if pin != nil {
+				config["host_key"] = pin
+			}
+			r, err := m.Resolve(Inputs{Config: config, Access: map[string]string{"data": "read"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			target, err := r.Proxy[0].ResolveSFTP(r.Context)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			if pin != nil {
+				want = strings.TrimSpace(pin.(string))
+			}
+			if target.HostKey != want {
+				t.Fatalf("pin normalization: %q", target.HostKey)
+			}
+		}
+	}
+}
+
 func TestSFTPPublisherCredentialsRequirePinnedRecipient(t *testing.T) {
 	m := sftpManifest(t)
 	m.Publisher = map[string]Field{"password": {Type: "secret", Label: "Password", Required: true}}
@@ -188,5 +217,25 @@ func TestSFTPPublisherCredentialsRequirePinnedRecipient(t *testing.T) {
 	m.Proxy[0].Action.SFTP.HostKey = "SHA256:" + strings.Repeat("A", 43)
 	if err := m.Validate(); err != nil {
 		t.Fatalf("publisher-pinned recipient: %v", err)
+	}
+	m.Proxy[0].Action.SFTP.HostKey = ""
+	if err := m.Validate(); err == nil {
+		t.Fatal("publisher credentials accepted without an explicit server pin")
+	}
+	m.Publisher["pin"] = Field{Type: "string", Label: "Server pin"}
+	m.Proxy[0].Action.SFTP.HostKey = "{{publisher.pin}}"
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	context := Context{Publisher: map[string]any{"password": "secret"}, Config: map[string]any{"root": "/", "user": "reader"}}
+	for _, pin := range []string{"", "  "} {
+		context.Publisher["pin"] = pin
+		if _, err := m.Proxy[0].ResolveSFTP(context); err == nil {
+			t.Fatal("empty dynamic publisher pin accepted")
+		}
+	}
+	context.Publisher["pin"] = "SHA256:" + strings.Repeat("A", 43)
+	if _, err := m.Proxy[0].ResolveSFTP(context); err != nil {
+		t.Fatalf("publisher pin failed: %v", err)
 	}
 }
