@@ -212,7 +212,7 @@ type Destination struct {
 }
 
 // Destinations lists where a rule connects: each match.host, then the host and
-// port of its database or storage action.
+// port of its native action (and of an IMAP rule's SMTP submission).
 func (p Proxy) Destinations() []Destination {
 	out := make([]Destination, 0, len(p.Match.Host)+1)
 	for _, host := range p.Match.Host {
@@ -222,6 +222,9 @@ func (p Proxy) Destinations() []Destination {
 	switch {
 	case a.Connection != nil:
 		out = append(out, Destination{a.Connection.Host, a.Connection.Port})
+		if a.SMTP != nil {
+			out = append(out, Destination{a.SMTP.Connection.Host, a.SMTP.Connection.Port})
+		}
 	case a.SFTP != nil:
 		out = append(out, Destination{a.SFTP.Host, a.SFTP.Port})
 	case a.FTP != nil:
