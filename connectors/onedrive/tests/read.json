@@ -1,6 +1,7 @@
 {
   "protocol": "filesystem",
   "public_config": {
+    "access_mode": "read",
     "access_token": null,
     "api_key": null,
     "root": "/Team"
@@ -8,7 +9,6 @@
   "scenario": {
     "auth_method": "oauth",
     "config": {
-      "access_mode": "read",
       "root": "/Team"
     },
     "publisher": {

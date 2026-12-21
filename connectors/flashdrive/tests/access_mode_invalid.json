@@ -5,6 +5,7 @@
     },
     "auth_method": "api_key",
     "config": {
+      "access_mode": "invalid",
       "drive_id": "fixture-drive",
       "root": "/Team"
     },

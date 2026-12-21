@@ -16,9 +16,9 @@ Shared folders appear once they are added to your Dropbox. Accepting an ordinary
 shared folder does not change the account root. Pending invitations and unmounted
 shares shown in Dropbox's **Shared** view are not part of this filesystem.
 
-Choose **Read** for browsing and downloads, **Write** to allow changes, or
-**Custom** to grant individual files and folders `read-only` or `read-write`
-access. Write access can replace and delete files.
+**Read** is selected by default for browsing and downloads. Choose **Write** to
+allow changes, or **Custom** to grant individual files and folders `read-only` or
+`read-write` access. Write access can replace and delete files.
 
 Paths start at your configured root. Folder rules include descendants; the most
 specific rule wins and unmatched paths are blocked. A read-only child also

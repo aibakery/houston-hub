@@ -588,8 +588,15 @@ header values remain valid. Do not grant connector code access to Composio's API
 `publisher`, root `config`, and manual `auth.<key>.config` share the same Field
 schema. Types are `string`, `boolean`, `integer`, `number`, and `secret`. A string
 with `options` renders a choice. Add `display: "segmented"` to a required string
-with two to four options for a compact, nonhierarchical choice; use access rows
-only for levels ordered from less to more permission. Optional `default`, numeric bounds, string length
+with two to four options for a compact, nonhierarchical choice. Segmented fields
+must declare a nonempty string `default` matching an option without an `if`
+condition, so the initial selection and its dependent fields resolve together.
+The field itself and its other options may be conditional. Use a regular choice
+without `display` when users must explicitly select a value with no default;
+use access rows only for levels ordered from less to more permission.
+Older connector releases that omit a segmented default no longer validate;
+publish a corrected release and reconfigure affected connections to that release.
+For other fields, optional `default`, numeric bounds, string length
 bounds, `required`, and `order` drive validation and forms. The public JSON schema
 is generated from the shared `manifest` package. Unknown fields,
 duplicate keys, explicit null, and malformed references are errors.

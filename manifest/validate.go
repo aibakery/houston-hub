@@ -126,6 +126,9 @@ func validateField(f Field) error {
 		if f.Type != "string" || !f.Required || len(f.Options) < 2 || len(f.Options) > 4 {
 			return fmt.Errorf("segmented display requires a required string with two to four options")
 		}
+		if f.Default == nil {
+			return fmt.Errorf("segmented display requires an explicit default")
+		}
 	} else if f.Display != "" && (f.Type != "string" || len(f.Options) > 0 || (f.Display != "plain" && f.Display != "masked")) {
 		return fmt.Errorf("display requires string without options")
 	}
@@ -179,6 +182,13 @@ func validateField(f Field) error {
 		}
 		if e := ValidateValue(f, f.Default); e != nil {
 			return fmt.Errorf("invalid default: %w", e)
+		}
+		if f.Display == "segmented" {
+			for _, option := range f.Options {
+				if option.Value == f.Default && option.If != "" {
+					return fmt.Errorf("segmented default must name an unconditional option")
+				}
+			}
 		}
 	}
 	return nil

@@ -72,6 +72,7 @@ func Schema() ([]byte, error) {
 	}
 	enum("Field", "type", "string", "boolean", "integer", "number", "secret", "markdown")
 	enum("Field", "display", "plain", "masked", "segmented")
+	props("Field")["display"].(map[string]any)["description"] = "segmented requires an explicit nonempty string default naming an unconditional option. Other options and the field itself may be conditional."
 	enum("Field", "format", formats...)
 	enum("Field", "generate", "ssh_key")
 	enum("AuthMethod", "type", "manual", "oauth2", "composio")
@@ -286,7 +287,7 @@ func Schema() ([]byte, error) {
 	def("Field")["allOf"] = []any{
 		map[string]any{"if": map[string]any{"required": []string{"generate"}}, "then": map[string]any{"properties": map[string]any{"type": map[string]any{"const": "secret"}, "default": false, "options": false, "placeholder": false, "placeholder_rules": false, "min_length": false, "max_length": false, "multiline": false}}},
 		map[string]any{"if": condition("type", "markdown"), "then": map[string]any{"required": []string{"content"}, "properties": map[string]any{"content": map[string]any{"type": "string", "minLength": 1}, "label": false, "description": false, "placeholder": false, "placeholder_rules": false, "required": false, "default": false, "options": false, "minimum": false, "maximum": false, "min_length": false, "max_length": false, "display": false, "multiline": false, "format": false, "reauthorize_on_change": false}}, "else": map[string]any{"required": []string{"label"}, "properties": map[string]any{"content": false}}},
-		map[string]any{"if": condition("display", "segmented"), "then": map[string]any{"required": []string{"required", "options"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "required": map[string]any{"const": true}, "options": map[string]any{"minItems": 2, "maxItems": 4}}}},
+		map[string]any{"if": condition("display", "segmented"), "then": map[string]any{"required": []string{"required", "options", "default"}, "properties": map[string]any{"type": map[string]any{"const": "string"}, "required": map[string]any{"const": true}, "default": map[string]any{"type": "string", "minLength": 1}, "options": map[string]any{"minItems": 2, "maxItems": 4}}}},
 		map[string]any{"if": condition("type", "secret"), "then": forbid("default", "display", "options")},
 		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"string", "secret"}}}}, "then": forbid("minimum", "maximum"), "else": forbid("min_length", "max_length", "options", "display")},
 		map[string]any{"if": map[string]any{"properties": map[string]any{"type": map[string]any{"enum": []string{"boolean", "markdown"}}}}, "then": forbid("placeholder", "placeholder_rules")},

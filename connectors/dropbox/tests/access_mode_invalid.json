@@ -2,6 +2,7 @@
   "scenario": {
     "auth_method": "oauth",
     "config": {
+      "access_mode": "invalid",
       "root": "/Team"
     },
     "publisher": {

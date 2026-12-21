@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,5 +105,44 @@ func TestManifestUsesAuthoritativeValidation(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "main.lua"), []byte(`return {}`), 0644)
 	if _, err := validate(dir); err == nil {
 		t.Fatal("accepted non-object header recipe")
+	}
+}
+
+func TestBundleRejectsSegmentedChoiceWithoutDefault(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "tests"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, source := range map[string]string{
+		"main.luau":          `return {answer = function() return 42 end, help = function() return "answer() returns 42" end}`,
+		"tests/behavior.lua": `return {scenario={},run=function(c) assert(c.answer()==42) end}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var document map[string]any
+	if err := json.Unmarshal([]byte(`{"schema_version":2,"name":"Choice","description":"Explicit initial selection","files":["main.luau"],"config":{"mode":{"type":"string","label":"Mode","display":"segmented","required":true,"options":[{"value":"read","label":"Read"},{"value":"write","label":"Write"}]}},"proxy":[{"match":{"protocol":"http","host":["example.com"]},"action":{}}]}`), &document); err != nil {
+		t.Fatal(err)
+	}
+	for _, corrected := range []bool{false, true} {
+		if corrected {
+			document["config"].(map[string]any)["mode"].(map[string]any)["default"] = "read"
+		}
+		raw, err := json.Marshal(document)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "houston.json"), raw, 0644); err != nil {
+			t.Fatal(err)
+		}
+		count, err := validate(dir)
+		if !corrected {
+			if err == nil || !strings.Contains(err.Error(), "config.mode") || !strings.Contains(err.Error(), "explicit default") {
+				t.Fatalf("bundle gate must identify the missing choice default: %v", err)
+			}
+		} else if err != nil || count != 1 {
+			t.Fatalf("correcting the declared default must make the bundle valid: count=%d err=%v", count, err)
+		}
 	}
 }

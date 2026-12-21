@@ -6,9 +6,9 @@ description: Give your AI access to a Google Drive volume, with file and folder 
 Browse, read and organize files in Google Drive alongside your other connected storage.
 Connect your Google account and choose the root directory in My Drive to make available.
 
-Choose **Read** for browsing and downloads, **Write** to allow changes, or
-**Custom** to grant individual files and folders `read-only` or `read-write`
-access. Write access can replace and delete files.
+**Read** is selected by default for browsing and downloads. Choose **Write** to
+allow changes, or **Custom** to grant individual files and folders `read-only` or
+`read-write` access. Write access can replace and delete files.
 
 Paths start at your configured root. Folder rules include descendants; the most
 specific rule wins and unmatched paths are blocked. A read-only child also
