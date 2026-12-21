@@ -80,6 +80,7 @@
   },
   "config": {
     "access_mode": {
+      "default": "read",
       "display": "segmented",
       "label": "Files",
       "options": [

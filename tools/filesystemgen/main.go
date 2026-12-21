@@ -25,6 +25,22 @@ func generate(root string, check bool) error {
 		return os.WriteFile(target, data, 0644)
 	}
 	for connector, adapter := range adapters {
+		setup, err := os.ReadFile(filepath.Join(root, "shared", "filesystem", "setup.fixture.luau"))
+		if err != nil {
+			return err
+		}
+		drive := ""
+		if connector == "flashdrive" || connector == "sharepoint" {
+			drive = `drive_id = "fixture-drive"`
+		}
+		auth := `publisher = {client_id = "fixture-client", client_secret = "fixture-secret"}, auth_method = "oauth"`
+		if connector == "flashdrive" {
+			auth = `auth_config = {api_key = "fixture-api-key"}, auth_method = "api_key"`
+		}
+		prefix := "-- Generated from shared/filesystem/setup.fixture.luau; run go run ./tools/filesystemgen.\n" + `local scenario = {config = {` + drive + `}, ` + auth + `}` + "\n"
+		if err := write(filepath.Join(root, "connectors", connector, "tests", "setup.luau"), append([]byte(prefix), setup...)); err != nil {
+			return err
+		}
 		for _, module := range []string{"common", adapter} {
 			source := filepath.Join(root, "shared", "filesystem", module+".luau")
 			data, err := os.ReadFile(source)

@@ -2,6 +2,12 @@ return {
 	contract = function(m)
 		local graph = "https://graph.microsoft.com/v1.0"
 		local publisher = {client_id = "publisher-client", client_secret = "publisher-secret"}
+		local defaults, defaultError = m.resolve(publisher, {drive_id = "library"}, nil, "oauth")
+		assert(defaults and not defaultError, tostring(defaultError))
+		assert(defaults.Access.data == "read" and defaults.PublicConfig.access_mode == "read")
+		m.sortedEqual(defaults.Scopes, {"offline_access", "User.Read", "Sites.Read.All"})
+		local _, invalidError = m.resolve(publisher, {drive_id = "library", access_mode = "invalid"}, nil, "oauth")
+		assert(invalidError and string.find(invalidError, "access_mode", 1, true), "invalid file access must be rejected")
 		local reading = {"sites.search", "sites.get", "sites.listFollowed", "sites.listSubsites", "sites.listLibraries",
 			"lists.list", "lists.get", "lists.listColumns", "lists.listItems", "lists.getItem", "pages.list", "pages.get"}
 		for access, expected in {read = reading, write = m.concat(reading, {"lists.createItem", "lists.updateItem", "lists.deleteItem"})} do

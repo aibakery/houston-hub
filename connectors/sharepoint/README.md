@@ -7,9 +7,9 @@ Browse, read and organize a SharePoint document library alongside your other
 connected storage. Your AI can also find sites, read pages and work with generic
 lists. Connect a work or school account with access to the library.
 
-Choose **Read** for browsing and downloads, **Write** to allow changes, or
-**Custom** to grant individual files and folders `read-only` or `read-write`
-access. Write access can replace and delete files.
+**Read** is selected by default for browsing and downloads. Choose **Write** to
+allow changes, or **Custom** to grant individual files and folders `read-only` or
+`read-write` access. Write access can replace and delete files.
 
 Paths start at your configured root. Folder rules include descendants; the most
 specific rule wins and unmatched paths are blocked. A read-only child also

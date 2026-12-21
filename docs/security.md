@@ -5,13 +5,24 @@ credential storage, transport enforcement and connection authorization; see its
 [security documentation](https://github.com/aibakery/houston/blob/main/docs/security.md)
 for those shared controls.
 
-## Dropbox
+## Filesystem access defaults
 
-New connections default to Read access. The default requests only account,
-metadata and file-content read scopes and exposes a non-writable volume.
-Write and Custom access remain explicit selections and request Dropbox's
-file-content write scope. Custom access additionally restricts paths to the
-configured file and folder rules.
+New Dropbox, FlashDrive, Google Drive, OneDrive and SharePoint connections
+default to Read file access and expose a non-writable volume. Write and Custom
+access remain explicit selections. Custom access additionally restricts paths
+to the configured file and folder rules.
+
+Dropbox, Google Drive and OneDrive request read scopes by default and request
+file write scopes when Write or Custom is selected. SharePoint defaults both
+files and sites/lists to Read, requesting `Sites.Read.All`; selecting Write for
+sites/lists requests `Sites.ReadWrite.All` independently of file access. Houston
+still enforces the configured volume permissions when the provider grant permits
+more. FlashDrive uses an existing API key whose provider permissions may also be
+broader than the configured volume access.
+
+Older snapshots of these five connectors without a declared file-access default
+are invalid under the updated manifest contract. Publish the corrected release
+and configure affected connections against it before use.
 
 ## Linear
 

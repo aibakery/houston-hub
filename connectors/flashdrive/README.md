@@ -6,9 +6,9 @@ description: Give your AI access to a FlashDrive volume, with file and folder ac
 Browse, read and organize files in FlashDrive alongside your other connected storage.
 Enter your workspace API key and drive ID, then choose the root directory to make available.
 
-Choose **Read** for browsing and downloads, **Write** to allow changes, or
-**Custom** to grant individual files and folders `read-only` or `read-write`
-access. Write access can replace and delete files.
+**Read** is selected by default for browsing and downloads. Choose **Write** to
+allow changes, or **Custom** to grant individual files and folders `read-only` or
+`read-write` access. Write access can replace and delete files.
 
 Paths start at your configured root. Folder rules include descendants; the most
 specific rule wins and unmatched paths are blocked. A read-only child also

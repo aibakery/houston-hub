@@ -1,6 +1,7 @@
 {
   "protocol": "filesystem",
   "public_config": {
+    "access_mode": "read",
     "access_token": null,
     "api_key": null,
     "root": "/Team"
@@ -11,7 +12,6 @@
     },
     "auth_method": "api_key",
     "config": {
-      "access_mode": "read",
       "drive_id": "fixture-drive",
       "root": "/Team"
     }

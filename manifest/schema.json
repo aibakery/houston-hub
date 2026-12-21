@@ -740,6 +740,10 @@
           },
           "then": {
             "properties": {
+              "default": {
+                "minLength": 1,
+                "type": "string"
+              },
               "options": {
                 "maxItems": 4,
                 "minItems": 2
@@ -753,7 +757,8 @@
             },
             "required": [
               "required",
-              "options"
+              "options",
+              "default"
             ]
           }
         },
@@ -929,6 +934,7 @@
           "type": "string"
         },
         "display": {
+          "description": "segmented requires an explicit nonempty string default naming an unconditional option. Other options and the field itself may be conditional.",
           "enum": [
             "plain",
             "masked",
