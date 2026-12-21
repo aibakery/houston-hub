@@ -47,6 +47,7 @@
   },
   "config": {
     "access_mode": {
+      "default": "read",
       "display": "segmented",
       "label": "Files",
       "options": [
@@ -68,7 +69,7 @@
       "type": "string"
     },
     "custom_help": {
-      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root: `/Reports` means its Reports folder, and `/` means the root itself. Folder rules include descendants; the most specific rule wins. Other paths are blocked. Use exact path spelling.",
+      "content": "Set file or folder paths to `read-only` or `read-write`. Paths start at your configured root. Folder rules include descendants; the most specific rule wins. Other paths are blocked.",
       "if": "{{ is config.access_mode \"custom\" }}",
       "order": 3,
       "type": "markdown"

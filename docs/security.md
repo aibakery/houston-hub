@@ -5,6 +5,14 @@ credential storage, transport enforcement and connection authorization; see its
 [security documentation](https://github.com/aibakery/houston/blob/main/docs/security.md)
 for those shared controls.
 
+## Dropbox
+
+New connections default to Read access. The default requests only account,
+metadata and file-content read scopes and exposes a non-writable volume.
+Write and Custom access remain explicit selections and request Dropbox's
+file-content write scope. Custom access additionally restricts paths to the
+configured file and folder rules.
+
 ## Linear
 
 The Linear connector accepts one required personal API key through the secret
