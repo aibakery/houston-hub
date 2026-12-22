@@ -144,7 +144,7 @@ func Schema() ([]byte, error) {
 	props("ConnectionLabelRequest")["url"].(map[string]any)["description"] = "HTTPS URL with a literal scheme and optional public connection references. Publisher credentials require a publisher-controlled recipient."
 	props("Manifest")["connections"].(map[string]any)["enum"] = ConnectionPolicies
 	props("Manifest")["connections"].(map[string]any)["description"] = "Which connections Houston accepts: personal-only, shared-only, or unrestricted (the default). Set personal-only when the provider forbids sharing one person's authorization with other users."
-	props("Manifest")["private_networks"].(map[string]any)["description"] = "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or action.connection.host; only postgres, mysql, clickhouse, redis and http rules; and no OAuth or Composio method."
+	props("Manifest")["private_networks"].(map[string]any)["description"] = "Let connections reach their host through a workspace private network. Requires a required config field with format host and no if that a rule uses whole, as match.host or the host of its database or storage action; only postgres, mysql, clickhouse, redis, sftp, ftp, smb, nfs and http rules; and no OAuth or Composio method."
 	for _, nk := range [][2]string{{"Manifest", "files"}, {"Manifest", "proxy"}, {"Field", "options"}, {"ScopeGroup", "values"}, {"ProxyMatch", "host"}, {"ProxyMatch", "method"}, {"ProxyMatch", "path"}} {
 		props(nk[0])[nk[1]].(map[string]any)["minItems"] = 1
 	}
