@@ -28,23 +28,6 @@
     }
   ],
   "config": {
-    "name_help": {
-      "content": "Choose a name you’ll recognize, such as “Product analytics”.",
-      "order": 0,
-      "type": "markdown"
-    },
-    "read_help": {
-      "content": "Your AI can explore tables and query data allowed by your database user’s permissions.",
-      "if": "{{ allows access.data \"read\" }}",
-      "order": 1,
-      "type": "markdown"
-    },
-    "write_help": {
-      "content": "Your AI can also insert, update and delete data, or change the schema. Grant your database user only the changes you want to allow.",
-      "if": "{{ allows access.data \"write\" }}",
-      "order": 1,
-      "type": "markdown"
-    },
     "host": {
       "format": "host",
       "label": "Host",
@@ -52,11 +35,6 @@
       "placeholder": "db.example.com",
       "required": true,
       "type": "string"
-    },
-    "host_help": {
-      "content": "Use the hostname from your database provider’s connection details.",
-      "order": 3,
-      "type": "markdown"
     },
     "database": {
       "label": "Database",
@@ -69,11 +47,6 @@
       "order": 5,
       "required": true,
       "type": "string"
-    },
-    "username_help": {
-      "content": "Use a dedicated database user with access only to the tables your AI needs.",
-      "order": 6,
-      "type": "markdown"
     },
     "password": {
       "label": "Password",
@@ -89,12 +62,6 @@
       "minimum": 1,
       "order": 8,
       "type": "integer"
-    },
-    "port_help": {
-      "advanced": true,
-      "content": "Change this only if your provider specifies a different PostgreSQL port.",
-      "order": 9,
-      "type": "markdown"
     },
     "tls_mode": {
       "advanced": true,

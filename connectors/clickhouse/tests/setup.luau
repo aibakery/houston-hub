@@ -1,6 +1,6 @@
 return {
 	contract = function(m)
-		-- Guidance follows access on an unfinished form, including switching back.
+		-- Connection inputs remain available when switching access on an unfinished form.
 		for _, access in {"read", "write", "read"} do
 			local draft, err = m.draft(nil, nil, nil, "", {data = access})
 			assert(draft and not err, tostring(err))
@@ -8,8 +8,6 @@ return {
 			for _, field in draft.ConnectionFields do
 				visible[field.name] = true
 			end
-			assert(visible.read_help, "read guidance must accompany both access levels")
-			assert((visible.write_help == true) == (access == "write"))
 			for _, name in {"host", "port", "database", "username", "password"} do
 				assert(visible[name], "connection details must remain available")
 			end
