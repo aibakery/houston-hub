@@ -1,10 +1,9 @@
 ---
-description: Give agents SQL access to your Supabase Postgres database.
+description: Let your AI explore your Supabase data, with changes only when you allow them.
 ---
 # Supabase
 
-Let agents query your Supabase database, inspect tables and summarize data.
-**Read** access uses read-only transactions. **Write** also permits data
-and schema changes, within the database user's permissions.
+Query records, explore tables and summarize your Supabase data.
 
-[Connect your database](SETUP.md).
+**Read** limits your AI to queries; **Write** also allows data and schema changes.
+Your database user’s permissions always apply.

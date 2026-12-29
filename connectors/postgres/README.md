@@ -3,18 +3,7 @@ description: Let your AI explore your PostgreSQL data, with changes only when yo
 ---
 # PostgreSQL
 
-Connect your AI to a PostgreSQL database to find records, explore tables and
-answer questions from your data.
+Query records, explore tables and summarize your PostgreSQL data.
 
-## Explore your data
-
-- Look up records, join tables, and summarize results.
-- Inspect tables and columns to find the data a question needs.
-- Read JSON columns as structured data.
-
-## Make changes when you allow it
-
-With **Write** access, your AI can also insert, update, and delete rows
-or change the schema. With **Read** access, every statement runs in a
-read-only transaction, so data and schema cannot change. Your database user's permissions
-always apply.
+**Read** limits your AI to queries; **Write** also allows data and schema changes.
+Your database user’s permissions always apply.

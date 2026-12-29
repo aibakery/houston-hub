@@ -1481,13 +1481,10 @@ Treat the overview, setup instructions and config form as one guided experience.
 be able to start connecting without scrolling through introductory prose.
 Use [Gmail](connectors/gmail/README.md) and
 [Dropbox](connectors/dropbox/README.md) as the default examples: a short benefit
-summary, a brief introduction and secondary details folded under `## Advanced`.
+summary and a brief introduction.
 Use [FlashDrive](connectors/flashdrive/houston.json) for guidance beside inputs
 that follows the current choices. Follow this style for new and reworked
 connectors; existing connectors can adopt it incrementally.
-
-[Dropbox](connectors/dropbox/README.md) and [Gmail](connectors/gmail/README.md)
-show concise overviews with optional detail under Advanced.
 
 Write the shortest useful README and SETUP. README answers “What can my AI do,
 and what access am I granting?” SETUP answers “How do I connect my account?”
@@ -1505,7 +1502,7 @@ Use README frontmatter `description` for a single short, concrete sentence about
 the benefit. For example: “Give your AI access to your FlashDrive folders, with
 fine-grained access control.” Avoid feature inventories, protocol names and
 implementation details in this summary. The README body should use one title and
-normally two or three short sentences before `## Advanced`: what your AI can do,
+normally two or three short sentences: what your AI can do,
 how to connect, and any essential access consequence. This is the default, not
 an invitation to fill a word budget. Do not put operation inventories, protocol
 explanations, runtime architecture, security reassurance or usage tutorials in
@@ -1529,12 +1526,18 @@ The shared UI styles labels, spacing and Markdown; never add HTML, manual spacin
 or styling to a manifest to create visual hierarchy.
 
 Use **bold** sparingly for important terms, short lists for parallel choices,
-and fenced code only for something the person must copy during setup (for example
-SQL grants or a JSON access policy). Put uncommon background and troubleshooting
-under `## Advanced`; Houston folds it automatically. Keep prerequisites and
-consequences essential to the selected setup visible. Avoid repeated
+and fenced code only for something the person must copy during setup, such as a
+provider-required JSON access policy. Assume database users know how to manage
+roles and grants: a short permission hint is enough; do not include role-creation
+tutorials or sample SQL grants. Link provider documentation when needed.
+Keep prerequisites and consequences essential to the selected setup visible. Avoid repeated
 credential-security boilerplate and generic error lists. Preserve every fact
 necessary to connect safely; brevity is not a line-count quota.
+
+Use `advanced: true` for uncommon form controls, such as TLS settings, with any
+necessary guidance beside those controls. Do not add a prose-only **Advanced**
+section merely to hide lengthy explanations. Remove background that does not
+help people configure the connection, or link its reference documentation.
 
 Place each detail where it is useful:
 
@@ -1543,7 +1546,7 @@ Place each detail where it is useful:
 | Benefit and next setup step | Brief README introduction |
 | Where to obtain a key or a required permission | Hint beside the relevant input, conditional when appropriate |
 | A restriction affecting the selected access, such as read-only support | Visible beside the relevant choice |
-| Uncommon limits, compatibility details and troubleshooting | README `## Advanced` |
+| Necessary compatibility details or troubleshooting | A short relevant hint or a link to reference documentation |
 | Function signatures, file operations, code examples and runtime mechanics | `help()` or technical documentation |
 
 For example, use “Get the SHA256 fingerprint from your server administrator.”
@@ -1651,9 +1654,9 @@ each connection's page. Remove it once the limitation no longer applies.
 
 Keep the common setup steps first. A heading named `Advanced` (or starting with
 `Advanced ` or `Advanced:`) becomes a collapsed expandable section in Houston,
-ending at the next heading of the same or a higher level. Use subheadings for
-optional configuration and troubleshooting inside it. Markdown formatting,
-links, and bundled images still work; raw HTML stays disabled.
+ending at the next heading of the same or a higher level. This rendering support
+is not a reason to add prose-only sections; prefer actual advanced form controls.
+Markdown formatting, links, and bundled images still work; raw HTML stays disabled.
 
 OAuth connectors show a reserved callback URL as soon as account setup opens,
 before client credentials are entered. Put copying that URL into the provider's
