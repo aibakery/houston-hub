@@ -8,6 +8,11 @@ return {
 		imap = {command = function(request)
 			table.insert(requests, request)
 			assert(#replies > 0, "unexpected command " .. tostring(request.command))
+			if request.command == "download" then
+				local output = fs.open(request.path, "w")
+				output:write("pdf")
+				await(output:close())
+			end
 			return fixture.operation(table.remove(replies, 1))
 		end}
 	end,

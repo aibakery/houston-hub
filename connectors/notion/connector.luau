@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Native Notion fields and responses are deliberately preserved, including nulls.
 type Options = {[string]: any}
 type Endpoint = {method: string, path: string, access: string?, body: boolean, query: {string}, required: {string}, help: string}
@@ -112,7 +113,7 @@ local function saveResponse(name: string, response: HttpResponse, path: string):
 	local output = fs.open(path, "w")
 	output:write(response.body)
 	await(output:close())
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size}
+	return savedFile(path)
 end
 
 local exports: {[string]: any} = {}

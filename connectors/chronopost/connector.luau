@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Contract shipping APIs, not the separate Chronopost Pro online checkout API.
 local xml = require("xml.luau")
 local wire = require("wire.luau")
@@ -118,7 +119,8 @@ local function save(encoded: string, stem: string, format: string, destination: 
  local output = fs.open(path, "w")
  local ok, err = pcall(function() output:write(bytes); await(output:close()) end)
  if not ok then output:cancel(); error(err) end
- return {path = path, url = await(fs.signedGetUrl(path)), format = format, size = #bytes,
+ local saved = savedFile(path)
+ return {path = path, url = saved.url, format = format, size = saved.size,
   contentType = if format == "PDF" then "application/pdf" else "application/octet-stream"}
 end
 local function tracking(result: Element, trackingNumber: string): Object

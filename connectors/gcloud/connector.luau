@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Google Cloud REST APIs: Resource Manager v3, Cloud Run v1/v2, Logging v2, Storage v1, Monitoring
 -- v1/v3, Compute Engine v1, Cloud Billing v1, Service Usage v1, Artifact Registry v1 and Cloud Build v1.
 -- Arguments and results keep Google's native field names.
@@ -289,7 +290,7 @@ local function save(path: string, fetch: () -> HttpResponse): Options
 		pcall(function() await(output:close()) end)
 		error(err, 0)
 	end
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size}
+	return savedFile(path)
 end
 
 local help: {text: string, functions: {[string]: any}, sections: {[string]: string}?} = {

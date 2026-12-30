@@ -69,7 +69,12 @@ return {
 		assert(not ok and string.find(tostring(err), "save_to saves at most 10 ids", 1, true) and #requests == 12, tostring(err))
 		ok, err = pcall(function() figma.renderImages({file_key = KEY, ids = "1:2", save_to = ""}) end)
 		assert(not ok and string.find(tostring(err), "save_to must be a session folder path", 1, true) and #requests == 12, tostring(err))
+		respond(200, '{"err":null,"images":{"1:2":"' .. BUCKET .. 'scratch"}}')
+		respond(200, "scratch-render")
+		local scratch = figma.renderImages({file_key = KEY, ids = "1:2", save_to = "/tmp/renders"})
+		assert(scratch.images["1:2"].path == "/tmp/renders/1-2.png" and scratch.images["1:2"].size == 14)
+		assert(scratch.images["1:2"].url == nil and contents(scratch.images["1:2"].path) == "scratch-render")
 		ok, err = pcall(function() figma.renderImages({file_key = KEY, ids = "1:2", save_to = "//"}) end)
-		assert(not ok and string.find(tostring(err), "save_to must be a session folder path", 1, true) and #requests == 12, tostring(err))
+		assert(not ok and string.find(tostring(err), "save_to must be a session folder path", 1, true) and #requests == 14, tostring(err))
 	end,
 }

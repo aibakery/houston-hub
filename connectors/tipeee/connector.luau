@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Tipeee API v2.0 (website release 20261022134411). Arguments and results keep Tipeee's native field names.
 type Options = {[string]: any}
 type Endpoint = {method: string, path: string, query: {string}?, body: string?, required: {string}?, access: string?, about: string}
@@ -302,7 +303,7 @@ local function request(name: string, endpoint: Endpoint, input: Options?): any
 		local file = fs.open(output, "w")
 		file:write(response.body)
 		await(file:close())
-		return {path = output, size = await(fs.stat(output)).size, url = await(fs.signedGetUrl(output))}
+		return savedFile(output)
 	end
 	return decode(name, response, endpoint.method ~= "GET" or endpoint.body == "email")
 end

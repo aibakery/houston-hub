@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Slack Web API for one connected user in one workspace, with a Slack user token.
 -- Arguments and results keep Slack's native field names. Credentials are injected only by Houston's proxy.
 type Options = {[string]: any}
@@ -232,7 +233,8 @@ local function downloadFile(id: string, path: string): Options
 	local output = fs.open(path, "w")
 	output:write(response.body)
 	await(output:close())
-	return {path = path, url = await(fs.signedGetUrl(path)), bytes = await(fs.stat(path)).size}
+	local saved = savedFile(path)
+	return {path = path, url = saved.url, bytes = saved.size}
 end
 
 local function post(operation: string, channel: string, message: string, params: Options): Options

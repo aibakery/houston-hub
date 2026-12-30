@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- iCloud for the connected Apple Account: calendars over CalDAV (RFC 4791) with iCalendar
 -- (RFC 5545), and iCloud Mail over IMAP and SMTP. Arguments and results keep CalDAV's, iCalendar's
 -- and the mail layer's native names.
@@ -271,7 +272,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	}
 	function mail.getAttachment(input: any): any
 		local saved = command("download", options(input))
-		saved.url = await(fs.signedGetUrl(saved.path))
+		saved.url = savedFile(saved.path).url
 		return saved
 	end
 

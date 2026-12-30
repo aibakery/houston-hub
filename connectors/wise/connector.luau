@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Wise Platform API with legacy per-endpoint versions (v1–v4). Arguments and results keep Wise's native field names.
 type Options = {[string]: any}
 type Query = {type: "string" | "integer" | "boolean" | "list" | "currency", minimum: number?, maximum: number?, enum: {string}?}
@@ -270,7 +271,7 @@ local function request(name: string, endpoint: Endpoint, input: Options?): any
 		local output = fs.open(destination, "w")
 		output:write(response.body)
 		await(output:close())
-		return {path = destination, size = await(fs.stat(destination)).size, url = await(fs.signedGetUrl(destination))}
+		return savedFile(destination)
 	end
 	local read, raw = pcall(function() return await(response.body:readAll()) end)
 	if not read then

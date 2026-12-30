@@ -63,13 +63,11 @@ return {
 		assert(await(received:readAll()) == "\r\n--" .. boundary .. "--\r\n", "multipart trailer disagrees with its Content-Type")
 		await(received:close())
 
-		local invalid = fs.open("invalid\nname.wav", "w")
-		invalid:write("audio")
-		await(invalid:close())
 		local before = requests
+		local openedBefore = #opened
 		local ok, err = pcall(c.uploadAudio, {path = "invalid\nname.wav"})
 		assert(not ok and requests == before, "invalid multipart filename reached HTTP")
-		assert(not pcall(function() await(opened[#opened]:read(1)) end), "multipart construction left the audio file open")
+		assert(#opened == openedBefore, "invalid virtual path opened an input file")
 
 		-- A refused request must release both the multipart Reader and its owned File.
 		admissionFailure = true

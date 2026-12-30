@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Microsoft Graph v1.0 for the connected account's Outlook calendars. Arguments and results keep
 -- Graph's native field names.
 
@@ -119,7 +120,7 @@ local function save(operation: string, path: string, fetch: () -> HttpResponse):
 		pcall(function() await(output:close()) end)
 		error(err, 0)
 	end
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size}
+	return savedFile(path)
 end
 
 local function unescape(value: string): string

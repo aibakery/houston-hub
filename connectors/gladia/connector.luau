@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Gladia API v2 (https://docs.gladia.io/api-reference/v2/): pre-recorded speech-to-text jobs, their
 -- results and the audio they used. Arguments and results keep Gladia's native snake_case field names.
 type Options = {[string]: any}
@@ -152,7 +153,7 @@ local function save(path: string, fetch: () -> HttpResponse): Options
 		pcall(function() await(output:close()) end)
 		error(err, 0)
 	end
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size}
+	return savedFile(path)
 end
 
 -- Gladia reads the media type of an uploaded part; name the common ones and leave the rest generic.

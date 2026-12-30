@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Resend API (unversioned REST). Arguments and results keep Resend's native snake_case field names.
 type Options = {[string]: any}
 type Endpoint = {
@@ -388,7 +389,8 @@ local function save(name: string, attachment: any, path: string): any
 	local file = fs.open(path, "w")
 	file:write(response.body)
 	await(file:close())
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size, attachment = attachment}
+	local saved = savedFile(path)
+	return {path = path, url = saved.url, size = saved.size, attachment = attachment}
 end
 
 -- The CSV file streams from the session; other form fields are JSON-encoded when structured.

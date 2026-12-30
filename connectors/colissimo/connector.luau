@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 local mime = require("mime.luau")
 type Record = {[string]: any}
 local SLS = "https://ws.colissimo.fr/sls-ws/SlsServiceWSRest/3.1/"
@@ -104,7 +105,8 @@ local function saveFiles(data: Record, attachments: {any}, prefix: string, forma
 			local output = fs.open(path, "w")
 			local saved, err = pcall(function() output:write(part.body); await(output:close()) end)
 			if not saved then output:cancel(); pcall(function() await(output:close()) end); error(err, 0) end
-			return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size, format = if isLabel then format else "PDF", contentType = if extension == "pdf" then "application/pdf" else "application/octet-stream"}
+			local saved = savedFile(path)
+			return {path = path, url = saved.url, size = saved.size, format = if isLabel then format else "PDF", contentType = if extension == "pdf" then "application/pdf" else "application/octet-stream"}
 		end)
 		if ok then table.insert(if isLabel then labels else documents, file)
 		elseif preserveConfirmation then

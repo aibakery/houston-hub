@@ -19,7 +19,12 @@ return {
 		imap = {command = function(request)
 			table.insert(requests, request)
 			if request.command == "fetch" then return fixture.operation({{id = request.ids[1], from = "Alice <alice@icloud.com>"}}) end
-			if request.command == "download" then return fixture.operation({path = request.path, size = 3, mimeType = "application/pdf"}) end
+			if request.command == "download" then
+				local output = fs.open(request.path, "w")
+				output:write("pdf")
+				await(output:close())
+				return fixture.operation({path = request.path, size = 3, mimeType = "application/pdf"})
+			end
 			return fixture.operation({id = "3:1:Drafts", folder = "Drafts", ids = request.ids, messages = json.decode("[]"), sent = true})
 		end}
 	end,

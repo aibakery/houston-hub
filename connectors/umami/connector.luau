@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Umami's JSON shapes are preserved. Resource namespaces guide discovery. Every request is one
 -- bounded operation; endpoint records own routes, access, schemas and help.
 type Options = {[string]: any}
@@ -147,7 +148,7 @@ local function request(name: string, endpoint: Endpoint, input: Options?): any
 		local output = fs.open(destination, "w")
 		local saved, err = pcall(function() output:write(bytes); await(output:close()) end)
 		if not saved then output:cancel(); pcall(function() await(output:close()) end); error(err, 0) end
-		return {path = destination, size = await(fs.stat(destination)).size, url = await(fs.signedGetUrl(destination))}
+		return savedFile(destination)
 	end
 	return value
 end
