@@ -1382,8 +1382,11 @@ positions as `stream.concat({"example bytes"})` and
 objects, arrays and local schema references. These strings are documentation
 inputs only; an actual call must supply the runtime stream value.
 Keep multiple-return APIs and describe them in prose. A pure zero-argument
-producer may return the same metadata. Include arguments, return shapes,
-pagination, and meaningful provider caveats. Houston
+producer may return the same metadata. Describe each function's accepted parameter
+types, required fields and defaults, and concrete return shapes. Use positive
+contracts and short valid examples. Avoid catalogs of hypothetical incorrect
+inputs or outputs: they cannot be exhaustive and add little value to agent context.
+Include pagination and provider caveats that affect correct use. Houston
 evaluates help with native transports disabled and excludes it from the callable
 operation list. Help must be deterministic and must never probe credentials or
 call a provider. Keep README documentation for humans; agent help comes from Luau.
