@@ -110,8 +110,12 @@ choose smaller pages and bodies. A provider's per-body limit does not bound the
 entire response.
 
 Use `body = fs.open(path, "r")` for uploads and `output:write(response.body)`
-followed by `await(output:close())` for downloads. Return session paths and
-awaited signed URLs, avoiding an extra in-memory representation of file bytes.
+followed by `await(output:close())` for downloads. Return the saved path and size,
+with an awaited signed URL when the storage supports external links. The shared
+`lib/filesystem/saved.luau` helper omits the URL for run-local `/tmp` files and
+mounted storage; signing errors for persistent files still fail the operation.
+Relative paths resolve from `fs.home` (`/home/agent`), and `fs.tmp` is `/tmp`.
+Keep transfers native, avoiding an extra in-memory representation of file bytes.
 Do not read a file into a Luau string just to upload it, or build MIME yourself
 when the provider already accepts structured messages. Use the runtime's `base64`
 and `sha` globals rather than a Luau codec or digest.

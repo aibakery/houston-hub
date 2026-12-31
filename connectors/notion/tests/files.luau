@@ -115,6 +115,12 @@ return {
         checkSaved(downloaded, "downloads/report.bin", bytes)
         req = requests[#requests]
         assert(req.url == downloadURL and req.method == "GET" and req.headers == nil and req.body == nil)
+        local signedBefore = #signedPaths
+        queueStream(bytes)
+        local scratch = notion.downloadFile({url = downloadURL, path = "/tmp/notion.bin"})
+        assert(scratch.path == "/tmp/notion.bin" and scratch.size == #bytes and scratch.url == nil)
+        assert(readFile(scratch.path) == bytes and #signedPaths == signedBefore)
+        assert(not pcall(function() await(nativeFiles.signedGetUrl(scratch.path)) end))
         count = #requests
         rejected(function() notion.downloadFile({url = "http://file.notion.so/file", path = "bad.bin"}) end, "HTTPS")
         assert(#requests == count)

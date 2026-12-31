@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Named options are the preferred interface; positional forms remain compatible.
 type Id = string | {id: string}
 type IdList = {string} | {{id: string}} | {Id}
@@ -597,7 +598,7 @@ function functions.getAttachments(input: Id | DownloadsOptions, requested: {Down
 		local output = fs.open(job.path, "w")
 		output:write(res.body)
 		await(output:close())
-		out[#out + 1] = { path = job.path, url = await(fs.signedGetUrl(job.path)), size = job.size }
+		out[#out + 1] = savedFile(job.path)
 	end
 	return out
 end

@@ -45,7 +45,7 @@ type HttpHeaders = {[string]: {string}}
 type HttpRequest = {url:string,method:string,headers:HttpHeaders?,body:ByteSource?,timeoutMs:number?}
 type HttpResponse = {statusCode:number,headers:HttpHeaders,body:StreamReader}
 type MultipartPart = {name:string,body:ByteSource,filename:string?,contentType:string?}
-type FileStat = {size:number,isFile:boolean,isDirectory:boolean,kind:"file" | "directory" | "symlink",modifiedAt:number?}
+type FileStat = {size:number,isFile:boolean,isDirectory:boolean,kind:"file" | "directory" | "symlink",storageScope:"agent" | "user" | "workspace" | "run" | "mount",publishedAt:number?,expiresAt:number?,modifiedAt:number?}
 type GrepResult = {matches:{{path:string,line:number,text:string}},skipped:{{path:string,reason:string}},truncated:boolean}
 type PackedResults<T> = {[number]: T, n: number}
 local await: <T>(Operation<T>, number?) -> T = nil :: any
@@ -86,6 +86,7 @@ local redis: {command: (DbCommand) -> Operation<any>} = nil :: any
 -- IMAP requests name a command; other fields are scalars or arrays of scalars.
 local imap: {command: ({[string]: any}) -> Operation<any>} = nil :: any
 local fs: {
+    home:string,cwd:string,tmp:string,
     open:(string,"r" | "w")->File,
     stat:(string)->Operation<FileStat>,
     exists:(string)->Operation<boolean>,

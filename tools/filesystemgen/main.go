@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 var adapters = map[string]string{"dropbox": "dropbox", "onedrive": "graph", "sharepoint": "graph", "gdrive": "gdrive", "flashdrive": "flashdrive"}
@@ -66,6 +67,28 @@ func generate(root string, check bool) error {
 			if err := write(filepath.Join(root, "connectors", connector, "tests", "filesystem.luau"), append([]byte(prefix), data...)); err != nil {
 				return err
 			}
+		}
+	}
+	// Package the same save-result policy wherever a bundle imports it.
+	entries, err := filepath.Glob(filepath.Join(root, "connectors", "*", "connector.luau"))
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		source, err := os.ReadFile(entry)
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(string(source), `require("lib/filesystem/saved.luau")`) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, "shared", "filesystem", "saved.luau"))
+		if err != nil {
+			return err
+		}
+		data = append([]byte("-- Generated from shared/filesystem/saved.luau; run go run ./tools/filesystemgen.\n"), data...)
+		if err := write(filepath.Join(filepath.Dir(entry), "lib", "filesystem", "saved.luau"), data); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -326,12 +326,20 @@ local function save(name: string, rendered: any, folder: string, format: string)
 		closeAll(downloads)
 		return failRender(name, 0, true, "Saving the renders in " .. string.sub(folder, 1, 200) .. " failed; some renders were not saved")
 	end
-	local stats, links = {}, {}
+	local stats = {}
 	for index in ids do
 		stats[index] = fs.stat(paths[index])
-		links[index] = fs.signedGetUrl(paths[index])
 	end
-	local sizes, urls = awaitAll(stats), awaitAll(links)
+	local sizes = awaitAll(stats)
+	local links, linked = {}, {}
+	for index in ids do
+		if sizes[index].storageScope ~= "run" and sizes[index].storageScope ~= "mount" then
+			table.insert(links, fs.signedGetUrl(paths[index]))
+			table.insert(linked, index)
+		end
+	end
+	local signed, urls = awaitAll(links), {}
+	for index, original in linked do urls[original] = signed[index] end
 	for index, id in ids do
 		rendered.images[id] = {path = paths[index], size = sizes[index].size, url = urls[index]}
 	end

@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Brex API-token connections. Credentials are injected by the manifest, never read here.
 type Options = {[string]: any}
 type Parameter = {name: string, wire: string, location: string, required: boolean, schema: string, description: string?}
@@ -270,7 +271,7 @@ if houston.allows("expenses:read") then
 			checkStatus("expenses.downloadReceipt", downloaded, true)
 			output:write(downloaded.body)
 			await(output:close())
-			return {path = input.path, size = await(fs.stat(input.path)).size, url = await(fs.signedGetUrl(input.path))}
+			return savedFile(input.path)
 		end)
 		if response then response.body:close() end
 		if not ok then output:cancel(); pcall(function() await(output:close()) end); error(result, 0) end

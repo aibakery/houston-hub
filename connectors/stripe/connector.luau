@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Stripe API v1, version 2026-09-30.endive. Arguments and results keep Stripe's native field names.
 type Options = {[string]: any}
 type Endpoint = {method: string, path: string, access: string?, required: {string}?, about: string, kind: string?}
@@ -232,7 +233,7 @@ local function request(name: string, endpoint: Endpoint, input: Options?): any
 		if output then
 			output:write(response.body)
 			await(output:close())
-			return {path = destination, size = await(fs.stat(destination :: string)).size, url = await(fs.signedGetUrl(destination :: string))}
+			return savedFile(destination)
 		end
 		local raw = await(response.body:readAll())
 		local decoded, value = pcall(json.decode, raw)

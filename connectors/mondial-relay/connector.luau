@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Mondial Relay API1 (SOAP lookups) and API2 (Dual Carrier shipment/label creation).
 local xml = require("xml.luau")
 type Node = {ns: string, name: string, attributes: {[string]: string}, children: {Node}, text: string}
@@ -104,8 +105,8 @@ local function download(labelURL: string, path: string): Object
 	local output = fs.open(path, "w")
 	local ok, err = pcall(function() output:write(response.body); await(output:close()) end)
 	if not ok then output:cancel(); pcall(function() await(output:close()) end); error(err, 0) end
-	local signedURL = await(fs.signedGetUrl(path))
-	return {path = path, url = signedURL, format = "PDF", contentType = "application/pdf", size = await(fs.stat(path)).size, sourceUrl = endpoint}
+	local saved = savedFile(path)
+	return {path = path, url = saved.url, format = "PDF", contentType = "application/pdf", size = saved.size, sourceUrl = endpoint}
 end
 local stringSchema = {type = "string"}
 local resultSchema = {type = "object", additionalProperties = true}
@@ -320,7 +321,8 @@ local function create(opts: ShipmentOptions, isReturn: boolean): Object
 				local file = fs.open(destination, "w")
 				local written, err = pcall(function() file:write(base64.decode(output)); await(file:close()) end)
 				if not written then file:cancel(); pcall(function() await(file:close()) end); error(err, 0) end
-				return {path = destination, url = await(fs.signedGetUrl(destination)), format = format, contentType = "application/octet-stream", size = await(fs.stat(destination)).size}
+				local saved = savedFile(destination)
+				return {path = destination, url = saved.url, format = format, contentType = "application/octet-stream", size = saved.size}
 			end)
 			if ok then table.insert(labels, saved) else
 				local detail = if type(saved) == "table" then saved.message else tostring(saved)

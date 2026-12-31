@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- bioRxiv and medRxiv API (https://api.biorxiv.org), Europe PMC search and the servers' PDF files, public and read-only. Arguments and results keep the providers' native field names.
 type Options = {[string]: any}
 type Server = {name: string, site: string, categories: {string}}
@@ -554,7 +555,8 @@ local function downloadPdf(input: any): Options
 		local detail = if type(err) == "table" and type(err.message) == "string" then err.message else tostring(err)
 		fail("downloadPdf", 200, true, entry.name .. " download failed: " .. string.sub(detail, 1, 300))
 	end
-	return {session_path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size, pdf_url = target}
+	local saved = savedFile(path)
+	return {session_path = path, url = saved.url, size = saved.size, pdf_url = target}
 end
 
 local function help(): string

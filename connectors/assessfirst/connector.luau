@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- AssessFirst API v2 (open beta). Arguments and results keep AssessFirst's native snake_case field names.
 type Options = {[string]: any}
 type Endpoint = {method: string, path: string, query: {string}?, body: {string}?, required: {string}?, array: boolean?, pdf: boolean?, access: string?, status: {string}?, about: string}
@@ -200,7 +201,8 @@ local function download(name: string, endpoint: Endpoint, response: HttpResponse
 	local file = fs.open(path, "w")
 	file:write(response.body)
 	await(file:close())
-	return {path = path, size = await(fs.stat(path)).size, url = await(fs.signedGetUrl(path)), contentType = contentType}
+	local saved = savedFile(path)
+	return {path = path, size = saved.size, url = saved.url, contentType = contentType}
 end
 
 local function decode(name: string, endpoint: Endpoint, response: HttpResponse): any

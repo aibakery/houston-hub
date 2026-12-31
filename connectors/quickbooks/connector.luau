@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- QuickBooks Online Accounting API v3, minorversion 75. Arguments and results keep QuickBooks' native field names.
 type Options = {[string]: any}
 
@@ -317,7 +318,7 @@ local function save(operation: string, path: string, request: {[string]: any}, a
 		if response.statusCode ~= 200 or not accept(response) then failResponse(operation, response) end
 		output:write(response.body)
 		await(output:close())
-		return {path = path, size = await(fs.stat(path)).size, url = await(fs.signedGetUrl(path))}
+		return savedFile(path)
 	end)
 	if not ok then
 		output:cancel()

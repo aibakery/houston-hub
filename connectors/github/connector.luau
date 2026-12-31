@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- GitHub REST API, version 2026-03-10. Arguments and results keep GitHub's native field names.
 type Options = {[string]: any}
 type Endpoint = {method: string, path: string, access: string?, query: {string}?, required: {string}?, body: boolean?, save: string?,
@@ -392,7 +393,7 @@ local function store(name: string, response: HttpResponse, output: any, destinat
 	if response.statusCode ~= 200 then fail(name, response) end
 	output:write(response.body)
 	await(output:close())
-	return {path = destination, size = await(fs.stat(destination)).size, url = await(fs.signedGetUrl(destination))}
+	return savedFile(destination)
 end
 
 -- Archives, assets and logs redirect to a signed URL, fetched without credentials.

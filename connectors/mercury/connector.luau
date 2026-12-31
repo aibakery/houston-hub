@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Preserve Mercury's native field names, amounts, nulls and pagination.
 type Options = {[string]: any}
 type Query = {type: string, minimum: number?, maximum: number?, enum: {any}?}
@@ -158,7 +159,7 @@ local function request(name: string, endpoint: Endpoint, input: Options?): any
 		local file = fs.open(destination, "w")
 		file:write(response.body)
 		await(file:close())
-		return {path = destination, size = await(fs.stat(destination)).size, url = await(fs.signedGetUrl(destination))}
+		return savedFile(destination)
 	end
 	return responseJSON(name, endpoint, response)
 end

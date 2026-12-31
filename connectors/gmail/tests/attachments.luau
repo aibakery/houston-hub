@@ -40,6 +40,13 @@ return {
 			await(file:close())
 			assert(reader.closed)
 		end
+		responses = {{statusCode = 200, headers = {}, body = chunked(payload, 3)}}
+		local scratch = c.getAttachment({messageId = "m:1", attachmentId = "att-1", path = "/tmp/attachment.bin"})
+		assert(scratch.path == "/tmp/attachment.bin" and scratch.size == #binary and scratch.url == nil)
+		local scratchFile = fs.open(scratch.path, "r")
+		assert(await(scratchFile:readAll()) == binary)
+		await(scratchFile:close())
+		assert(not pcall(function() await(fs.signedGetUrl(scratch.path)) end))
 		responses = {{statusCode = 200, headers = {}, body = chunked('{"size":0}', 4)}}
 		assert(not pcall(c.getAttachment, {messageId = "m", attachmentId = "a", path = "x.bin"}), "missing data accepted")
 		responses = {{statusCode = 404, headers = {}, body = fixture.reader('{"error":{"code":404,"message":"Requested entity was not found.","status":"NOT_FOUND"}}')}}

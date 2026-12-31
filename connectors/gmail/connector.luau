@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Gmail API v1 for the connected mailbox. Arguments and results keep Google's native
 -- field names; reads add decoded bodies and writes build MIME so callers never handle base64.
 local API = "https://gmail.googleapis.com/gmail/v1/users/me"
@@ -410,7 +411,7 @@ local function getAttachment(input: any): Options
 		houston.fail({operation = "getAttachment", layer = "upstream", upstream_status = response.statusCode, retryable = false, message = "Google returned no attachment data"})
 	end
 	await(output:close())
-	return {path = path, url = await(fs.signedGetUrl(path)), size = await(fs.stat(path)).size}
+	return savedFile(path)
 end
 
 local EMAIL = "[%w%.%_%%%+%-]+@[%w%.%-]+"
@@ -718,9 +719,9 @@ if houston.allows("messages:read") then
 	end
 
 	reference.functions.getAttachment = {
-		description = "Streams an attachment into a session file. attachmentId comes from a message's attachments[].id. Returns path, signed Houston download url and byte size; never inline attachment bytes.",
+		description = "Streams an attachment into a session file. attachmentId comes from a message's attachments[].id. Returns path, optional signed Houston download url (absent for /tmp and mounts) and byte size; never inline attachment bytes.",
 		inputSchema = input({messageId = ID, attachmentId = ID, path = ID}, {"messageId", "attachmentId", "path"}, {messageId = "m1", attachmentId = "a1", path = "files/report.pdf"}),
-		outputSchema = object({path = STRING, url = STRING, size = INTEGER}, {"path", "url", "size"}),
+		outputSchema = object({path = STRING, url = STRING, size = INTEGER}, {"path", "size"}),
 		annotations = {readOnlyHint = true, openWorldHint = true},
 	}
 	exports.getAttachment = getAttachment

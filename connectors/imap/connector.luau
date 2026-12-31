@@ -1,3 +1,4 @@
+local savedFile = require("lib/filesystem/saved.luau")
 -- Any mailbox reachable over IMAP, through Houston's TLS connection in the configured TLS
 -- mode; credentials stay on Houston.
 
@@ -249,7 +250,7 @@ local function mailNamespace(settings: MailSettings): MailOptions
 	}
 	function mail.getAttachment(input: any): any
 		local saved = command("download", options(input))
-		saved.url = await(fs.signedGetUrl(saved.path))
+		saved.url = savedFile(saved.path).url
 		return saved
 	end
 
