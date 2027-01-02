@@ -4,6 +4,7 @@ return {
 			{
 				auth = {},
 				config = {
+					app = "demo",
 					client_id = "synthetic-public-client",
 					client_secret = "synthetic-client-secret",
 				},
@@ -30,6 +31,7 @@ return {
 			{
 				auth = {},
 				config = {
+					app = "own_app",
 					client_id = "synthetic-public-client",
 					client_secret = "synthetic-client-secret",
 				},

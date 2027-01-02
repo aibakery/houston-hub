@@ -44,12 +44,18 @@ with an API key because their selected authentication method is unavailable.
 
 ## Gusto
 
-The default sign-in uses the publication's OAuth client. Optional client ID and
-secret fields under Advanced support connection-owned production and demo apps.
-Selecting a custom method uses only those connection-owned credentials; it never
-falls back to the publisher's app. Each method remains unavailable until its own
-client ID and secret are configured. Incomplete custom credentials do not prevent
-sign-in through a configured publisher app.
+The default sign-in uses the publication's OAuth client. The App setting under
+Advanced selects the publication's app or a connection-owned production or demo
+app. A custom app requires its client ID and secret, shown under Advanced only
+when that app is selected. Only the selected app's authentication method is
+eligible, and it uses only that app's credentials without falling back to another
+app. Authorization remains unavailable until the selected app's client ID and
+secret are configured. Switching back to the publication's app ignores saved
+custom credentials.
+
+Existing custom-app connections adopting this release need to select their app
+under Advanced during setup again: the new App setting defaults to the
+publication's app, making the previous custom authentication method ineligible.
 
 Client secrets remain secret settings and never enter the connector's public
 configuration. These setup changes retain the existing OAuth endpoints, callback

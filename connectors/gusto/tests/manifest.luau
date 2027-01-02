@@ -15,7 +15,7 @@ return {
 					m.fail("%s endpoints %s %s %s", method, a.authorize_url, a.token_url, a.pkce)
 				end
 				for _, access in { "read", "write" } do
-					local config = {}
+					local config = {app = method}
 					local publisher = { client_id = "houston-client", client_secret = "houston-secret" }
 					if method ~= "gusto" then
 						config["client_id"], config["client_secret"], publisher =
