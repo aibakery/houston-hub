@@ -23,22 +23,30 @@
     }
   ],
   "config": {
-    "own_app": {
-      "default": false,
-      "label": "Use your own Gusto app",
+    "app": {
+      "advanced": true,
+      "type": "string",
+      "label": "App",
       "order": 1,
-      "type": "boolean"
+      "default": "gusto",
+      "options": [
+        { "value": "gusto", "label": "Houston" },
+        { "value": "own_app", "label": "Your production app" },
+        { "value": "demo", "label": "Your demo app" }
+      ]
     },
     "client_id": {
-      "if": "{{ is config.own_app true }}",
-      "label": "Gusto OAuth client ID",
+      "advanced": true,
+      "if": "{{ or (is config.app \"own_app\") (is config.app \"demo\") }}",
+      "label": "Client ID",
       "order": 2,
       "required": true,
       "type": "string"
     },
     "client_secret": {
-      "if": "{{ is config.own_app true }}",
-      "label": "Gusto OAuth client secret",
+      "advanced": true,
+      "if": "{{ or (is config.app \"own_app\") (is config.app \"demo\") }}",
+      "label": "Client secret",
       "order": 3,
       "required": true,
       "type": "secret"
@@ -48,7 +56,7 @@
     "gusto": {
       "type": "oauth2",
       "label": "Connect with Gusto",
-      "if": "{{ is config.own_app false }}",
+      "if": "{{ is config.app \"gusto\" }}",
       "authorize_url": "https://app.gusto.com/oauth/authorize",
       "token_url": "https://api.gusto.com/oauth/token",
       "client_id": "{{publisher.client_id}}",
@@ -70,7 +78,7 @@
       "type": "oauth2",
       "label": "Connect with your Gusto app",
       "order": 1,
-      "if": "{{ is config.own_app true }}",
+      "if": "{{ is config.app \"own_app\" }}",
       "authorize_url": "https://app.gusto.com/oauth/authorize",
       "token_url": "https://api.gusto.com/oauth/token",
       "client_id": "{{config.client_id}}",
@@ -92,7 +100,7 @@
       "type": "oauth2",
       "label": "Connect with your Gusto demo app",
       "order": 2,
-      "if": "{{ is config.own_app true }}",
+      "if": "{{ is config.app \"demo\" }}",
       "authorize_url": "https://app.gusto-demo.com/oauth/authorize",
       "token_url": "https://api.gusto-demo.com/oauth/token",
       "client_id": "{{config.client_id}}",

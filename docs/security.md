@@ -41,3 +41,24 @@ key's provider permissions.
 Existing API-key connections retain the same credential field. When adopting
 this release, connections that previously selected OAuth require setup again
 with an API key because their selected authentication method is unavailable.
+
+## Gusto
+
+The default sign-in uses the publication's OAuth client. The App setting under
+Advanced selects the publication's app or a connection-owned production or demo
+app. A custom app requires its client ID and secret, shown under Advanced only
+when that app is selected. Only the selected app's authentication method is
+eligible, and it uses only that app's credentials without falling back to another
+app. Authorization remains unavailable until the selected app's client ID and
+secret are configured. Switching back to the publication's app ignores saved
+custom credentials.
+
+Existing custom-app connections adopting this release need to select their app
+under Advanced during setup again: the new App setting defaults to the
+publication's app, making the previous custom authentication method ineligible.
+
+Client secrets remain secret settings and never enter the connector's public
+configuration. These setup changes retain the existing OAuth endpoints, callback
+ownership, refresh requirements and read/write permission enforcement. Gusto
+production access still requires an approved app; this source configuration does
+not establish that a publication has been provisioned or approved.

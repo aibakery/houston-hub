@@ -4,9 +4,9 @@ return {
 			{
 				auth = {},
 				config = {
+					app = "demo",
 					client_id = "synthetic-public-client",
 					client_secret = "synthetic-client-secret",
-					own_app = true,
 				},
 				endpoint = { "GET", "https://api.gusto.com/v1/token_info" },
 				expected = "Bearer synthetic-oauth-token",
@@ -31,9 +31,9 @@ return {
 			{
 				auth = {},
 				config = {
+					app = "own_app",
 					client_id = "synthetic-public-client",
 					client_secret = "synthetic-client-secret",
-					own_app = true,
 				},
 				endpoint = { "GET", "https://api.gusto.com/v1/token_info" },
 				expected = "Bearer synthetic-oauth-token",

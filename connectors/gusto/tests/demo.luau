@@ -1,5 +1,5 @@
 return {
-	scenario = {publisher = {}, config = {own_app = true, client_id = "fixture-client", client_secret = "fixture-secret"}, auth_method = "demo", auth_config = {}},
+	scenario = {publisher = {}, config = {app = "demo", client_id = "fixture-client", client_secret = "fixture-secret"}, auth_method = "demo", auth_config = {}},
 	configure = function()
 		requests = {}
 		http = {request = function(req)
