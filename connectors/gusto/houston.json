@@ -23,24 +23,22 @@
     }
   ],
   "config": {
-    "own_app": {
-      "default": false,
-      "label": "Use your own Gusto app",
-      "order": 1,
-      "type": "boolean"
-    },
     "client_id": {
-      "if": "{{ is config.own_app true }}",
+      "advanced": true,
       "label": "Gusto OAuth client ID",
-      "order": 2,
-      "required": true,
+      "order": 1,
       "type": "string"
     },
+    "app_help": {
+      "advanced": true,
+      "type": "markdown",
+      "order": 2,
+      "content": "Optional: choose your app under **Connect using** (open **Other ways to connect** if needed). Register the displayed callback URL in the [Gusto Developer Portal](https://dev.gusto.com), then enter its client ID and secret. New apps use demo companies until [Gusto approves production access](https://docs.gusto.com/app-integrations/docs/introduction)."
+    },
     "client_secret": {
-      "if": "{{ is config.own_app true }}",
+      "advanced": true,
       "label": "Gusto OAuth client secret",
       "order": 3,
-      "required": true,
       "type": "secret"
     }
   },
@@ -48,7 +46,6 @@
     "gusto": {
       "type": "oauth2",
       "label": "Connect with Gusto",
-      "if": "{{ is config.own_app false }}",
       "authorize_url": "https://app.gusto.com/oauth/authorize",
       "token_url": "https://api.gusto.com/oauth/token",
       "client_id": "{{publisher.client_id}}",
@@ -70,7 +67,6 @@
       "type": "oauth2",
       "label": "Connect with your Gusto app",
       "order": 1,
-      "if": "{{ is config.own_app true }}",
       "authorize_url": "https://app.gusto.com/oauth/authorize",
       "token_url": "https://api.gusto.com/oauth/token",
       "client_id": "{{config.client_id}}",
@@ -92,7 +88,6 @@
       "type": "oauth2",
       "label": "Connect with your Gusto demo app",
       "order": 2,
-      "if": "{{ is config.own_app true }}",
       "authorize_url": "https://app.gusto-demo.com/oauth/authorize",
       "token_url": "https://api.gusto-demo.com/oauth/token",
       "client_id": "{{config.client_id}}",

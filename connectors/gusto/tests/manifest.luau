@@ -18,8 +18,8 @@ return {
 					local config = {}
 					local publisher = { client_id = "houston-client", client_secret = "houston-secret" }
 					if method ~= "gusto" then
-						config["own_app"], config["client_id"], config["client_secret"], publisher =
-							true, "fixture-client", "fixture-secret", nil
+						config["client_id"], config["client_secret"], publisher =
+							"fixture-client", "fixture-secret", nil
 					end
 					local r, err = m.resolve(publisher, config, nil, method, { data = access })
 					assert(not err, tostring(err))
